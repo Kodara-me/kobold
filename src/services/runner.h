@@ -28,6 +28,8 @@ public:
 Q_SIGNALS:
     void output(Kobold::Runner::OutputKind kind, const QString &text);
     void finished(int exitCode);
+    // What is being done now, when the operation can say it: a step ("Downloading") and its book.
+    void activity(const QString &phase, const QString &book);
 
 protected:
     void emitLine(const QString &text)

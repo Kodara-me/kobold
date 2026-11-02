@@ -30,7 +30,11 @@ void ProgressRunner::run(const Options &options)
     m_options = options;
 
     if (!QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"))) {
+#ifdef Q_OS_WIN
+        fail(ToolMissing, i18n("the Qt SQLite driver is missing; reinstall Kobold"));
+#else
         fail(ToolMissing, i18n("the Qt SQLite driver is missing; install it with: sudo pacman -S qt6-base"));
+#endif
         return;
     }
 

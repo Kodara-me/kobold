@@ -46,7 +46,9 @@ depends on that setting.
   already present in the file.
 - Progress Komga → Kobo.
 - Any modification of `.kobo/Kobo/Kobo eReader.conf` or of `KoboReader.sqlite` (except the
-  `api_endpoint` line, on explicit request: [SPEC-KOBO-SYNC.md](SPEC-KOBO-SYNC.md)).
+  `api_endpoint` line, on explicit request: [SPEC-KOBO-SYNC.md](SPEC-KOBO-SYNC.md), and the
+  changes of [SPEC-KOBO-BOOKS.md](SPEC-KOBO-BOOKS.md): visibility, series, and books replaced by a
+  sync, always after a backup).
 - Kobo Store, Kobo cloud sync, annotations and highlights.
 
 ## 2. Glossary

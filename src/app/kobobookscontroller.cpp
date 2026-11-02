@@ -69,6 +69,12 @@ QString valueLabel(const KoboBookHistoryEntry &entry, const QString &value)
         }
         return parts.value(1).isEmpty() ? parts.value(0) : i18nc("@info series and number", "%1 #%2", parts.value(0), parts.value(1));
     }
+    if (entry.field == QLatin1String("fileSize")) {
+        return QLocale().formattedDataSize(value.toLongLong(), 1);
+    }
+    if (entry.field == QLatin1String("reimport")) {
+        return value.startsWith(QLatin1String("deleted:")) ? i18nc("@info book state", "to be imported again") : i18nc("@info book state", "on the Kobo");
+    }
     if (entry.field == QLatin1String("deleted")) {
         return value.startsWith(QLatin1String("deleted:")) ? i18nc("@info book state", "deleted") : i18nc("@info book state", "on the Kobo");
     }

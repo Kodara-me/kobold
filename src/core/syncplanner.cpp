@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "syncplanner.h"
+#include "deviceidentity.h"
 #include "filenaming.h"
 #include "localfiles.h"
 #include "shelflibrary.h"
@@ -195,7 +196,7 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
         action.targetPath = targetPath;
         action.currentPath = entry.path;
         action.book = book;
-        const QString expectedProfile = isComicMediaType(book.mediaType) ? input.comicProfile : QString();
+        const QString expectedProfile = isComicMediaType(book.mediaType) ? comicConversionKey(input.comicProfile) : QString();
         if (isKomgaFileChanged(entry, book)) {
             action.needsTransfer = true;
             action.reason = i18n("file changed in Komga");

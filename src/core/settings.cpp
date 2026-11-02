@@ -184,6 +184,16 @@ void Settings::setBackupBeforeSync(const QString &serial, bool backup)
     m_config->group(deviceGroup(serial)).writeEntry("BackupBeforeSync", backup);
 }
 
+bool Settings::refreshChangedBooks() const
+{
+    return m_config->group(QStringLiteral("Application")).readEntry("RefreshChangedBooks", false);
+}
+
+void Settings::setRefreshChangedBooks(bool on)
+{
+    m_config->group(QStringLiteral("Application")).writeEntry("RefreshChangedBooks", on);
+}
+
 bool Settings::seriesOnConnect() const
 {
     return m_config->group(QStringLiteral("Application")).readEntry("SeriesOnConnect", true);

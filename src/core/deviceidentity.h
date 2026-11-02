@@ -46,4 +46,12 @@ struct ComicProfileChoice {
 // The override wins; otherwise the profile of the known model.
 ComicProfileChoice chooseComicProfile(const DeviceIdentity &identity, const QString &override);
 
+// True for the KCC profile of a color e-ink Kobo (Clara Colour, Libra Colour): its comics keep their
+// colors instead of being converted to grayscale.
+bool isColorComicProfile(const QString &profile);
+
+// What the manifest records for a comic converted with this profile: the profile, marked when its
+// colors are kept, so that comics converted in grayscale before are converted again.
+QString comicConversionKey(const QString &profile);
+
 } // namespace Kobold

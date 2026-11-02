@@ -5284,3 +5284,285 @@ msgstr ""
 #: data/me.kodara.kobold.metainfo.xml:46
 msgid "Parental control, mount and eject, English and French"
 msgstr "Contrôle parental, montage et éjection, anglais et français"
+
+#: src/services/installhint.h:15
+#, kde-format
+msgid "Download kepubify-windows-64bit.exe from github.com/pgaskin/kepubify/releases and save it as %1"
+msgstr "Téléchargez kepubify-windows-64bit.exe depuis github.com/pgaskin/kepubify/releases et enregistrez-le sous %1"
+
+#: src/services/installhint.h:35
+#, kde-format
+msgid "Reinstall Kobold: the Qt SQLite plugin is missing"
+msgstr "Réinstallez Kobold : le module SQLite de Qt est manquant"
+
+#: src/services/comicsetup.cpp:36
+#, kde-format
+msgid "kcc not installed; run install-kobold.ps1 to install it"
+msgstr "kcc n'est pas installé ; lancez install-kobold.ps1 pour l'installer"
+
+#: src/services/progressrunner.cpp:34
+#, kde-format
+msgid "the Qt SQLite driver is missing; reinstall Kobold"
+msgstr "le pilote SQLite de Qt est manquant ; réinstallez Kobold"
+
+#: src/services/syncrunner.cpp:65
+#, kde-format
+msgid "%1; download it from https://github.com/pgaskin/kepubify/releases"
+msgstr "%1 ; téléchargez-le depuis https://github.com/pgaskin/kepubify/releases"
+
+#: src/app/widgets/mainwindow.cpp
+#, kde-format
+msgid "Connecting to Komga…"
+msgstr "Connexion à Komga…"
+
+#: src/app/widgets/mainwindow.cpp
+#, kde-format
+msgctxt "@action:button"
+msgid "Komga Settings…"
+msgstr "Réglages de Komga…"
+
+#: src/app/widgets/mainwindow.cpp
+#, kde-format
+msgctxt "@action:button"
+msgid "Settings"
+msgstr "Réglages"
+
+#: src/app/widgets/settingsdialog.cpp
+#, kde-format
+msgctxt "@title:window"
+msgid "Settings"
+msgstr "Réglages"
+
+#: src/app/widgets/contentpane.cpp
+#, kde-format
+msgctxt "@option:check"
+msgid "Follow this series"
+msgstr "Suivre cette série"
+
+#: src/app/widgets/contentpane.cpp
+#, kde-format
+msgctxt "@option:check"
+msgid "Follow"
+msgstr "Suivre"
+
+#: src/app/widgets/sidebarpane.cpp
+#, kde-format
+msgid "Search series"
+msgstr "Rechercher une série"
+
+#: src/services/installhint.h:50
+#, kde-format
+msgid "Run install-kobold.ps1 again: it installs kcc-c2e, or download tool_cli_c2e_*_AMD64.exe from github.com/ciromattia/kcc/releases and save it as %1"
+msgstr "Relancez install-kobold.ps1 : il installe kcc-c2e, ou téléchargez tool_cli_c2e_*_AMD64.exe depuis github.com/ciromattia/kcc/releases et enregistrez-le sous %1"
+
+#: src/services/installhint.h:62
+#, kde-format
+msgid "Run install-kobold.ps1 again, or: winget install 7zip.7zip"
+msgstr "Relancez install-kobold.ps1, ou : winget install 7zip.7zip"
+
+#: src/app/widgets/kobospage.cpp
+#, kde-format
+msgctxt "@info model, serial"
+msgid "%1 · Serial %2, connected"
+msgstr "%1 · Série %2, connecté"
+
+#: src/app/widgets/kobospage.cpp
+#, kde-format
+msgctxt "@info model, serial"
+msgid "%1 · Serial %2, not connected"
+msgstr "%1 · Série %2, non connecté"
+
+#: src/app/widgets/kobospage.cpp
+#, kde-format
+msgid "Change Key creates a new Komga key for this Kobo; the former one can then be deleted in Komga."
+msgstr "Changer la clé crée une nouvelle clé Komga pour ce Kobo ; l'ancienne peut ensuite être supprimée dans Komga."
+
+#: src/app/widgets/kobobookswindow.cpp
+#, kde-format
+msgid "Search books"
+msgstr "Rechercher des livres"
+
+#: src/app/widgets/syncprogressdialog.cpp
+#, kde-format
+msgctxt "@info:progress what was done: step, book"
+msgid "Done: %1 — %2"
+msgstr "Terminé : %1 — %2"
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "Eject the Kobo"
+msgstr "Éjecter le Kobo"
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "Finished"
+msgstr "Terminé"
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "Fix the problem above, then start the operation again. The details below show what happened before it stopped."
+msgstr "Corrigez le problème ci-dessus, puis relancez l'opération. Les détails ci-dessous montrent ce qui s'est passé avant l'arrêt."
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "Preview finished"
+msgstr "Aperçu terminé"
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "Sync finished."
+msgstr "Synchronisation terminée."
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "The operation did not finish"
+msgstr "L'opération ne s'est pas terminée"
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "The operation failed (exit code %1)."
+msgstr "L'opération a échoué (code de sortie %1)."
+
+#: src/app/widgets/syncresultdialog.cpp
+#, kde-format
+msgid "What to do"
+msgstr "Que faire"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Fetching metadata from Komga"
+msgstr "Récupération des métadonnées depuis Komga"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Removing"
+msgstr "Suppression"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Renaming"
+msgstr "Renommage"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Downloading"
+msgstr "Téléchargement"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Reading"
+msgstr "Lecture"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Converting with KCC (%1, right to left)"
+msgstr "Conversion avec KCC (%1, de droite à gauche)"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Converting with KCC (%1, left to right)"
+msgstr "Conversion avec KCC (%1, de gauche à droite)"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Converting"
+msgstr "Conversion"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgctxt "@info:progress"
+msgid "Copying"
+msgstr "Copie"
+
+#: src/core/kobovolumes.cpp
+#, kde-format
+msgid "cannot open the Kobo's volume %1: %2"
+msgstr "impossible d'ouvrir le volume %1 du Kobo : %2"
+
+#: src/core/kobovolumes.cpp
+#, kde-format
+msgid "the Kobo is in use by another program; close its files and folders, then try again"
+msgstr "le Kobo est utilisé par un autre programme ; fermez ses fichiers et ses dossiers (une fenêtre de l'Explorateur, par exemple), puis réessayez"
+
+#: src/core/kobovolumes.cpp
+#, kde-format
+msgid "the Kobo is unmounted but could not be ejected (%1); unplug it"
+msgstr "le Kobo est démonté mais n'a pas pu être éjecté (%1) ; débranchez-le"
+
+#: src/app/kobobookscontroller.cpp
+#, kde-format
+msgctxt "@info book state"
+msgid "to be imported again"
+msgstr "à réimporter"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgid "The Kobo's library could not be refreshed for the updated books: %1"
+msgstr "La bibliothèque du Kobo n'a pas pu être mise à jour pour les livres modifiés : %1"
+
+#: src/core/syncexecutor.cpp
+#, kde-format
+msgid "1 updated book will be imported again by the Kobo."
+msgid_plural "%1 updated books will be imported again by the Kobo."
+msgstr[0] "%1 livre modifié sera réimporté par le Kobo."
+msgstr[1] "%1 livres modifiés seront réimportés par le Kobo."
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@title:group"
+msgid "Author"
+msgstr "Auteur"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@title:group"
+msgid "Credits"
+msgstr "Crédits"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@title:group"
+msgid "License"
+msgstr "Licence"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@title:group"
+msgid "Project"
+msgstr "Projet"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@info version"
+msgid "Version %1"
+msgstr "Version %1"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@info:credit"
+msgid "Jonathan St-Michel — Author and maintainer"
+msgstr "Jonathan St-Michel — Auteur et mainteneur"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgctxt "@info:credit"
+msgid "Kira — AI pair programmer: specifications and code"
+msgstr "Kira — Programmeuse IA en binôme : spécifications et code"
+
+#: src/app/widgets/aboutpage.cpp
+#, kde-format
+msgid "MIT"
+msgstr "MIT"
+
+#: src/app/widgets/shelflookupdialog.cpp
+#, kde-format
+msgid "Searching…"
+msgstr "Recherche en cours…"

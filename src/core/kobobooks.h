@@ -130,6 +130,12 @@ public:
     // leaves empty for sideloaded books. SeriesID gets the series name, as calibre's Kobo driver
     // does. Books not imported yet, or already right, are left alone; a backup comes first.
     ApplyResult setSeries(const QHash<QString, Series> &series);
+    // Books the Kobo imported from a file that was replaced since (SPEC-KOBO-BOOKS.md §3.3): the
+    // firmware keeps the record it made from the old file. For each path (relative to the root) whose
+    // recorded size differs from the file, a book nobody started is forgotten by the Kobo, which
+    // imports it again from the new file; a book with progress, bookmarks or shelves keeps its
+    // record and gets the new size. A backup comes first.
+    ApplyResult refreshChanged(const QStringList &paths);
     // The series Kobold's manifest on this device keeps for its books, by path; read offline.
     static QHash<QString, Series> manifestSeries(const QString &deviceRoot);
     // Reverts a batch from the history (the latest not undone yet when empty), after a backup.

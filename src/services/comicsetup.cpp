@@ -32,7 +32,11 @@ void prepareComics(Settings *settings, const QString &deviceRoot, QObject *paren
     converter->setTimeout(settings->comicConversionTimeout());
     if (converter->executable().isEmpty()) {
         delete converter;
+#ifdef Q_OS_WIN
+        setup.unavailableReason = i18n("kcc not installed; run install-kobold.ps1 to install it");
+#else
         setup.unavailableReason = i18n("kcc not installed; install it with: paru -S kcc");
+#endif
         done(setup);
         return;
     }

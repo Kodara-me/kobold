@@ -20,6 +20,10 @@
 #include <QVariantMap>
 #else
 #include <QStorageInfo>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <winioctl.h>
+#endif
 #endif
 
 namespace Kobold
@@ -145,6 +149,73 @@ void SolidVolumeBackend::mount(const QString &, Done done)
     done(true, QString());
 }
 
+#ifdef Q_OS_WIN
+namespace
+{
+QString windowsError(DWORD code)
+{
+    wchar_t *buffer = nullptr;
+    const DWORD length = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                                        nullptr,
+                                        code,
+                                        0,
+                                        reinterpret_cast<LPWSTR>(&buffer),
+                                        0,
+                                        nullptr);
+    QString message = length > 0 ? QString::fromWCharArray(buffer, int(length)).trimmed() : QStringLiteral("error %1").arg(code);
+    if (buffer) {
+        LocalFree(buffer);
+    }
+    return message;
+}
+}
+
+// Like "Eject" in Explorer: the volume is flushed, locked and dismounted, then the drive is told
+// to eject its medium, which makes the Kobo leave its USB mode. The id of the volume is its root
+// path ("E:/"). Failing to lock means another program uses the Kobo.
+void SolidVolumeBackend::unmount(const QString &udi, Done done)
+{
+    const QString drive = udi.left(2);
+    const QString path = QStringLiteral("\\\\.\\") + drive;
+    HANDLE volume = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (volume == INVALID_HANDLE_VALUE) {
+        done(false, i18n("cannot open the Kobo's volume %1: %2", drive, windowsError(GetLastError())));
+        return;
+    }
+
+    DWORD bytes = 0;
+    FlushFileBuffers(volume);
+    bool locked = false;
+    for (int attempt = 0; attempt < 10 && !locked; ++attempt) {
+        locked = DeviceIoControl(volume, FSCTL_LOCK_VOLUME, nullptr, 0, nullptr, 0, &bytes, nullptr) != 0;
+        if (!locked) {
+            Sleep(300);
+        }
+    }
+    if (!locked) {
+        CloseHandle(volume);
+        done(false, i18n("the Kobo is in use by another program; close its files and folders, then try again"));
+        return;
+    }
+    DeviceIoControl(volume, FSCTL_DISMOUNT_VOLUME, nullptr, 0, nullptr, 0, &bytes, nullptr);
+
+    PREVENT_MEDIA_REMOVAL allowRemoval{FALSE};
+    DeviceIoControl(volume, IOCTL_STORAGE_MEDIA_REMOVAL, &allowRemoval, sizeof(allowRemoval), nullptr, 0, &bytes, nullptr);
+    const bool ejected = DeviceIoControl(volume, IOCTL_STORAGE_EJECT_MEDIA, nullptr, 0, nullptr, 0, &bytes, nullptr) != 0;
+    const DWORD ejectCode = ejected ? 0 : GetLastError();
+    CloseHandle(volume);
+
+    // The volume is unmounted either way; powerOff() reports whether the drive could eject.
+    m_ejectErrors.insert(udi, ejected ? QString() : windowsError(ejectCode));
+    done(true, QString());
+}
+
+void SolidVolumeBackend::powerOff(const QString &udi, Done done)
+{
+    const QString error = m_ejectErrors.take(udi);
+    done(error.isEmpty(), error.isEmpty() ? QString() : i18n("the Kobo is unmounted but could not be ejected (%1); unplug it", error));
+}
+#else
 void SolidVolumeBackend::unmount(const QString &, Done done)
 {
     done(true, QString());
@@ -154,6 +225,7 @@ void SolidVolumeBackend::powerOff(const QString &, Done done)
 {
     done(false, i18n("the Kobo cannot be powered off; unplug it"));
 }
+#endif
 
 #endif
 

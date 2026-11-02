@@ -2,9 +2,12 @@
 
 #include "platform.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileDevice>
+#include <QStandardPaths>
 #include <QString>
+#include <QStringList>
 
 #include <cstdio>
 
@@ -72,6 +75,25 @@ bool stdinIsTerminal()
 #else
     return isatty(STDIN_FILENO);
 #endif
+}
+
+QString findTool(const QString &name)
+{
+    const QString inPath = QStandardPaths::findExecutable(name);
+#ifdef Q_OS_WIN
+    if (inPath.isEmpty()) {
+        const QString localData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+        QStringList folders{QCoreApplication::applicationDirPath(), localData + QStringLiteral("/Programs/Kobold"), localData + QStringLiteral("/Kobold/bin")};
+        for (const char *variable : {"ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"}) {
+            const QString base = qEnvironmentVariable(variable);
+            if (!base.isEmpty()) {
+                folders.append(base + QStringLiteral("/7-Zip"));
+            }
+        }
+        return QStandardPaths::findExecutable(name, folders);
+    }
+#endif
+    return inPath;
 }
 
 }

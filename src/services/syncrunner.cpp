@@ -61,7 +61,11 @@ void SyncRunner::checkConverter()
     m_converter->setTimeout(m_settings->conversionTimeout());
     m_converter->probeVersion([this](const Converter::VersionResult &result) {
         if (!result.found) {
+#ifdef Q_OS_WIN
+            fail(ToolMissing, i18n("%1; download it from https://github.com/pgaskin/kepubify/releases", result.errorString));
+#else
             fail(ToolMissing, i18n("%1; install it with: paru -S kepubify", result.errorString));
+#endif
             return;
         }
         if (!result.supported) {
@@ -206,6 +210,7 @@ void SyncRunner::runExecutor()
     connect(m_executor, &SyncExecutor::progress, this, [this](const QString &message) {
         emitLine(QStringLiteral("  ") + message);
     });
+    connect(m_executor, &SyncExecutor::activity, this, &Runner::activity);
     connect(m_executor, &SyncExecutor::finished, this, &SyncRunner::report);
     connect(m_executor, &SyncExecutor::removalsToConfirm, this, &SyncRunner::removalsToConfirm);
     connect(m_executor, &SyncExecutor::stepped, this, &SyncRunner::stepped);
@@ -213,6 +218,7 @@ void SyncRunner::runExecutor()
     SyncExecutor::Options options;
     options.deviceRoot = m_deviceRoot;
     options.serial = m_serial;
+    options.refreshChangedBooks = m_settings->refreshChangedBooks();
     options.booksFolder = m_settings->booksFolder();
     options.komgaUrl = m_settings->komgaUrl().toString();
     options.selection = m_selection;

@@ -43,6 +43,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(BUILD_GUI "Build the Kirigami application (kobold-gui)" ON)
+option(BUILD_ARDOISE_GUI "Build the Ardoise Widgets application (kobold-ardoise)" OFF)
 if(NOT KOBOLD_USE_KDE)
     set(BUILD_GUI OFF)
     # ECM's KDECMakeSettings turns these on in a KDE build.
@@ -61,6 +62,11 @@ endif()
 if(BUILD_GUI)
     list(APPEND KOBOLD_QT_COMPONENTS Gui Widgets Qml Quick QuickControls2)
 endif()
+if(BUILD_ARDOISE_GUI)
+    # The controller still registers itself with Qt Qml; the widgets only need its headers.
+    list(APPEND KOBOLD_QT_COMPONENTS Widgets Qml Svg)
+endif()
+list(REMOVE_DUPLICATES KOBOLD_QT_COMPONENTS)
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG COMPONENTS ${KOBOLD_QT_COMPONENTS})
 set_package_properties(Qt6 PROPERTIES
     TYPE REQUIRED
@@ -117,6 +123,15 @@ if(BUILD_GUI AND KOBOLD_USE_KDE)
     find_package(KF6IconThemes ${KF_MIN_VERSION} CONFIG)
     set_package_properties(KF6IconThemes PROPERTIES
         TYPE REQUIRED DESCRIPTION "Arch package: kiconthemes" PURPOSE "Plasma icon integration")
+endif()
+
+if(BUILD_ARDOISE_GUI)
+    include(FetchContent)
+    FetchContent_Declare(Ardoise
+        GIT_REPOSITORY https://github.com/jstmichel/ardoise.git
+        GIT_TAG main
+        FIND_PACKAGE_ARGS 0.1 CONFIG)
+    FetchContent_MakeAvailable(Ardoise)
 endif()
 
 find_package(Kepubify ${KEPUBIFY_MIN_VERSION})

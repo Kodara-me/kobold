@@ -82,6 +82,10 @@ public:
     void setEjectAfterSync(bool eject);
     // Set the series of Kobold's books in a Kobo's library as soon as the Kobo is connected
     // (SPEC-KOBO-BOOKS.md §3.2); on by default.
+    // Refresh, at the end of a sync, the Kobo's records of books the sync replaced (SPEC-KOBO-BOOKS.md
+    // §3.3). Off by default: it writes to the Kobo's database.
+    bool refreshChangedBooks() const;
+    void setRefreshChangedBooks(bool on);
     bool seriesOnConnect() const;
     void setSeriesOnConnect(bool on);
     // Show the steps to group new books by series at the end of a sync; on by default.

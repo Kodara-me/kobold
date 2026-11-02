@@ -2,6 +2,7 @@
 
 #include "syncexecutor.h"
 #include "comicconverter.h"
+#include "deviceidentity.h"
 #include "converter.h"
 #include "epubmetadatawriter.h"
 #include "filenaming.h"
@@ -232,6 +233,7 @@ void SyncExecutor::run(const Options &options)
         startPlan();
         return;
     }
+    Q_EMIT activity(i18nc("@info:progress", "Fetching metadata from Komga"), QString());
     Q_EMIT progress(i18np("Fetching metadata of 1 book from Komga…", "Fetching metadata of %1 books from Komga…", m_fetchQueue.size()));
     fetchNextBooks();
 }
@@ -508,7 +510,44 @@ void SyncExecutor::executeNext()
             return;
         }
     }
-    setKoboSeries();
+    refreshChangedBooks();
+}
+
+void SyncExecutor::refreshChangedBooks()
+{
+    // The firmware keeps the record it made from the file it imported: a book replaced since (a new
+    // conversion, a changed file in Komga) must be imported again, or the Kobo keeps the old size,
+    // cover and structure.
+    if (m_options.dryRun || m_options.serial.isEmpty() || !m_options.refreshChangedBooks) {
+        setKoboSeries();
+        return;
+    }
+    QStringList paths;
+    for (const ManifestEntry &entry : m_manifest->entries()) {
+        paths.append(entry.path);
+    }
+    if (paths.isEmpty()) {
+        setKoboSeries();
+        return;
+    }
+    const QString root = m_options.deviceRoot;
+    const QString serial = m_options.serial;
+    const QString backups = m_options.backupsRoot;
+    runInBackground(
+        this,
+        [root, serial, backups, paths]() {
+            KoboBooks books(root, serial, backups.isEmpty() ? KoboBooks::defaultBackupsRoot() : backups);
+            return books.refreshChanged(paths);
+        },
+        [this](const KoboBooks::ApplyResult &result) {
+            if (!result.ok) {
+                qCWarning(KOBOLD_SYNC) << "updated books not refreshed in the Kobo's library:" << result.errorString;
+                Q_EMIT progress(i18n("The Kobo's library could not be refreshed for the updated books: %1", result.errorString));
+            } else if (result.changed > 0) {
+                Q_EMIT progress(i18np("1 updated book will be imported again by the Kobo.", "%1 updated books will be imported again by the Kobo.", result.changed));
+            }
+            setKoboSeries();
+        });
 }
 
 void SyncExecutor::setKoboSeries()
@@ -573,6 +612,7 @@ void SyncExecutor::setKoboSeries()
 void SyncExecutor::executeRemove(const SyncAction &action)
 {
     const QString path = QDir(m_options.deviceRoot).filePath(action.currentPath);
+    Q_EMIT activity(i18nc("@info:progress", "Removing"), m_options.hidden.book(action.bookId, QString(), action.currentPath));
     Q_EMIT progress(i18n("Removing %1", m_options.hidden.book(action.bookId, QString(), action.currentPath)));
     if (QFileInfo::exists(path) && !QFile::remove(path)) {
         bookFailed(action.currentPath, i18n("cannot delete the file"));
@@ -612,6 +652,7 @@ void SyncExecutor::executeRename(const SyncAction &action)
     } else if (m_options.hidden.hidesBook(action.bookId, action.book ? action.book->seriesId : QString())) {
         Q_EMIT progress(i18n("Renaming a hidden book"));
     } else {
+        Q_EMIT activity(i18nc("@info:progress", "Renaming"), action.targetPath);
         Q_EMIT progress(i18n("Renaming %1 to %2", action.currentPath, action.targetPath));
     }
 
@@ -639,10 +680,12 @@ void SyncExecutor::executeTransfer(const SyncAction &action)
     // A local file is read from the computer instead of downloaded (SPEC-LOCAL.md §3).
     const auto fetchSource = [this, book, label, downloadPath](std::function<void(const KomgaError &)> done) {
         if (!LocalFiles::isLocalId(book.id)) {
+            Q_EMIT activity(i18nc("@info:progress", "Downloading"), label);
             Q_EMIT progress(i18n("Downloading %1", label));
             m_client->downloadBookFile(book.id, downloadPath, std::move(done));
             return;
         }
+        Q_EMIT activity(i18nc("@info:progress", "Reading"), label);
         Q_EMIT progress(i18n("Reading %1", label));
         const QString source = m_localPaths.value(book.id);
         runInBackground(
@@ -669,6 +712,7 @@ void SyncExecutor::executeTransfer(const SyncAction &action)
         if (isComicMediaType(book.mediaType)) {
             const QString convertedPath = m_tempDir->filePath(QStringLiteral("%1.kepub.epub").arg(QString::number(m_nextAction)));
             const bool rightToLeft = m_comicDirections.value(book.id) == DirectionRightToLeft;
+            Q_EMIT activity(rightToLeft ? i18nc("@info:progress", "Converting with KCC (%1, right to left)", m_options.comicProfile) : i18nc("@info:progress", "Converting with KCC (%1, left to right)", m_options.comicProfile), label);
             Q_EMIT progress(rightToLeft ? i18n("Converting %1 with KCC (%2, right to left)", label, m_options.comicProfile)
                                         : i18n("Converting %1 with KCC (%2, left to right)", label, m_options.comicProfile));
             m_comicConverter->convert(downloadPath,
@@ -724,6 +768,7 @@ void SyncExecutor::executeTransfer(const SyncAction &action)
         }
 
         const QString convertedPath = m_tempDir->filePath(QStringLiteral("%1.kepub.epub").arg(QString::number(m_nextAction)));
+        Q_EMIT activity(i18nc("@info:progress", "Converting"), label);
         Q_EMIT progress(i18n("Converting %1", label));
         m_converter->convert(downloadPath, convertedPath, [this, action, book, label, downloadPath, convertedPath](const Converter::Result &result) {
             QFile::remove(downloadPath);
@@ -819,6 +864,7 @@ void SyncExecutor::installFile(const SyncAction &action, const QString &sourcePa
         return;
     }
 
+    Q_EMIT activity(i18nc("@info:progress", "Copying"), m_options.hidden.book(action.bookId, action.book ? action.book->seriesId : QString(), action.targetPath));
     Q_EMIT progress(i18n("Copying %1", m_options.hidden.book(action.bookId, action.book ? action.book->seriesId : QString(), action.targetPath)));
     // Writing to the Kobo is slow (USB, fsync): it runs off the main thread.
     const QString previousPath = action.type == SyncAction::Type::Update && !ownTarget ? device.filePath(action.currentPath) : QString();
@@ -859,7 +905,7 @@ void SyncExecutor::installFile(const SyncAction &action, const QString &sourcePa
             entry.komgaSizeBytes = book.sizeBytes;
             entry.outputSizeBytes = size;
             entry.syncedAt = QDateTime::currentDateTimeUtc();
-            entry.conversionProfile = isComicMediaType(book.mediaType) ? m_options.comicProfile : QString();
+            entry.conversionProfile = isComicMediaType(book.mediaType) ? comicConversionKey(m_options.comicProfile) : QString();
             entry.readingDirection = isComicMediaType(book.mediaType) ? m_comicDirections.value(book.id, DirectionLeftToRight) : QString();
             entry.localPath = m_localPaths.value(book.id);
             entry.series = book.seriesTitle;

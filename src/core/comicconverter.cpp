@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 #include "comicconverter.h"
+#include "deviceidentity.h"
 #include "logging.h"
+#include "platform.h"
 #include "processrunner.h"
 
 #include <KLocalizedString>
@@ -28,7 +30,7 @@ ComicConverter::ComicConverter(QObject *parent)
 
 QString ComicConverter::findExecutable()
 {
-    return QStandardPaths::findExecutable(QStringLiteral("kcc-c2e"));
+    return Platform::findTool(QStringLiteral("kcc-c2e"));
 }
 
 QString ComicConverter::executable() const
@@ -85,6 +87,10 @@ void ComicConverter::convert(const QString &archivePath,
     }
     if (rightToLeft) {
         arguments.append(QStringLiteral("--manga-style"));
+    }
+    // KCC converts to grayscale unless told otherwise, also for a color screen.
+    if (isColorComicProfile(profile)) {
+        arguments.append(QStringLiteral("--forcecolor"));
     }
     arguments.append(archivePath);
     qCDebug(KOBOLD_CONVERT) << "running" << m_executable << arguments;

@@ -1254,6 +1254,8 @@ bool AppController::lastSyncWrote() const
 void AppController::resetProgress()
 {
     m_currentStep.clear();
+    m_currentPhase.clear();
+    m_currentBook.clear();
     m_progressDone = 0;
     m_progressTotal = 0;
     Q_EMIT progressChanged();
@@ -1261,6 +1263,11 @@ void AppController::resetProgress()
 
 void AppController::runOperation(Runner *runner, std::function<void(Runner *)> start)
 {
+    connect(runner, &Runner::activity, this, [this](const QString &phase, const QString &book) {
+        m_currentPhase = phase;
+        m_currentBook = book;
+        Q_EMIT progressChanged();
+    });
     connect(runner, &Runner::output, this, [this](Runner::OutputKind kind, const QString &text) {
         const QString kindName = kind == Runner::OutputKind::Error ? QStringLiteral("error")
             : kind == Runner::OutputKind::Warning                  ? QStringLiteral("warning")

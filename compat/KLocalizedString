@@ -76,9 +76,37 @@ inline QString substitute(const QString &format, const QStringList &arguments)
     return result;
 }
 
+// A catalog of translations, installed by the application; Qt translators are tried when it has
+// no entry. A plural entry is found by its singular text and picked by the count.
+class Catalog
+{
+public:
+    virtual ~Catalog() = default;
+    virtual bool lookup(const char *context, const char *text, qlonglong count, QString *result) const = 0;
+};
+
+inline Catalog *&catalog()
+{
+    static Catalog *installed = nullptr;
+    return installed;
+}
+
 inline QString translated(const char *context, const char *text)
 {
+    QString result;
+    if (catalog() && catalog()->lookup(context, text, -1, &result)) {
+        return result;
+    }
     return QCoreApplication::translate("kobold", text, context);
+}
+
+inline QString translatedPlural(const char *singular, const char *plural, qlonglong count)
+{
+    QString result;
+    if (catalog() && catalog()->lookup(nullptr, singular, count, &result)) {
+        return result;
+    }
+    return translated(nullptr, count == 1 ? singular : plural);
 }
 }
 
@@ -140,7 +168,6 @@ QString i18n(const char *text, const Args &...args)
 template<typename Count, typename... Args>
 QString i18np(const char *singular, const char *plural, const Count &count, const Args &...args)
 {
-    const bool one = static_cast<qlonglong>(count) == 1;
-    return KoboldCompat::substitute(KoboldCompat::translated(nullptr, one ? singular : plural),
+    return KoboldCompat::substitute(KoboldCompat::translatedPlural(singular, plural, static_cast<qlonglong>(count)),
                                     {KoboldCompat::formatArgument(count), KoboldCompat::formatArgument(args)...});
 }

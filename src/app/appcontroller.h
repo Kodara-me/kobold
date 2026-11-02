@@ -104,6 +104,9 @@ class AppController : public QObject
     // Actions done and their number; total 0 while unknown.
     Q_PROPERTY(int progressDone READ progressDone NOTIFY progressChanged)
     Q_PROPERTY(int progressTotal READ progressTotal NOTIFY progressChanged)
+    // What is being done now: the step ("Downloading") and the book it concerns.
+    Q_PROPERTY(QString currentPhase READ currentPhase NOTIFY progressChanged)
+    Q_PROPERTY(QString currentBook READ currentBook NOTIFY progressChanged)
     Q_PROPERTY(Kobold::VariantListModel *log READ log CONSTANT)
     Q_PROPERTY(QStringList failures READ failures NOTIFY busyChanged)
     Q_PROPERTY(int lastExitCode READ lastExitCode NOTIFY busyChanged)
@@ -244,6 +247,14 @@ public:
     QString currentStep() const
     {
         return m_currentStep;
+    }
+    QString currentPhase() const
+    {
+        return m_currentPhase;
+    }
+    QString currentBook() const
+    {
+        return m_currentBook;
     }
     int progressDone() const
     {
@@ -497,6 +508,8 @@ private:
     bool m_lastDryRun = false;
     int m_lastSeriesPending = 0;
     QString m_currentStep;
+    QString m_currentPhase;
+    QString m_currentBook;
     int m_progressDone = 0;
     int m_progressTotal = 0;
     VariantListModel *m_log;

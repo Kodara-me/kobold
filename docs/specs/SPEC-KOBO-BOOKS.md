@@ -77,6 +77,24 @@ empty for them; store series have one and are grouped.
 - Like every change of this specification: a verified backup first, one history batch, undo.
 - Firmware without `SeriesID`: nothing is changed.
 
+### 3.3 Books replaced since the Kobo imported them
+
+Found on 2026-11-01 with the user: when a sync replaces the file of a book the Kobo already
+imported (a new conversion, a changed file in Komga), the firmware keeps the record it made from
+the old file (size, cover, chapters) and does not import the new one.
+
+- At the end of every sync, for each book of the manifest that the Kobo imported, Kobold compares
+  `content.___FileSize` with the size of the file on the Kobo. Nothing differs: nothing is done.
+- A book nobody started (`ReadStatus` 0, no percent read, no bookmark, no shelf): its rows are
+  removed from the database (`content` by `ContentID` and `BookID`, as the deletion of §3.1 does,
+  but the file stays), so that the firmware imports it again from the new file at the next eject,
+  with its new cover and chapters. The history entry is `reimport`.
+- A book with progress, a bookmark or a shelf keeps its record: only `___FileSize` is updated
+  (history entry `fileSize`), so that nothing the user did is lost.
+- A book the Kobo has not imported yet is left alone.
+- Like every change of this specification: a verified backup first, one history batch, undo. Not
+  done by a preview.
+
 ## 4. Backups and history
 
 - Before every change, `KoboReader.sqlite` (and its `-wal` / `-shm` files) is copied to

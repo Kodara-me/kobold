@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "diagnosticsrunner.h"
+#include "installhint.h"
 
 #include "exitcode.h"
 #include "kobotarget.h"
 #include "parentalfilter.h"
+#include "platform.h"
 
 #include "apikeystore.h"
 #include "comicconverter.h"
@@ -68,9 +70,9 @@ void DiagnosticsRunner::checkConverter()
     m_converter = new Converter(this);
     m_converter->probeVersion([this](const Converter::VersionResult &result) {
         if (!result.found) {
-            report(Level::Error, i18n("kepubify not found"), QStringLiteral("paru -S kepubify"), ToolMissing);
+            report(Level::Error, i18n("kepubify not found"), InstallHint::kepubify(), ToolMissing);
         } else if (!result.supported) {
-            report(Level::Error, result.errorString, QStringLiteral("paru -Syu kepubify"), ToolMissing);
+            report(Level::Error, result.errorString, InstallHint::kepubifyUpdate(), ToolMissing);
         } else {
             report(Level::Ok, i18n("kepubify %1", result.version));
         }
@@ -83,7 +85,7 @@ void DiagnosticsRunner::checkSqlite()
     if (QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"))) {
         report(Level::Ok, i18n("Qt SQLite driver"));
     } else {
-        report(Level::Error, i18n("Qt SQLite driver missing"), QStringLiteral("sudo pacman -S qt6-base"), ToolMissing);
+        report(Level::Error, i18n("Qt SQLite driver missing"), InstallHint::sqlite(), ToolMissing);
     }
     checkKeychain();
 }
@@ -147,15 +149,15 @@ void DiagnosticsRunner::checkDevice()
 void DiagnosticsRunner::checkComics()
 {
     // Comic tools are optional: problems are warnings (SPEC-COMICS.md §8).
-    if (QStandardPaths::findExecutable(QStringLiteral("7z")).isEmpty()) {
-        report(Level::Warning, i18n("7z not found, comics cannot be converted"), QStringLiteral("sudo pacman -S 7zip"));
+    if (Platform::findTool(QStringLiteral("7z")).isEmpty()) {
+        report(Level::Warning, i18n("7z not found, comics cannot be converted"), InstallHint::sevenZip());
     }
 
     auto reportKcc = [this](const ComicSetup &setup, bool kccFound) {
         if (!kccFound) {
-            report(Level::Warning, i18n("kcc-c2e not found, comics will be skipped"), QStringLiteral("paru -S kcc"));
+            report(Level::Warning, i18n("kcc-c2e not found, comics will be skipped"), InstallHint::kcc());
         } else if (setup.kccVersion.isEmpty()) {
-            report(Level::Warning, setup.unavailableReason, QStringLiteral("paru -S kcc python-cffi 7zip"));
+            report(Level::Warning, setup.unavailableReason, InstallHint::kccWithDependencies());
         } else {
             report(Level::Ok, i18n("kcc-c2e %1", setup.kccVersion));
         }

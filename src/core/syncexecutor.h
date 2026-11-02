@@ -120,6 +120,8 @@ public:
         QString komgaUrl;
         QStringList selection;
         bool dryRun = false;
+        // At the end, refresh the Kobo's records of books the sync replaced (SPEC-KOBO-BOOKS.md §3.3).
+        bool refreshChangedBooks = false;
         // Accept a manifest written for another Komga URL and rewrite it.
         bool forceUrlChange = false;
         // KCC profile for comics on this device, or empty with the reason comics are skipped
@@ -166,6 +168,8 @@ public:
 
 Q_SIGNALS:
     void progress(const QString &message);
+    // The same, structured: the step ("Downloading") and the book it concerns, empty when none.
+    void activity(const QString &phase, const QString &book);
     // Before each action of the plan: actions done so far and their number.
     void stepped(int done, int total);
     // With Removals::Ask, before any change; the sync waits for answerRemovals() or
@@ -191,6 +195,8 @@ private:
     // main thread. On error a shelf book fails (done(false)); another goes as it is.
     void writeKoboMetadata(const KomgaBook &book, const QString &epubPath, const QString &label, std::function<void(bool)> done);
     // After the plan: the series of Kobold's books in the Kobo's library, then finish().
+    // Before the series: books replaced since the Kobo imported them (SPEC-KOBO-BOOKS.md §3.3).
+    void refreshChangedBooks();
     void setKoboSeries();
     void bookFailed(const QString &label, const QString &message);
     bool saveManifest(const QString &label);

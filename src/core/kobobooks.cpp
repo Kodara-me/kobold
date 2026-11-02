@@ -537,6 +537,63 @@ KoboBooks::ApplyResult KoboBooks::apply(const QList<std::pair<QString, Change>> 
     return write(entries, batch, false);
 }
 
+namespace
+{
+// How many rows of a table concern a book; zero when the table or the column does not exist.
+qint64 countRows(const QSqlDatabase &database, const QString &table, const QString &column, const QString &value)
+{
+    QSqlQuery query(database);
+    query.prepare(QStringLiteral("SELECT COUNT(*) FROM \"%1\" WHERE \"%2\" = ?").arg(table, column));
+    query.addBindValue(value);
+    return query.exec() && query.next() ? query.value(0).toLongLong() : 0;
+}
+}
+
+KoboBooks::ApplyResult KoboBooks::refreshChanged(const QStringList &paths)
+{
+    ApplyResult result;
+    QList<KoboBookHistoryEntry> entries;
+    const QString batch = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmsszzz"));
+    {
+        Connection connection(databasePath(), true);
+        if (!connection.isOpen()) {
+            result.errorString = i18n("cannot open the Kobo database: %1", connection.database().lastError().text());
+            return result;
+        }
+        const QSqlDatabase database = connection.database();
+        if (!hasColumn(database, QStringLiteral("content"), QStringLiteral("___FileSize"))) {
+            result.ok = true;
+            return result;
+        }
+        QSqlQuery query(database);
+        query.prepare(QStringLiteral("SELECT Title, ___FileSize, ReadStatus, ___PercentRead FROM content WHERE ContentID = ? AND ContentType = 6"));
+        for (const QString &path : paths) {
+            const QFileInfo file(QDir(m_deviceRoot).filePath(path));
+            if (!file.exists()) {
+                continue;
+            }
+            const QString contentId = KoboDatabase::SideloadedPrefix + path;
+            query.addBindValue(contentId);
+            if (!query.exec() || !query.next()) {
+                continue; // Not imported by the Kobo yet: it will use the file as it is.
+            }
+            const qint64 recorded = query.value(1).toLongLong();
+            if (recorded == file.size()) {
+                continue;
+            }
+            const QString title = query.value(0).toString();
+            const bool started = query.value(2).toInt() != 0 || query.value(3).toInt() > 0 || countRows(database, QStringLiteral("Bookmark"), QStringLiteral("VolumeID"), contentId) > 0
+                || countRows(database, QStringLiteral("ShelfContent"), QStringLiteral("ContentID"), contentId) > 0;
+            if (started) {
+                entries.append(KoboBookHistoryEntry{batch, QDateTime::currentDateTimeUtc(), contentId, title, QStringLiteral("fileSize"), QString::number(recorded), QString::number(file.size()), {}});
+            } else {
+                entries.append(KoboBookHistoryEntry{batch, QDateTime::currentDateTimeUtc(), contentId, title, QStringLiteral("reimport"), QStringLiteral("present:"), QStringLiteral("deleted:"), {}});
+            }
+        }
+    }
+    return write(entries, batch, false);
+}
+
 KoboBooks::ApplyResult KoboBooks::setSeries(const QHash<QString, Series> &series)
 {
     ApplyResult result;
@@ -681,7 +738,7 @@ KoboBooks::ApplyResult KoboBooks::write(const QList<KoboBookHistoryEntry> &entri
                 recorded.append(entry);
                 continue;
             }
-            if (entry.field == QLatin1String("deleted")) {
+            if (entry.field == QLatin1String("deleted") || entry.field == QLatin1String("reimport")) {
                 QString error;
                 if (entry.after.startsWith(QLatin1String("deleted:"))) {
                     entry.after = QStringLiteral("deleted:") + result.backup;
@@ -725,6 +782,9 @@ KoboBooks::ApplyResult KoboBooks::write(const QList<KoboBookHistoryEntry> &entri
             if (entry.field == QLatin1String("visibility")) {
                 query.prepare(QStringLiteral("UPDATE content SET ___ExpirationStatus = ? WHERE ContentID = ? AND ContentType = 6"));
                 query.addBindValue(entry.after.toInt());
+            } else if (entry.field == QLatin1String("fileSize")) {
+                query.prepare(QStringLiteral("UPDATE content SET ___FileSize = ? WHERE ContentID = ? AND ContentType = 6"));
+                query.addBindValue(entry.after.toLongLong());
             } else if (entry.field == QLatin1String("series")) {
                 const QStringList parts = entry.after.split(QChar(0x1f));
                 const bool hasFloat = hasColumn(database, QStringLiteral("content"), QStringLiteral("SeriesNumberFloat"));
@@ -763,7 +823,7 @@ KoboBooks::ApplyResult KoboBooks::write(const QList<KoboBookHistoryEntry> &entri
     QJsonArray hidden = readArray(hiddenIndexPath());
     const QDir device(m_deviceRoot);
     for (const KoboBookHistoryEntry &entry : std::as_const(recorded)) {
-        if (entry.field == QLatin1String("deleted")) {
+        if (entry.field == QLatin1String("deleted") || entry.field == QLatin1String("reimport")) {
             const bool deleting = entry.after.startsWith(QLatin1String("deleted:"));
             const QString present = (deleting ? entry.before : entry.after).mid(QStringLiteral("present:").size());
             const QString backupFolder = (deleting ? entry.after : entry.before).mid(QStringLiteral("deleted:").size());

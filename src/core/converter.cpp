@@ -2,10 +2,12 @@
 
 #include "converter.h"
 #include "logging.h"
+#include "platform.h"
 #include "processrunner.h"
 
 #include <KLocalizedString>
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -24,7 +26,7 @@ Converter::Converter(QObject *parent)
 
 QString Converter::findExecutable()
 {
-    return QStandardPaths::findExecutable(QStringLiteral("kepubify"));
+    return Platform::findTool(QStringLiteral("kepubify"));
 }
 
 QString Converter::executable() const

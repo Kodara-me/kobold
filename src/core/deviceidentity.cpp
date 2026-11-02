@@ -93,6 +93,16 @@ const QStringList &kccKoboProfiles()
     return profiles;
 }
 
+bool isColorComicProfile(const QString &profile)
+{
+    return profile == QLatin1String("KoCC") || profile == QLatin1String("KoLC");
+}
+
+QString comicConversionKey(const QString &profile)
+{
+    return isColorComicProfile(profile) ? profile + QStringLiteral("+color") : profile;
+}
+
 ComicProfileChoice chooseComicProfile(const DeviceIdentity &identity, const QString &override)
 {
     if (!override.isEmpty()) {

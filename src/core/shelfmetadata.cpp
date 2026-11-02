@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfmetadata.h"
+#include "platform.h"
 
 #include <KZip>
 
@@ -184,7 +185,7 @@ QString opfPath(const KZip &zip)
 // "7z" and its arguments; CBR archives are read with it (SPEC-SHELF.md §8).
 QByteArray sevenZip(const QStringList &arguments)
 {
-    const QString program = QStandardPaths::findExecutable(QStringLiteral("7z"));
+    const QString program = Platform::findTool(QStringLiteral("7z"));
     if (program.isEmpty()) {
         return {};
     }

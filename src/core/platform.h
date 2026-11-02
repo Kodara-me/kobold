@@ -23,4 +23,9 @@ void killProcessTree(qint64 pid);
 // True when standard input is an interactive terminal.
 bool stdinIsTerminal();
 
+// The path of an external program (kepubify, kcc-c2e, 7z): in PATH, then where the Windows
+// installer puts its tools, next to the application and in %LOCALAPPDATA%/Kobold/bin, and in 7-Zip's
+// own folder. Empty when it is not found.
+QString findTool(const QString &name);
+
 }

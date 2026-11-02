@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -49,6 +50,10 @@ public:
     void mount(const QString &udi, Done done) override;
     void unmount(const QString &udi, Done done) override;
     void powerOff(const QString &udi, Done done) override;
+
+private:
+    // Windows: what the ejection of a volume said, kept from unmount() for powerOff().
+    QHash<QString, QString> m_ejectErrors;
 };
 
 } // namespace Kobold
