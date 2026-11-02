@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(kobold VERSION 0.1.0 LANGUAGES CXX)
+project(kobold VERSION 0.2.0 LANGUAGES CXX)
 
 # Minimum versions, kept in sync with SPEC-INSTALL.md §3.
 set(QT_MIN_VERSION "6.6.0")

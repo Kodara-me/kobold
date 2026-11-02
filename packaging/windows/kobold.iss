@@ -2,7 +2,7 @@
 ;
 ; Build it with scripts\make-installer.ps1, which stages the files and passes the version and the
 ; folder of the staged files:
-;   iscc /DAppVersion=0.1.0 /DStageDir=D:\kobold\build-installer\stage packaging\windows\kobold.iss
+;   iscc /DAppVersion=0.2.0 /DStageDir=D:\kobold\build-installer\stage packaging\windows\kobold.iss
 ;
 ; The installation is per user by default (no administrator rights), in %LOCALAPPDATA%\Programs\Kobold,
 ; and it can be per machine from the dialog at the start. It downloads and installs what Kobold needs

@@ -25,9 +25,11 @@ task breakdown is [TASKS.md](docs/specs/TASKS.md). Sections below cite them by n
 
 ## Status
 
-Version 0.1.0, the first release: command-line interface (`kobold`) and desktop application
-(`kobold-gui`, KDE Plasma). Automatic sync on connection and notifications are planned
-(SPEC.md §16). Release notes: [docs/release-notes/0.1.0.md](docs/release-notes/0.1.0.md).
+Version 0.2.0: command-line interface (`kobold`), the KDE Plasma application (`kobold-gui`)
+and, new, a Windows application with an installer. Automatic sync on connection and
+notifications are planned (SPEC.md §16). Release notes:
+[docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md); the first release is
+[0.1.0](docs/release-notes/0.1.0.md).
 
 ## Desktop application
 
