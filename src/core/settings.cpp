@@ -113,6 +113,16 @@ void Settings::setKoboSyncInstalled(const QString &serial, bool installed)
     m_config->group(deviceGroup(serial)).writeEntry("KoboSyncInstalled", installed);
 }
 
+bool Settings::koboSideloaded(const QString &serial) const
+{
+    return m_config->group(deviceGroup(serial)).readEntry("KoboSideloaded", false);
+}
+
+void Settings::setKoboSideloaded(const QString &serial, bool sideloaded)
+{
+    m_config->group(deviceGroup(serial)).writeEntry("KoboSideloaded", sideloaded);
+}
+
 QString Settings::koboSyncOriginalEndpoint(const QString &serial) const
 {
     return m_config->group(deviceGroup(serial)).readEntry("KoboSyncOriginalEndpoint", QString());

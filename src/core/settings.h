@@ -60,6 +60,9 @@ public:
     void setKoboSyncKeyId(const QString &serial, const QString &keyId);
     bool koboSyncInstalled(const QString &serial) const;
     void setKoboSyncInstalled(const QString &serial, bool installed);
+    // Sideload mode of a Kobo (SideloadedMode in its conf): excludes the Komga sync.
+    bool koboSideloaded(const QString &serial) const;
+    void setKoboSideloaded(const QString &serial, bool sideloaded);
     // The api_endpoint found before the first install; empty when there was none.
     QString koboSyncOriginalEndpoint(const QString &serial) const;
     void setKoboSyncOriginalEndpoint(const QString &serial, const QString &endpoint);

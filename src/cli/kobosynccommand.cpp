@@ -27,11 +27,13 @@ int runKoboSyncCommand(Settings *settings,
         {QStringLiteral("reinstall"), KoboSyncRunner::Action::Reinstall},
         {QStringLiteral("set-key"), KoboSyncRunner::Action::SetKey},
         {QStringLiteral("reset"), KoboSyncRunner::Action::Reset},
+        {QStringLiteral("sideload-on"), KoboSyncRunner::Action::SideloadOn},
+        {QStringLiteral("sideload-off"), KoboSyncRunner::Action::SideloadOff},
     };
     const QString name = arguments.value(0);
     if (arguments.size() != 1 || !actions.contains(name)) {
         printError(i18n("usage: kobold kobo-sync status | install [--key-from-stdin] | uninstall [--delete-key] | reinstall | set-key [--create] "
-                        "[--delete-old] | reset [--yes]"));
+                        "[--delete-old] | reset [--yes] | sideload-on | sideload-off"));
         return UsageError;
     }
 

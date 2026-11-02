@@ -1055,11 +1055,12 @@ msgstr ""
 #, kde-format
 msgid ""
 "usage: kobold kobo-sync status | install [--key-from-stdin] | uninstall [--"
-"delete-key] | reinstall | set-key [--create] [--delete-old] | reset [--yes]"
+"delete-key] | reinstall | set-key [--create] [--delete-old] | reset [--yes] | "
+"sideload-on | sideload-off"
 msgstr ""
 "utilisation : kobold kobo-sync status | install [--key-from-stdin] | "
 "uninstall [--delete-key] | reinstall | set-key [--create] [--delete-old] | "
-"reset [--yes]"
+"reset [--yes] | sideload-on | sideload-off"
 
 #: src/cli/kobosynccommand.cpp:50
 #, kde-format
@@ -5566,3 +5567,65 @@ msgstr "MIT"
 #, kde-format
 msgid "Searching…"
 msgstr "Recherche en cours…"
+
+#, kde-format
+msgid "The Komga sync would be removed from %1."
+msgstr "La synchronisation Komga serait retirée de %1."
+
+#, kde-format
+msgid "New:     SideloadedMode=%1"
+msgstr "Nouveau : SideloadedMode=%1"
+
+#, kde-format
+msgid "Komga sync removed from %1."
+msgstr "Synchronisation Komga retirée de %1."
+
+#, kde-format
+msgid "Sideload mode is on for %1. Eject the Kobo: it then reads its own books without an account, and Home becomes My Books."
+msgstr "Le mode sideload est activé pour %1. Éjecte la Kobo : elle lira alors ses propres livres sans compte, et l’accueil deviendra Mes livres."
+
+#, kde-format
+msgid "Sideload mode is off for %1. Eject the Kobo so that it uses it."
+msgstr "Le mode sideload est désactivé pour %1. Éjecte la Kobo pour qu’elle en tienne compte."
+
+#, kde-format
+msgid "Sideload mode turned off on %1: it cannot be used with the Komga sync."
+msgstr "Mode sideload désactivé sur %1 : il ne peut pas être utilisé avec la synchronisation Komga."
+
+#, kde-format
+msgctxt "@label sideload mode: state"
+msgid "Sideload mode: %1"
+msgstr "Mode sideload : %1"
+
+#, kde-format
+msgctxt "@item sideload mode state"
+msgid "On"
+msgstr "Activé"
+
+#, kde-format
+msgctxt "@item sideload mode state"
+msgid "Off"
+msgstr "Désactivé"
+
+#, kde-format
+msgid "The Kobo reads its own books without a Kobo account; Home becomes My Books and Discover becomes Activity. The Kobo no longer syncs, so it cannot be used with the Komga sync: turning one on turns the other off. The original configuration file is kept in .kobold on the Kobo."
+msgstr "La Kobo lit ses propres livres sans compte Kobo ; l’accueil devient Mes livres et Discover devient Activité. La Kobo ne se synchronise plus, donc ce mode est incompatible avec la synchronisation Komga : activer l’un désactive l’autre. Le fichier de configuration d’origine est conservé dans .kobold sur la Kobo."
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Turn Off Sideload Mode"
+msgstr "Désactiver le mode sideload"
+
+#, kde-format
+msgctxt "@action:button"
+msgid "Turn On Sideload Mode"
+msgstr "Activer le mode sideload"
+
+#, kde-format
+msgctxt "@title:dialog"
+msgid "Turn On Sideload Mode"
+msgstr "Activer le mode sideload"
+
+#, kde-format
+msgid "%1 uses the Komga sync. Sideload mode removes it. Continue?"
+msgstr "%1 utilise la synchronisation Komga. Le mode sideload la retire. Continuer ?"

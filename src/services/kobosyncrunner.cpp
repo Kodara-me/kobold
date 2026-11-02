@@ -134,6 +134,12 @@ void KoboSyncRunner::run(const Options &options)
     case Action::Reset:
         runReset();
         break;
+    case Action::SideloadOn:
+        runSideload(true);
+        break;
+    case Action::SideloadOff:
+        runSideload(false);
+        break;
     }
 }
 
@@ -335,6 +341,54 @@ void KoboSyncRunner::runReinstall()
         emitLine(i18n("Komga sync installed again on %1. Eject the Kobo so that it uses it.", m_target.kobo.name));
         finish(Success);
     });
+}
+
+// --- Sideload mode -------------------------------------------------------------------------
+
+void KoboSyncRunner::runSideload(bool enabled)
+{
+    if (!readConf()) {
+        return;
+    }
+    const QString serial = m_target.kobo.serial;
+    const QString name = m_target.kobo.name;
+    QByteArray content = m_conf;
+    const bool removesSync = enabled && m_settings->koboSyncInstalled(serial);
+    if (removesSync) {
+        const QString original = m_settings->koboSyncOriginalEndpoint(serial);
+        content = KoboConf::withApiEndpoint(content, original.isEmpty() ? QString::fromLatin1(KoboConf::KoboStoreEndpoint) : original);
+    }
+    content = KoboConf::withSideloadedMode(content, enabled);
+
+    if (m_options.dryRun) {
+        if (removesSync) {
+            emitLine(i18n("The Komga sync would be removed from %1.", name));
+        }
+        emitLine(i18n("New:     SideloadedMode=%1", enabled ? QStringLiteral("true") : QStringLiteral("false")));
+        emitLine(i18n("Dry run: %1 was not changed.", KoboConf::filePath(m_target.mountPoint)));
+        finish(Success);
+        return;
+    }
+    QString error;
+    if (content != m_conf && !KoboConf::write(m_target.mountPoint, content, &error)) {
+        fail(DeviceError, error);
+        return;
+    }
+    m_conf = content;
+    if (removesSync) {
+        m_settings->setKoboSyncInstalled(serial, false);
+    }
+    m_settings->setKoboSideloaded(serial, enabled);
+    m_settings->sync();
+    if (enabled) {
+        if (removesSync) {
+            emitLine(i18n("Komga sync removed from %1.", name));
+        }
+        emitLine(i18n("Sideload mode is on for %1. Eject the Kobo: it then reads its own books without an account, and Home becomes My Books.", name));
+    } else {
+        emitLine(i18n("Sideload mode is off for %1. Eject the Kobo so that it uses it.", name));
+    }
+    finish(Success);
 }
 
 // --- Keys (§4) ---------------------------------------------------------------------------
@@ -575,7 +629,14 @@ bool KoboSyncRunner::writeEndpoint(const QString &value)
         return true;
     }
     QString error;
-    const QByteArray content = KoboConf::withApiEndpoint(m_conf, value);
+    QByteArray content = KoboConf::withApiEndpoint(m_conf, value);
+    // The Komga sync and the sideload mode exclude each other: a Kobo that syncs with Komga is
+    // not in sideload mode.
+    if (value.contains(QLatin1String(KoboPath)) && KoboConf::sideloadedMode(content)) {
+        content = KoboConf::withSideloadedMode(content, false);
+        m_settings->setKoboSideloaded(m_target.kobo.serial, false);
+        emitLine(i18n("Sideload mode turned off on %1: it cannot be used with the Komga sync.", m_target.kobo.name));
+    }
     if (content != m_conf && !KoboConf::write(m_target.mountPoint, content, &error)) {
         fail(DeviceError, error);
         return false;

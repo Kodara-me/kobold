@@ -301,6 +301,7 @@ void AppController::reloadKobos()
             {QStringLiteral("profileSource"), profile.source},
             {QStringLiteral("koboSync"), m_settings->koboSyncInstalled(kobo.serial)},
             {QStringLiteral("koboSyncMessage"), m_koboSyncStatus.value(kobo.serial).message},
+            {QStringLiteral("sideloaded"), m_settings->koboSideloaded(kobo.serial)},
             {QStringLiteral("backupBeforeSync"), m_settings->backupBeforeSync(kobo.serial)},
         });
     }
@@ -1342,6 +1343,8 @@ void AppController::runKoboSync(const QString &serial, const QString &action)
         {QStringLiteral("reinstall"), KoboSyncRunner::Action::Reinstall},
         {QStringLiteral("changeKey"), KoboSyncRunner::Action::SetKey},
         {QStringLiteral("reset"), KoboSyncRunner::Action::Reset},
+        {QStringLiteral("sideloadOn"), KoboSyncRunner::Action::SideloadOn},
+        {QStringLiteral("sideloadOff"), KoboSyncRunner::Action::SideloadOff},
     };
     if (m_koboSyncRunner || !actions.contains(action)) {
         return;

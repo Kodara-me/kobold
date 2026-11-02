@@ -30,6 +30,13 @@ std::optional<QString> apiEndpoint(const QByteArray &content);
 // missing line is added at the end of the section.
 QByteArray withApiEndpoint(const QByteArray &content, const QString &value);
 
+// SideloadedMode in [ApplicationPreferences]: true makes the Kobo read sideloaded books without
+// a Kobo account, replaces its Home with My Books and its Discover tab with Activity, and stops
+// its sync. false when the line is absent.
+bool sideloadedMode(const QByteArray &content);
+// content with SideloadedMode set to true or false; every other byte is kept.
+QByteArray withSideloadedMode(const QByteArray &content, bool enabled);
+
 struct ReadResult {
     bool ok = false;
     QString errorString;

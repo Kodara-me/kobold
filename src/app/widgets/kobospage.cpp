@@ -124,6 +124,7 @@ void KobosPage::rebuild()
         const QString name = row.value(QStringLiteral("name")).toString();
         const bool connected = row.value(QStringLiteral("connected")).toBool();
         const bool koboSync = row.value(QStringLiteral("koboSync")).toBool();
+        const bool sideloaded = row.value(QStringLiteral("sideloaded")).toBool();
         const QString syncMessage = row.value(QStringLiteral("koboSyncMessage")).toString();
         const QString profile = row.value(QStringLiteral("profile")).toString();
         const bool canChange = connected && !m_controller->koboSyncBusy() && komgaReady;
@@ -253,6 +254,32 @@ void KobosPage::rebuild()
         if (koboSync) {
             cardLayout->addWidget(note(i18n("Change Key creates a new Komga key for this Kobo; the former one can then be deleted in Komga.")));
         }
+
+        // Sideload mode and the Komga sync exclude each other.
+        auto *sideloadLine = new QFrame;
+        sideloadLine->setFrameShape(QFrame::HLine);
+        cardLayout->addWidget(sideloadLine);
+        cardLayout->addWidget(wrapped(i18nc("@label sideload mode: state", "Sideload mode: %1", sideloaded ? i18nc("@item sideload mode state", "On") : i18nc("@item sideload mode state", "Off"))));
+        cardLayout->addWidget(note(i18n("The Kobo reads its own books without a Kobo account; Home becomes My Books and Discover becomes Activity. The Kobo no longer syncs, so it cannot be used with the Komga sync: turning one on turns the other off. The original configuration file is kept in .kobold on the Kobo.")));
+        auto *sideloadButtons = new QHBoxLayout;
+        auto *sideloadButton = new QPushButton(sideloaded ? i18nc("@action:button", "Turn Off Sideload Mode") : i18nc("@action:button", "Turn On Sideload Mode"));
+        sideloadButton->setEnabled(connected && !m_controller->koboSyncBusy());
+        connect(sideloadButton, &QPushButton::clicked, this, [this, serial, sideloaded, koboSync, name] {
+            if (!sideloaded && koboSync) {
+                QMessageBox box(QMessageBox::Question, i18nc("@title:dialog", "Turn On Sideload Mode"), i18n("%1 uses the Komga sync. Sideload mode removes it. Continue?", name), QMessageBox::NoButton, this);
+                auto *accept = box.addButton(i18nc("@action:button", "Turn On Sideload Mode"), QMessageBox::AcceptRole);
+                box.addButton(i18nc("@action:button", "Cancel"), QMessageBox::RejectRole);
+                box.exec();
+                if (box.clickedButton() != static_cast<QAbstractButton *>(accept)) {
+                    return;
+                }
+            }
+            m_lastSerial = serial;
+            m_controller->runKoboSync(serial, sideloaded ? QStringLiteral("sideloadOff") : QStringLiteral("sideloadOn"));
+        });
+        sideloadButtons->addWidget(sideloadButton);
+        sideloadButtons->addStretch(1);
+        cardLayout->addLayout(sideloadButtons);
 
         if (m_lastSerial == serial && (m_controller->koboSyncBusy() || !m_controller->koboSyncResult().isEmpty())) {
             auto *result = wrapped(m_controller->koboSyncBusy() ? i18n("Working…") : m_controller->koboSyncResult());

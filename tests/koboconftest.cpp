@@ -100,6 +100,59 @@ private Q_SLOTS:
         QCOMPARE(KoboConf::apiEndpoint(readFile(KoboConf::filePath(root.path()))), QStringLiteral("b"));
     }
 
+    void sideloadedModeIsOffWhenAbsent()
+    {
+        QVERIFY(!KoboConf::sideloadedMode(RealConf));
+        QVERIFY(!KoboConf::sideloadedMode(QByteArray()));
+    }
+
+    void turnsSideloadedModeOnInItsSection()
+    {
+        const QByteArray on = KoboConf::withSideloadedMode(RealConf, true);
+        QVERIFY(KoboConf::sideloadedMode(on));
+        QCOMPARE(on, QByteArray("[ApplicationPreferences]
+"
+                                "AutoColorMode=false
+"
+                                "SideloadedMode=true
+"
+                                "
+"
+                                "[OneStoreServices]
+"
+                                "account_page=https://secure.kobobooks.com/profile
+"
+                                "api_endpoint=https://storeapi.kobo.com
+"
+                                "image_host=//cdn.kobo.com/book-images/
+"
+                                "
+"
+                                "[PowerOptions]
+"
+                                "AutoOffMinutes=60
+"));
+        // The endpoint is untouched.
+        QCOMPARE(KoboConf::apiEndpoint(on), QStringLiteral("https://storeapi.kobo.com"));
+    }
+
+    void turnsSideloadedModeOffAndKeepsEverythingElse()
+    {
+        const QByteArray on = KoboConf::withSideloadedMode(RealConf, true);
+        const QByteArray off = KoboConf::withSideloadedMode(on, false);
+        QVERIFY(!KoboConf::sideloadedMode(off));
+        QCOMPARE(off, QByteArray(on).replace("SideloadedMode=true", "SideloadedMode=false"));
+    }
+
+    void createsThePreferencesSectionForSideloadedMode()
+    {
+        const QByteArray on = KoboConf::withSideloadedMode("[OneStoreServices]
+api_endpoint=x
+", true);
+        QVERIFY(KoboConf::sideloadedMode(on));
+        QCOMPARE(KoboConf::apiEndpoint(on), QStringLiteral("x"));
+    }
+
     void missingFileIsAnError()
     {
         QTemporaryDir root;

@@ -14,8 +14,10 @@ namespace Kobold::KoboConf
 
 namespace
 {
-const QByteArray Section = "[OneStoreServices]";
-const QByteArray Key = "api_endpoint";
+const QByteArray StoreSection = "[OneStoreServices]";
+const QByteArray EndpointKey = "api_endpoint";
+const QByteArray PreferencesSection = "[ApplicationPreferences]";
+const QByteArray SideloadedKey = "SideloadedMode";
 
 struct Line {
     // Without its line ending.
@@ -54,20 +56,20 @@ bool isSectionHeader(const QByteArray &text)
     return text.trimmed().startsWith('[');
 }
 
-bool isKeyLine(const QByteArray &text)
+bool isKeyLine(const QByteArray &text, const QByteArray &key)
 {
     const QByteArray trimmed = text.trimmed();
-    if (!trimmed.startsWith(Key)) {
+    if (!trimmed.startsWith(key)) {
         return false;
     }
-    return trimmed.mid(Key.size()).trimmed().startsWith('=');
+    return trimmed.mid(key.size()).trimmed().startsWith('=');
 }
 
 // Index of the section header, or -1.
-qsizetype findSection(const QList<Line> &lines)
+qsizetype findSection(const QList<Line> &lines, const QByteArray &section)
 {
     for (qsizetype i = 0; i < lines.size(); ++i) {
-        if (lines.at(i).text.trimmed() == Section) {
+        if (lines.at(i).text.trimmed() == section) {
             return i;
         }
     }
@@ -107,16 +109,18 @@ QString originalCopyPath(const QString &deviceRoot)
     return QDir(deviceRoot).filePath(QStringLiteral(".kobold/Kobo eReader.conf.orig"));
 }
 
-std::optional<QString> apiEndpoint(const QByteArray &content)
+namespace
+{
+std::optional<QString> valueOf(const QByteArray &content, const QByteArray &section, const QByteArray &key)
 {
     const QList<Line> lines = splitLines(content);
-    const qsizetype header = findSection(lines);
+    const qsizetype header = findSection(lines, section);
     if (header < 0) {
         return std::nullopt;
     }
     const qsizetype end = sectionEnd(lines, header);
     for (qsizetype i = header + 1; i < end; ++i) {
-        if (isKeyLine(lines.at(i).text)) {
+        if (isKeyLine(lines.at(i).text, key)) {
             const QByteArray &text = lines.at(i).text;
             return QString::fromUtf8(text.mid(text.indexOf('=') + 1).trimmed());
         }
@@ -124,25 +128,25 @@ std::optional<QString> apiEndpoint(const QByteArray &content)
     return std::nullopt;
 }
 
-QByteArray withApiEndpoint(const QByteArray &content, const QString &value)
+QByteArray withValue(const QByteArray &content, const QByteArray &section, const QByteArray &key, const QString &value)
 {
     QList<Line> lines = splitLines(content);
     const QByteArray ending = fileEnding(lines);
-    const QByteArray newText = Key + '=' + value.toUtf8();
+    const QByteArray newText = key + '=' + value.toUtf8();
 
-    const qsizetype header = findSection(lines);
+    const qsizetype header = findSection(lines, section);
     if (header < 0) {
         if (!lines.isEmpty() && lines.last().ending.isEmpty()) {
             lines.last().ending = ending;
         }
-        lines.append({Section, ending});
+        lines.append({section, ending});
         lines.append({newText, ending});
         return joinLines(lines);
     }
 
     const qsizetype end = sectionEnd(lines, header);
     for (qsizetype i = header + 1; i < end; ++i) {
-        if (isKeyLine(lines.at(i).text)) {
+        if (isKeyLine(lines.at(i).text, key)) {
             lines[i].text = newText;
             return joinLines(lines);
         }
@@ -160,6 +164,28 @@ QByteArray withApiEndpoint(const QByteArray &content, const QString &value)
     }
     lines.insert(insertAt, {newText, ending});
     return joinLines(lines);
+}
+}
+
+std::optional<QString> apiEndpoint(const QByteArray &content)
+{
+    return valueOf(content, StoreSection, EndpointKey);
+}
+
+QByteArray withApiEndpoint(const QByteArray &content, const QString &value)
+{
+    return withValue(content, StoreSection, EndpointKey, value);
+}
+
+bool sideloadedMode(const QByteArray &content)
+{
+    const std::optional<QString> value = valueOf(content, PreferencesSection, SideloadedKey);
+    return value && value->compare(QLatin1String("true"), Qt::CaseInsensitive) == 0;
+}
+
+QByteArray withSideloadedMode(const QByteArray &content, bool enabled)
+{
+    return withValue(content, PreferencesSection, SideloadedKey, enabled ? QStringLiteral("true") : QStringLiteral("false"));
 }
 
 ReadResult read(const QString &deviceRoot)

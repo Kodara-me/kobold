@@ -69,6 +69,11 @@ public:
         Reinstall,
         SetKey,
         Reset,
+        // Sideload mode: the Kobo reads its own books without an account and does not sync.
+        // Exclusive with the Komga sync: turning it on removes the sync, installing the sync
+        // turns it off.
+        SideloadOn,
+        SideloadOff,
     };
 
     struct Options {
@@ -119,6 +124,7 @@ private:
     void runReinstall();
     void runSetKey();
     void runReset();
+    void runSideload(bool enabled);
 
     // Reads the conf of the connected Kobo into m_conf; fails the run when it cannot.
     bool readConf();
