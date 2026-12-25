@@ -44,6 +44,7 @@ configure_file(cmake/kobold_version.h.in kobold_version.h)
 
 add_subdirectory(src)
 add_subdirectory(po)
+add_subdirectory(data)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

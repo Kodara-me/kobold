@@ -10,7 +10,4 @@ packaging/kobold/
 packaging/.SRCINFO
 po/kobold.pot
 .dev/
-build-ardoise/
-build-installer/
-build-win/
 __pycache__/

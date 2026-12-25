@@ -4,37 +4,49 @@
 #   paru -Bi packaging/
 
 pkgname=kobold
-pkgver=0.1.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='Synchronize Komga books with a Kobo e-reader'
 arch=('x86_64')
-url='https://github.com/jstmichel/kobold'
+url='https://github.com/Kodara-me/kobold'
 license=('MIT')
 depends=(
-  'kconfig'
-  'kcoreaddons'
-  'kcrash'
+  'boost-libs'
+  'curl'
+  'glib2'
+  'gtk4'
+  'hicolor-icon-theme'
   'kepubify'
-  'karchive'
-  'ki18n'
-  'kiconthemes'
-  'kirigami'
-  'kirigami-addons'
-  'poppler-qt6'
-  'qt6-base'
-  'qt6-declarative'
-  'qtkeychain-qt6'
-  'solid'
+  'libadwaita'
+  'libarchive'
+  'libjpeg-turbo'
+  'libpng'
+  'libsecret'
+  'libwebp'
+  'libxml2'
+  'poppler'
+  'sqlite'
+  'udisks2'
 )
 makedepends=(
+  'boost'
   'cmake'
-  'extra-cmake-modules'
   'gettext'
   'git'
+  'glib2-devel'
   'ninja'
+  'nlohmann-json'
+)
+# The tests open the window on a virtual display, and use a fake Komga server and a fake keyring.
+checkdepends=(
+  'dbus'
+  'python'
+  'python-dbus'
+  'python-gobject'
+  'xorg-server-xvfb'
 )
 optdepends=(
-  'kwallet: store the Komga API key on Plasma'
+  'org.freedesktop.secrets: store the Komga API key, for example with gnome-keyring'
   'kcc: convert CBZ and CBR comics (AUR)'
   '7zip: archive extraction for kcc'
   'python-cffi: needed by a kcc dependency'

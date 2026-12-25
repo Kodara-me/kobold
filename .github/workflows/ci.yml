@@ -1,5 +1,5 @@
-# Builds Kobold and runs every test on Arch Linux, the platform of SPEC-INSTALL.md §2, for
-# every push to main and every pull request (TASKS.md R8).
+# Builds Kobold and runs every test on Fedora and Arch Linux, the platforms of SPEC-INSTALL.md §2, for
+# every push to main and every pull request.
 name: CI
 
 on:
@@ -15,37 +15,84 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# kepubify and KCC are not needed: the tests use fakes, and the one that runs kepubify is skipped.
 jobs:
-  build-and-test:
+  fedora:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: fedora:45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build and test (Fedora)
+            options: -DCMAKE_BUILD_TYPE=Release
+          - name: Address and undefined behavior sanitizers (Fedora)
+            packages: libasan libubsan
+            options: >-
+              -DCMAKE_BUILD_TYPE=Debug
+              -DCMAKE_C_FLAGS=-fsanitize=address,undefined
+              -DCMAKE_CXX_FLAGS=-fsanitize=address,undefined
+    env:
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - name: Install dependencies
+        # SPEC-INSTALL.md §3; the last lines are what a bare container lacks. The language tests run
+        # Kobold in English, French and German.
+        run: |
+          dnf install -y git cmake ninja-build gcc gcc-c++ gettext boost-devel json-devel \
+            libcurl-devel sqlite-devel sqlite libarchive-devel libxml2-devel poppler-cpp-devel \
+            libpng-devel libjpeg-turbo-devel libwebp-devel glib2-devel libsecret-devel \
+            gtk4-devel libadwaita-devel udisks2 \
+            xorg-x11-server-Xvfb dbus-daemon python3-dbus python3-gobject \
+            desktop-file-utils appstream glibc-langpack-en glibc-langpack-fr glibc-langpack-de \
+            util-linux diffutils findutils procps-ng ${{ matrix.packages }}
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja ${{ matrix.options }}
+          cmake --build build
+
+      - name: Desktop files
+        run: |
+          desktop-file-validate build/data/me.kodara.kobold.desktop
+          appstreamcli validate --no-net build/data/me.kodara.kobold.metainfo.xml
+
+      - name: Test
+        # Keys stay in memory (KOBOLD_KEYCHAIN=memory, set by CMake), and the window opens on a virtual
+        # display. The tests run as a user: root can write where they expect a refusal.
+        run: |
+          useradd --create-home tester
+          chown -R tester: "$GITHUB_WORKSPACE"
+          su tester -c "cd '$GITHUB_WORKSPACE' && LSAN_OPTIONS=suppressions=$GITHUB_WORKSPACE/tests/lsan.supp ctest --test-dir build -j4 --output-on-failure"
+
+  arch:
     name: Build and test (Arch Linux)
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
       - name: Install dependencies
-        # SPEC-INSTALL.md §3, without the AUR: kepubify and KCC are optional at build time, and
-        # the tests that need them are skipped.
         run: |
           pacman -Syu --noconfirm --needed \
-            git cmake ninja extra-cmake-modules gettext \
-            qt6-base qt6-declarative kcoreaddons ki18n kconfig solid qtkeychain-qt6 \
-            karchive poppler-qt6 kirigami kirigami-addons kcrash kiconthemes \
-            sqlite python
-          # The language tests run Kobold in English, French and German.
+            git cmake ninja gettext boost nlohmann-json curl sqlite libarchive libxml2 poppler \
+            libpng libjpeg-turbo libwebp glib2-devel libsecret gtk4 libadwaita udisks2 \
+            xorg-server-xvfb dbus python python-dbus python-gobject
           sed -i -E 's/^#(en_US|fr_FR|fr_CA|de_DE)(\.UTF-8 UTF-8)/\1\2/' /etc/locale.gen
           locale-gen
 
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
-
       - name: Build
-        run: cmake --build build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
 
       - name: Test
-        # Every test keeps keys in memory (KOBOLD_KEYCHAIN=memory, set by CMake) and draws
-        # offscreen.
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure --parallel "$(nproc)"
+        run: |
+          useradd --create-home tester
+          chown -R tester: "$GITHUB_WORKSPACE"
+          su tester -c "cd '$GITHUB_WORKSPACE' && ctest --test-dir build -j4 --output-on-failure"

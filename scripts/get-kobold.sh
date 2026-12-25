@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the latest Kobold release on Arch Linux (SPEC-INSTALL.md §6.4):
 #
-#   curl -fsSL https://github.com/jstmichel/kobold/releases/latest/download/get-kobold.sh | sh
+#   curl -fsSL https://github.com/Kodara-me/kobold/releases/latest/download/get-kobold.sh | sh
 #
 # Usage: get-kobold.sh [--version <tag>] [--yes] [--dry-run] [--help]
 #
@@ -13,7 +13,7 @@
 
 set -u
 
-releases=${KOBOLD_RELEASES_URL:-https://github.com/jstmichel/kobold/releases}
+releases=${KOBOLD_RELEASES_URL:-https://github.com/Kodara-me/kobold/releases}
 tag=""
 yes=0
 dry_run=0
