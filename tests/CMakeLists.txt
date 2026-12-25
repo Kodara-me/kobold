@@ -61,6 +61,11 @@ ecm_add_test(shelfmetadatatest.cpp LINK_LIBRARIES kobold-core KF6::Archive Qt6::
 set_tests_properties(shelfmetadatatest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 ecm_add_test(shelfscannertest.cpp LINK_LIBRARIES kobold-core KF6::Archive Qt6::Test)
 
+add_executable(basetest basetest.cpp support/check.h support/fakehttpserver.h)
+target_link_libraries(basetest PRIVATE kobold-base)
+target_include_directories(basetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME basetest COMMAND basetest)
+
 # Tests check English messages, whatever the language of the machine (SPEC-I18N.md §6).
 get_property(kobold_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${kobold_tests} PROPERTIES ENVIRONMENT_MODIFICATION "LANGUAGE=set:en")
