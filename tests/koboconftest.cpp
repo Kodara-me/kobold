@@ -110,28 +110,17 @@ private Q_SLOTS:
     {
         const QByteArray on = KoboConf::withSideloadedMode(RealConf, true);
         QVERIFY(KoboConf::sideloadedMode(on));
-        QCOMPARE(on, QByteArray("[ApplicationPreferences]
-"
-                                "AutoColorMode=false
-"
-                                "SideloadedMode=true
-"
-                                "
-"
-                                "[OneStoreServices]
-"
-                                "account_page=https://secure.kobobooks.com/profile
-"
-                                "api_endpoint=https://storeapi.kobo.com
-"
-                                "image_host=//cdn.kobo.com/book-images/
-"
-                                "
-"
-                                "[PowerOptions]
-"
-                                "AutoOffMinutes=60
-"));
+        QCOMPARE(on, QByteArray("[ApplicationPreferences]\r\n"
+                                "AutoColorMode=false\r\n"
+                                "SideloadedMode=true\r\n"
+                                "\r\n"
+                                "[OneStoreServices]\r\n"
+                                "account_page=https://secure.kobobooks.com/profile\r\n"
+                                "api_endpoint=https://storeapi.kobo.com\r\n"
+                                "image_host=//cdn.kobo.com/book-images/\r\n"
+                                "\r\n"
+                                "[PowerOptions]\r\n"
+                                "AutoOffMinutes=60\r\n"));
         // The endpoint is untouched.
         QCOMPARE(KoboConf::apiEndpoint(on), QStringLiteral("https://storeapi.kobo.com"));
     }
@@ -146,9 +135,7 @@ private Q_SLOTS:
 
     void createsThePreferencesSectionForSideloadedMode()
     {
-        const QByteArray on = KoboConf::withSideloadedMode("[OneStoreServices]
-api_endpoint=x
-", true);
+        const QByteArray on = KoboConf::withSideloadedMode("[OneStoreServices]\r\napi_endpoint=x\r\n", true);
         QVERIFY(KoboConf::sideloadedMode(on));
         QCOMPARE(KoboConf::apiEndpoint(on), QStringLiteral("x"));
     }
