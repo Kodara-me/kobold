@@ -107,7 +107,7 @@ public:
     // kind: "series", "collection", "readlist" or "book".
     std::string removeFromSelection(const std::string &kind, const std::string &id);
     // Error message for an invalid volume range, empty when valid (empty text is valid).
-    std::string checkVolumes(const std::string &volumes) const;
+    static std::string checkVolumes(const std::string &volumes);
 
     const RowList &selectionGroups() const;
     const RowList &selectionBooks() const;

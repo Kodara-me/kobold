@@ -898,7 +898,7 @@ void AppController::rebuildBooks()
 
 // --- Selection -------------------------------------------------------------------------
 
-std::string AppController::checkVolumes(const std::string &volumes) const
+std::string AppController::checkVolumes(const std::string &volumes)
 {
     if (Text::trimmed(volumes).empty() || VolumeRange::parse(volumes)) {
         return {};

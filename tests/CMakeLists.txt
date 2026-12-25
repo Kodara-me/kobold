@@ -57,6 +57,7 @@ foreach(name IN ITEMS installhinttest kobomountertest kobosyncrunnertest parenta
 endforeach()
 
 kobold_add_test(appcontrollertest kobold-app)
+kobold_add_test(koboldapptest kobold-app PkgConfig::KOBOLD_TEST_PNG)
 
 add_executable(commandlinetest commandlinetest.cpp ${PROJECT_SOURCE_DIR}/src/cli/commandline.cpp)
 target_include_directories(commandlinetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src/cli)

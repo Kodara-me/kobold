@@ -17,7 +17,7 @@ namespace Kobold
 {
 
 // The thread that runs Kobold's code: the main thread of the command line, a thread of its own in
-// the application. Every callback runs there. The first loop created is the current one.
+// the application. Every callback runs there. The first loop a thread creates is its current one.
 class EventLoop
 {
 public:

@@ -14,7 +14,7 @@ namespace Kobold
 
 namespace
 {
-EventLoop *s_current = nullptr;
+thread_local EventLoop *s_current = nullptr;
 
 // Background threads still running, waited for before the loop they post to disappears.
 std::mutex s_threadsMutex;
