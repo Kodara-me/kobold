@@ -123,6 +123,11 @@ public:
     {
         return m_operationTitle;
     }
+    // How many operations were started: tells one that ended at once from the one before.
+    int operationNumber() const
+    {
+        return m_operationNumber;
+    }
     std::string currentStep() const
     {
         return m_currentStep;
@@ -392,6 +397,7 @@ private:
     void resetProgress();
     bool m_busy = false;
     std::string m_operationTitle;
+    int m_operationNumber = 0;
     bool m_lastDryRun = false;
     int m_lastSeriesPending = 0;
     std::string m_currentStep;

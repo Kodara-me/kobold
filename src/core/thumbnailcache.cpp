@@ -44,6 +44,12 @@ void ThumbnailCache::thumbnail(Kind kind, const std::string &id, std::function<v
         }
     }
 
+    if (m_client->baseUrl().toString().empty()) {
+        // The program just started: the server is not known yet.
+        done({});
+        return;
+    }
+
     const auto store = [directory = m_directory, path, done](const KomgaResult<std::string> &result) {
         if (!result.ok() || result.value.empty()) {
             done({});

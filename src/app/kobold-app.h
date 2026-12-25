@@ -17,6 +17,9 @@ G_BEGIN_DECLS
 void kobold_translations_setup (void);
 /* The program's version. */
 const char *kobold_version (void);
+/* The folder of the pictures the user can choose for the program: the one of the sources for a program that was not
+ * installed. */
+char *kobold_icons_folder (void) G_GNUC_WARN_UNUSED_RESULT;
 /* A text with %1, %2, … replaced by the arguments, which end with NULL. */
 char *kobold_format (const char *text, ...) G_GNUC_NULL_TERMINATED G_GNUC_WARN_UNUSED_RESULT;
 
@@ -57,7 +60,8 @@ typedef enum
   KOBOLD_TOPIC_CONTENT,
   /* count, hidden, error */
   KOBOLD_TOPIC_SELECTION,
-  /* busy, title, step, done, total, dryRun, exitCode, wrote, seriesPending, failures (lines), failureCount */
+  /* busy, title, step, done, total, dryRun, exitCode, wrote, seriesPending, failures (lines), failureCount,
+   * number (of operations started so far: one can start and end between two changes) */
   KOBOLD_TOPIC_OPERATION,
   /* ejectAfterSync, seriesOnConnect, showSeriesSteps, appIcon, libraryParent */
   KOBOLD_TOPIC_SETTINGS,
@@ -145,7 +149,7 @@ typedef enum
 #define KOBOLD_TYPE_APP (kobold_app_get_type ())
 G_DECLARE_FINAL_TYPE (KoboldApp, kobold_app, KOBOLD, APP, GObject)
 
-/* icons: the folder of the pictures the user can choose for the program. Reads the settings, without the network or the
+/* icons: see kobold_icons_folder(). Reads the settings, without the network or the
  * keyring. The last reference waits for what is being written, and gives the rest up. */
 KoboldApp *kobold_app_new (const char *icons);
 /* Reads the key from the keyring and connects to Komga. */

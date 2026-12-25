@@ -192,6 +192,11 @@ const char *kobold_version(void)
     return KOBOLD_VERSION_STRING;
 }
 
+char *kobold_icons_folder(void)
+{
+    return g_strdup(I18n::runsFromBuildTree() ? KOBOLD_SOURCE_ICONS : KOBOLD_INSTALLED_ICONS);
+}
+
 char *kobold_format(const char *text, ...)
 {
     std::vector<std::string> arguments;
@@ -675,6 +680,7 @@ Rows Core::rowsOf(KoboldTopic topic)
                      {"exitCode", app.lastExitCode()},
                      {"wrote", app.lastSyncWrote()},
                      {"seriesPending", app.lastSeriesPending()},
+                     {"number", app.operationNumber()},
                      {"failures", Text::join(app.failures(), "\n")},
                      {"failureCount", app.failures().size()}}};
     case KOBOLD_TOPIC_SETTINGS:

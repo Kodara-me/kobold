@@ -5,7 +5,7 @@ if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
 endif()
 
-project(kobold VERSION 0.3.0 LANGUAGES CXX)
+project(kobold VERSION 0.3.0 LANGUAGES C CXX)
 
 # Minimum version, kept in sync with SPEC-INSTALL.md §3.
 set(KEPUBIFY_MIN_VERSION "4.0")
@@ -13,6 +13,8 @@ set(KEPUBIFY_MIN_VERSION "4.0")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_C_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
@@ -33,8 +35,9 @@ endif()
 # The warnings every target of the repository is built with.
 add_library(kobold-warnings INTERFACE)
 target_compile_options(kobold-warnings INTERFACE
-    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>
-    $<$<CXX_COMPILER_ID:MSVC>:/W4;/utf-8>
+    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:GNU,Clang>>:-Wall;-Wextra;-Wpedantic>
+    $<$<AND:$<COMPILE_LANGUAGE:C>,$<C_COMPILER_ID:GNU,Clang>>:-Wall;-Wextra>
+    $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/W4;/utf-8>
 )
 
 configure_file(cmake/kobold_version.h.in kobold_version.h)

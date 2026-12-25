@@ -22,6 +22,9 @@ inline constexpr const char *Domain = "kobold";
 // Sets the locale and the catalog's folder. Call it once, before any translated text.
 void setup();
 
+// The build tree has its own catalogs and icons, so that a program can be tried without installing it.
+bool runsFromBuildTree();
+
 // The translation of text, or text itself; context may be null.
 std::string translated(const char *context, const char *text);
 std::string translatedPlural(const char *context, const char *singular, const char *plural, long long count);

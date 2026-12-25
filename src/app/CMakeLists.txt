@@ -9,3 +9,6 @@ add_library(kobold-app STATIC
 )
 target_include_directories(kobold-app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kobold-app PUBLIC kobold-services PkgConfig::KOBOLD_APP PRIVATE kobold-warnings)
+target_compile_definitions(kobold-app PRIVATE
+    KOBOLD_INSTALLED_ICONS="${CMAKE_INSTALL_FULL_DATADIR}/kobold/icons"
+    KOBOLD_SOURCE_ICONS="${PROJECT_SOURCE_DIR}/data/icons")

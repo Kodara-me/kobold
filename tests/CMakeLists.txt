@@ -59,6 +59,31 @@ endforeach()
 kobold_add_test(appcontrollertest kobold-app)
 kobold_add_test(koboldapptest kobold-app PkgConfig::KOBOLD_TEST_PNG)
 
+# The window itself, on a virtual display. It has no session bus: neither the keyring nor the desktop's
+# settings can be reached. Each test program starts its own display, from a number of its own.
+find_program(XVFB_RUN xvfb-run)
+add_executable(interfacetest interfacetest.cpp)
+target_include_directories(interfacetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(interfacetest PRIVATE kobold-gui-core kobold-gui-resources PkgConfig::KOBOLD_TEST_PNG kobold-warnings)
+if(XVFB_RUN)
+    set(display 100)
+    foreach(tests IN ITEMS
+        "tellsThatNoKeyIsSet letsEverythingGo followsAndChecks coversComeOnceKomgaAnswers searches"
+        "syncs tellsThatASyncFailed asksBeforeClosingDuringASync"
+        "hidesAdultContent changesTheSettings opensEveryPage"
+        "fitsANarrowWindow editsAShelf changesTheBooksOfAKobo"
+    )
+        separate_arguments(names UNIX_COMMAND "${tests}")
+        list(GET names 0 first)
+        add_test(NAME interfacetest-${first}
+            COMMAND ${XVFB_RUN} -a -n ${display} -s "-screen 0 1280x1024x24" $<TARGET_FILE:interfacetest> ${names})
+        list(APPEND KOBOLD_INTERFACE_TESTS interfacetest-${first})
+        math(EXPR display "${display} + 10")
+    endforeach()
+else()
+    message(WARNING "xvfb-run was not found: the window of the application is not tested")
+endif()
+
 add_executable(commandlinetest commandlinetest.cpp ${PROJECT_SOURCE_DIR}/src/cli/commandline.cpp)
 target_include_directories(commandlinetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src/cli)
 target_link_libraries(commandlinetest PRIVATE kobold-services kobold-warnings)
@@ -71,6 +96,11 @@ endforeach()
 # Tests check English messages, whatever the language of the machine (SPEC-I18N.md §6).
 get_property(kobold_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${kobold_tests} PROPERTIES ENVIRONMENT_MODIFICATION "LANGUAGE=set:en")
+
+if(KOBOLD_INTERFACE_TESTS)
+    set_tests_properties(${KOBOLD_INTERFACE_TESTS} PROPERTIES ENVIRONMENT
+        "DBUS_SESSION_BUS_ADDRESS=disabled:;GDK_BACKEND=x11;GSK_RENDERER=cairo;GTK_A11Y=none;GSETTINGS_BACKEND=memory;ADW_DISABLE_PORTAL=1")
+endif()
 
 add_test(NAME getkobold COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/getkobold.sh ${PROJECT_SOURCE_DIR}/scripts/get-kobold.sh)
 set_tests_properties(getkobold PROPERTIES SKIP_RETURN_CODE 77)
@@ -113,3 +143,7 @@ if(Python3_FOUND AND DBUS_DAEMON_EXECUTABLE)
         add_test(NAME behavior COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/behavior/behavior.py $<TARGET_FILE:kobold>)
     endif()
 endif()
+
+# Takes the screenshots of the README with demo data (scripts/demo/screenshots.sh).
+add_executable(kobold-gui-screenshots guiscreenshots.cpp)
+target_link_libraries(kobold-gui-screenshots PRIVATE kobold-gui-core kobold-gui-resources kobold-warnings)

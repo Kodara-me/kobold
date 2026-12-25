@@ -2055,6 +2055,7 @@ void AppController::runSyncChain(StringList mountPoints, bool dryRun)
     m_lastExitCode = 0;
     m_operationTitle = dryRun ? i18nc("@title:dialog", "Preview") : i18nc("@title:dialog", "Sync");
     m_lastDryRun = dryRun;
+    ++m_operationNumber;
     m_lastSeriesPending = 0;
     resetProgress();
     busyChanged();
@@ -2148,6 +2149,7 @@ void AppController::pullProgress(bool dryRun)
     m_log.clear();
     m_operationTitle = dryRun ? i18nc("@title:dialog", "Preview Reading Progress") : i18nc("@title:dialog", "Send Reading Progress");
     m_lastDryRun = dryRun;
+    ++m_operationNumber;
     m_lastSeriesPending = 0;
     resetProgress();
     busyChanged();

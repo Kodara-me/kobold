@@ -13,16 +13,17 @@ namespace Kobold::I18n
 
 namespace
 {
-// The build tree has its own catalogs, so that a program can be tried without installing it.
 std::string catalogFolder()
+{
+    return runsFromBuildTree() ? KOBOLD_BUILD_DIR "/locale" : KOBOLD_LOCALE_DIR;
+}
+}
+
+bool runsFromBuildTree()
 {
     std::error_code error;
     const std::filesystem::path program = std::filesystem::read_symlink("/proc/self/exe", error);
-    if (!error && std::filesystem::equivalent(program.parent_path(), KOBOLD_BUILD_DIR "/bin", error) && !error) {
-        return KOBOLD_BUILD_DIR "/locale";
-    }
-    return KOBOLD_LOCALE_DIR;
-}
+    return !error && std::filesystem::equivalent(program.parent_path(), KOBOLD_BUILD_DIR "/bin", error) && !error;
 }
 
 void setup()

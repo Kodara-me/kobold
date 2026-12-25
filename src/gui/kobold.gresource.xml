@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <!-- The icon of a program that was not installed. -->
+  <gresource prefix="/me/kodara/kobold/icons/scalable/apps">
+    <file alias="me.kodara.kobold.svg">kobold-peek.svg</file>
+  </gresource>
+</gresources>

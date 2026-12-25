@@ -174,7 +174,7 @@ inline int run(int count, char **arguments)
         std::cout << "no temporary folder" << std::endl;
         return EXIT_FAILURE;
     }
-    for (const auto &[name, folder] : {std::pair("HOME", "home"), {"XDG_CONFIG_HOME", "config"}, {"XDG_DATA_HOME", "data"}, {"XDG_CACHE_HOME", "cache"}}) {
+    for (const auto &[name, folder] : {std::pair("HOME", "home"), {"XDG_CONFIG_HOME", "config"}, {"XDG_DATA_HOME", "data"}, {"XDG_CACHE_HOME", "cache"}, {"XDG_STATE_HOME", "state"}}) {
         setenv(name, home.filePath(folder).c_str(), 1);
     }
     setenv("KOBOLD_KEYCHAIN", "memory", 1);
