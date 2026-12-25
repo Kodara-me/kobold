@@ -3,9 +3,11 @@
 #pragma once
 
 #include "kobovolumes.h"
-#include "settings.h"
+#include "base/eventloop.h"
 
-#include <QObject>
+#include <string>
+#include <vector>
+#include "settings.h"
 
 #include <optional>
 
@@ -14,36 +16,36 @@ namespace Kobold
 
 // A Kobo plugged in but not mounted (SPEC-MOUNT.md §2).
 struct UnmountedKobo {
-    QString udi;
+    std::string udi;
     // The known Kobo with this volume UUID, when it was seen mounted before.
     std::optional<KnownKobo> kobo;
 
-    QString displayName() const;
+    std::string displayName() const;
 };
 
 // Mounts and ejects Kobos (SPEC-MOUNT.md §3, §4).
-class KoboMounter : public QObject
+class KoboMounter
 {
-    Q_OBJECT
-
 public:
-    using Done = std::function<void(bool ok, const QString &message)>;
+    using Done = std::function<void(bool ok, const std::string &message)>;
 
-    KoboMounter(Settings *settings, VolumeBackend *backend, QObject *parent = nullptr);
+    KoboMounter(Settings *settings, VolumeBackend *backend);
 
-    QList<UnmountedKobo> unmounted() const;
+    std::vector<UnmountedKobo> unmounted() const;
     // Records the volume UUID of every mounted Kobo, to recognize it later.
     void rememberVolumes();
 
     // Mounts the volume; on success the Kobo is registered and message is its mount point.
-    void mount(const QString &udi, Done done);
+    void mount(const std::string &udi, Done done);
     // Unmounts the Kobo mounted there, then powers its drive off. ok is true once unmounted;
     // message then says whether it can simply be unplugged.
-    void eject(const QString &mountPoint, Done done);
+    void eject(const std::string &mountPoint, Done done);
 
 private:
     Settings *m_settings;
     VolumeBackend *m_backend;
+    // Last: the callbacks stop first.
+    Lifetime m_lifetime;
 };
 
 } // namespace Kobold

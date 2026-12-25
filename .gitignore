@@ -10,3 +10,4 @@ packaging/kobold/
 packaging/.SRCINFO
 po/kobold.pot
 .dev/
+__pycache__/

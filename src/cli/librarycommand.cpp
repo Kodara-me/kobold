@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "librarycommand.h"
+#include "base/containers.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 #include "bookformat.h"
+#include "commandline.h"
 #include "console.h"
 #include "exitcode.h"
 #include "kobotarget.h"
@@ -12,8 +21,7 @@
 #include "selectionresolver.h"
 #include "selectionstore.h"
 
-#include <KLocalizedString>
-
+#include <algorithm>
 #include <memory>
 
 namespace Kobold::Cli
@@ -23,42 +31,41 @@ using namespace Kobold::Browsing;
 
 namespace
 {
-const QString Usage = QStringLiteral(
-    "usage: kobold library libraries | series [<series>] | collections | collection <collection> | readlists | readlist <readlist> [--library <library>]");
+const std::string Usage =
+    "usage: kobold library libraries | series [<series>] | collections | collection <collection> | readlists | readlist <readlist> [--library <library>]";
 
 // Error message for an unresolved argument; kind is "series", "collection", "read list" or "library".
 template<typename T, typename Describe>
-QString resolutionError(const Resolution<T> &resolution, const QString &kind, const QString &argument, Describe describe)
+std::string resolutionError(const Resolution<T> &resolution, const std::string &kind, const std::string &argument, Describe describe)
 {
     if (resolution.status == Resolution<T>::Status::NotFound) {
         return i18n("no %1 named \"%2\"", kind, argument);
     }
-    QStringList candidates;
+    StringList candidates;
     for (const T &item : resolution.matches) {
-        candidates.append(describe(item));
+        candidates.push_back(describe(item));
     }
-    return i18n("several %1 named \"%2\": %3; pass an id or --library", kind, argument, candidates.join(QLatin1String(", ")));
+    return i18n("several %1 named \"%2\": %3; pass an id or --library", kind, argument, Text::join(candidates, ", "));
 }
 }
 
-LibraryCommand::LibraryCommand(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent)
-    : QObject(parent)
-    , m_settings(settings)
+LibraryCommand::LibraryCommand(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient)
+    : m_settings(settings)
     , m_apiKeyStore(apiKeyStore)
-    , m_network(network)
+    , m_httpClient(httpClient)
 {
 }
 
-void LibraryCommand::run(const QStringList &arguments, const QString &library, const QString &kobo, const QString &devicePath)
+void LibraryCommand::run(const StringList &arguments, const std::string &library, const std::string &kobo, const std::string &devicePath)
 {
     m_arguments = arguments;
     m_libraryArgument = library;
 
-    const QString action = arguments.value(0);
-    const qsizetype count = arguments.size();
-    const bool valid = (action == QLatin1String("libraries") && count == 1 && library.isEmpty()) || (action == QLatin1String("series") && count >= 1)
-        || (action == QLatin1String("collections") && count == 1) || (action == QLatin1String("collection") && count >= 2)
-        || (action == QLatin1String("readlists") && count == 1) || (action == QLatin1String("readlist") && count >= 2);
+    const std::string action = wordAt(arguments, 0);
+    const std::size_t count = arguments.size();
+    const bool valid = (action == "libraries" && count == 1 && library.empty()) || (action == "series" && count >= 1)
+        || (action == "collections" && count == 1) || (action == "collection" && count >= 2)
+        || (action == "readlists" && count == 1) || (action == "readlist" && count >= 2);
     if (!valid) {
         fail(UsageError, Usage);
         return;
@@ -77,27 +84,27 @@ void LibraryCommand::run(const QStringList &arguments, const QString &library, c
     }
 
     openKomgaSession(
+        m_lifetime,
         m_settings,
         m_apiKeyStore,
-        m_network,
-        this,
-        [this, selection](KomgaClient *client) {
+        m_httpClient,
+        [this, selection](const std::shared_ptr<KomgaClient> &client) {
             m_client = client;
             if (!selection) {
                 start();
                 return;
             }
             // Markers show the effective selection (SPEC-SELECTION.md §8).
-            resolveSelection(m_client, *selection, [this](const ResolvedSelection &resolved) {
+            resolveSelection(m_client.get(), *selection, [this](const ResolvedSelection &resolved) {
                 if (resolved.ok()) {
-                    m_selection = QSet<QString>(resolved.bookIds.cbegin(), resolved.bookIds.cend());
+                    m_selection = std::set<std::string>(resolved.bookIds.cbegin(), resolved.bookIds.cend());
                 } else {
                     printWarning(i18n("%1; books are shown without selection markers", resolved.errorString));
                 }
                 start();
             });
         },
-        [this](int exitCode, const QString &message) {
+        [this](int exitCode, const std::string &message) {
             fail(exitCode, message);
         });
 }
@@ -110,7 +117,7 @@ void LibraryCommand::setUnlocked(bool unlocked)
 void LibraryCommand::start()
 {
     // Selection markers above were resolved unfiltered; listings leave adult series out.
-    loadHiddenSeries(m_settings, m_client, m_unlocked, [this](const QList<KomgaSeries> &adult) {
+    loadHiddenSeries(m_lifetime, m_settings, m_client.get(), m_unlocked, [this](const std::vector<KomgaSeries> &adult) {
         m_hiddenSeries = adult;
         m_client->setHiddenSeries(seriesIds(adult));
         fetchLibrariesAndDispatch();
@@ -119,12 +126,12 @@ void LibraryCommand::start()
 
 void LibraryCommand::fetchLibrariesAndDispatch()
 {
-    m_client->fetchLibraries([this](const KomgaResult<QList<KomgaLibrary>> &libraries) {
+    m_client->fetchLibraries([this](const KomgaResult<std::vector<KomgaLibrary>> &libraries) {
         if (failed(libraries)) {
             return;
         }
         m_libraries = libraries.value;
-        if (!m_libraryArgument.isEmpty()) {
+        if (!m_libraryArgument.empty()) {
             const auto resolution = resolveLibrary(m_libraries, m_libraryArgument);
             if (resolution.status != Resolution<KomgaLibrary>::Status::Found) {
                 fail(UsageError, resolutionError(resolution, i18n("library"), m_libraryArgument, [](const KomgaLibrary &library) {
@@ -132,7 +139,7 @@ void LibraryCommand::fetchLibrariesAndDispatch()
                      }));
                 return;
             }
-            m_libraryId = resolution.matches.first().id;
+            m_libraryId = resolution.matches.front().id;
         }
         dispatch();
     });
@@ -140,17 +147,17 @@ void LibraryCommand::fetchLibrariesAndDispatch()
 
 void LibraryCommand::dispatch()
 {
-    const QString action = m_arguments.first();
-    const QString argument = m_arguments.mid(1).join(QLatin1Char(' '));
-    if (action == QLatin1String("libraries")) {
+    const std::string action = m_arguments.front();
+    const std::string argument = Text::join(wordsFrom(m_arguments, 1), " ");
+    if (action == "libraries") {
         listLibraries();
-    } else if (action == QLatin1String("series")) {
-        argument.isEmpty() ? listSeries() : showSeries(argument);
-    } else if (action == QLatin1String("collections")) {
+    } else if (action == "series") {
+        argument.empty() ? listSeries() : showSeries(argument);
+    } else if (action == "collections") {
         listCollections();
-    } else if (action == QLatin1String("collection")) {
+    } else if (action == "collection") {
         showCollection(argument);
-    } else if (action == QLatin1String("readlists")) {
+    } else if (action == "readlists") {
         listReadLists();
     } else {
         showReadList(argument);
@@ -159,20 +166,20 @@ void LibraryCommand::dispatch()
 
 void LibraryCommand::listLibraries()
 {
-    if (m_libraries.isEmpty()) {
+    if (m_libraries.empty()) {
         printLine(i18n("No libraries."));
-        Q_EMIT finished(Success);
+        finished(Success);
         return;
     }
 
     struct State {
-        QHash<QString, int> counts;
-        qsizetype pending = 0;
+        std::map<std::string, int> counts;
+        std::size_t pending = 0;
         bool failed = false;
     };
     auto state = std::make_shared<State>();
     state->pending = m_libraries.size();
-    for (const KomgaLibrary &library : std::as_const(m_libraries)) {
+    for (const KomgaLibrary &library : m_libraries) {
         m_client->countSeries(library.id, [this, state, id = library.id](const KomgaResult<int> &result) {
             if (state->failed) {
                 return;
@@ -181,56 +188,55 @@ void LibraryCommand::listLibraries()
                 state->failed = true;
                 return;
             }
-            state->counts.insert(id, result.value);
+            state->counts.insert_or_assign(id, result.value);
             if (--state->pending > 0) {
                 return;
             }
             for (const KomgaLibrary &library : sortedByName(m_libraries, &KomgaLibrary::name)) {
                 // Adult series are left out; a library left with nothing is hidden.
                 int hidden = 0;
-                for (const KomgaSeries &series : std::as_const(m_hiddenSeries)) {
+                for (const KomgaSeries &series : m_hiddenSeries) {
                     hidden += series.libraryId == library.id ? 1 : 0;
                 }
-                const int visible = state->counts.value(library.id) - hidden;
+                const int visible = valueOf(state->counts, library.id) - hidden;
                 if (hidden > 0 && visible <= 0) {
                     continue;
                 }
-                printLine(QStringLiteral("  %1  %2  %3").arg(library.id.leftJustified(13), library.name.leftJustified(38), i18np("1 series", "%1 series", visible)));
+                printLine(formatted("  %1  %2  %3", Text::padded(library.id, 13), Text::padded(library.name, 38), i18np("1 series", "%1 series", visible)));
             }
-            Q_EMIT finished(Success);
+            finished(Success);
         });
     }
 }
 
 void LibraryCommand::listSeries()
 {
-    m_client->fetchSeries(m_libraryId, [this](const KomgaResult<QList<KomgaSeries>> &series) {
+    m_client->fetchSeries(m_libraryId, [this](const KomgaResult<std::vector<KomgaSeries>> &series) {
         if (failed(series)) {
             return;
         }
-        if (series.value.isEmpty()) {
+        if (series.value.empty()) {
             printLine(i18n("No series."));
-            Q_EMIT finished(Success);
+            finished(Success);
             return;
         }
 
         // Selected books per series, from the metadata of each selected book.
         struct State {
-            QHash<QString, int> selectedPerSeries;
-            qsizetype pending = 0;
+            std::map<std::string, int> selectedPerSeries;
+            std::size_t pending = 0;
         };
         auto state = std::make_shared<State>();
         auto print = [this, all = series.value, state]() {
             for (const KomgaSeries &item : sortedByName(all, &KomgaSeries::title)) {
-                const int selected = state->selectedPerSeries.value(item.id);
-                QString line = QStringLiteral("  %1  %2  %3")
-                                   .arg(item.id.leftJustified(13), seriesName(item).leftJustified(38), i18np("1 book", "%1 books", item.booksCount));
+                const int selected = valueOf(state->selectedPerSeries, item.id);
+                std::string line = formatted("  %1  %2  %3", Text::padded(item.id, 13), Text::padded(seriesName(item), 38), i18np("1 book", "%1 books", item.booksCount));
                 if (selected > 0) {
-                    line += QStringLiteral("  ") + i18n("(%1 selected)", selected);
+                    line += "  " + i18n("(%1 selected)", selected);
                 }
                 printLine(line);
             }
-            Q_EMIT finished(Success);
+            finished(Success);
         };
 
         state->pending = m_selection.size();
@@ -238,7 +244,7 @@ void LibraryCommand::listSeries()
             print();
             return;
         }
-        for (const QString &bookId : std::as_const(m_selection)) {
+        for (const std::string &bookId : m_selection) {
             m_client->fetchBook(bookId, [state, print](const KomgaResult<KomgaBook> &book) {
                 if (book.ok()) {
                     ++state->selectedPerSeries[book.value.seriesId];
@@ -251,62 +257,62 @@ void LibraryCommand::listSeries()
     });
 }
 
-void LibraryCommand::showSeries(const QString &argument)
+void LibraryCommand::showSeries(const std::string &argument)
 {
-    m_client->fetchSeries(m_libraryId, [this, argument](const KomgaResult<QList<KomgaSeries>> &series) {
+    m_client->fetchSeries(m_libraryId, [this, argument](const KomgaResult<std::vector<KomgaSeries>> &series) {
         if (failed(series)) {
             return;
         }
         const auto resolution = resolveSeries(series.value, argument);
         if (resolution.status != Resolution<KomgaSeries>::Status::Found) {
             fail(UsageError, resolutionError(resolution, i18n("series"), argument, [this](const KomgaSeries &item) {
-                     return QStringLiteral("%1 (%2)").arg(item.id, libraryName(item.libraryId));
+                     return formatted("%1 (%2)", item.id, libraryName(item.libraryId));
                  }));
             return;
         }
 
-        m_client->fetchSeriesBooks(resolution.matches.first().id, [this](const KomgaResult<QList<KomgaBook>> &books) {
+        m_client->fetchSeriesBooks(resolution.matches.front().id, [this](const KomgaResult<std::vector<KomgaBook>> &books) {
             if (failed(books)) {
                 return;
             }
-            const QList<KomgaBook> sorted = sortSeriesBooks(books.value);
+            const std::vector<KomgaBook> sorted = sortSeriesBooks(books.value);
             printBooks(sorted);
             const int selected = std::count_if(sorted.cbegin(), sorted.cend(), [this](const KomgaBook &book) {
-                return m_selection.contains(book.id);
+                return contains(m_selection, book.id);
             });
             printBookCount(sorted.size(), selected);
-            Q_EMIT finished(Success);
+            finished(Success);
         });
     });
 }
 
 void LibraryCommand::listCollections()
 {
-    m_client->fetchCollections(m_libraryId, [this](const KomgaResult<QList<KomgaCollection>> &collections) {
+    m_client->fetchCollections(m_libraryId, [this](const KomgaResult<std::vector<KomgaCollection>> &collections) {
         if (failed(collections)) {
             return;
         }
-        if (collections.value.isEmpty()) {
+        if (collections.value.empty()) {
             printLine(i18n("No collections."));
         }
-        const QSet<QString> hidden = seriesIds(m_hiddenSeries);
+        const std::set<std::string> hidden = seriesIds(m_hiddenSeries);
         for (const KomgaCollection &collection : sortedByName(collections.value, &KomgaCollection::name)) {
-            qsizetype visible = 0;
-            for (const QString &id : collection.seriesIds) {
-                visible += hidden.contains(id) ? 0 : 1;
+            std::size_t visible = 0;
+            for (const std::string &id : collection.seriesIds) {
+                visible += contains(hidden, id) ? 0 : 1;
             }
-            if (visible == 0 && !collection.seriesIds.isEmpty()) {
+            if (visible == 0 && !collection.seriesIds.empty()) {
                 continue;
             }
-            printLine(QStringLiteral("  %1  %2  %3").arg(collection.id.leftJustified(13), collection.name.leftJustified(38), i18np("1 series", "%1 series", visible)));
+            printLine(formatted("  %1  %2  %3", Text::padded(collection.id, 13), Text::padded(collection.name, 38), i18np("1 series", "%1 series", visible)));
         }
-        Q_EMIT finished(Success);
+        finished(Success);
     });
 }
 
-void LibraryCommand::showCollection(const QString &argument)
+void LibraryCommand::showCollection(const std::string &argument)
 {
-    m_client->fetchCollections(m_libraryId, [this, argument](const KomgaResult<QList<KomgaCollection>> &collections) {
+    m_client->fetchCollections(m_libraryId, [this, argument](const KomgaResult<std::vector<KomgaCollection>> &collections) {
         if (failed(collections)) {
             return;
         }
@@ -318,8 +324,8 @@ void LibraryCommand::showCollection(const QString &argument)
             return;
         }
 
-        const KomgaCollection collection = resolution.matches.first();
-        m_client->fetchCollectionSeries(collection.id, m_libraryId, [this, collection](const KomgaResult<QList<KomgaSeries>> &series) {
+        const KomgaCollection collection = resolution.matches.front();
+        m_client->fetchCollectionSeries(collection.id, m_libraryId, [this, collection](const KomgaResult<std::vector<KomgaSeries>> &series) {
             if (failed(series)) {
                 return;
             }
@@ -328,28 +334,28 @@ void LibraryCommand::showCollection(const QString &argument)
     });
 }
 
-void LibraryCommand::showCollectionSeries(const QList<KomgaSeries> &series, qsizetype index, int books, int selected)
+void LibraryCommand::showCollectionSeries(const std::vector<KomgaSeries> &series, std::size_t index, int books, int selected)
 {
     if (index >= series.size()) {
-        if (series.isEmpty()) {
+        if (series.empty()) {
             printLine(i18n("No series."));
         } else {
             printBookCount(books, selected);
         }
-        Q_EMIT finished(Success);
+        finished(Success);
         return;
     }
 
     const KomgaSeries current = series.at(index);
-    m_client->fetchSeriesBooks(current.id, [this, series, index, books, selected, current](const KomgaResult<QList<KomgaBook>> &result) {
+    m_client->fetchSeriesBooks(current.id, [this, series, index, books, selected, current](const KomgaResult<std::vector<KomgaBook>> &result) {
         if (failed(result)) {
             return;
         }
-        const QList<KomgaBook> sorted = sortSeriesBooks(result.value);
-        printLine(QStringLiteral("## %1  [%2]").arg(seriesName(current), current.id));
-        printBooks(sorted, QStringLiteral("   "));
+        const std::vector<KomgaBook> sorted = sortSeriesBooks(result.value);
+        printLine(formatted("## %1  [%2]", seriesName(current), current.id));
+        printBooks(sorted, "   ");
         const int seriesSelected = std::count_if(sorted.cbegin(), sorted.cend(), [this](const KomgaBook &book) {
-            return m_selection.contains(book.id);
+            return contains(m_selection, book.id);
         });
         showCollectionSeries(series, index + 1, books + sorted.size(), selected + seriesSelected);
     });
@@ -357,24 +363,23 @@ void LibraryCommand::showCollectionSeries(const QList<KomgaSeries> &series, qsiz
 
 void LibraryCommand::listReadLists()
 {
-    m_client->fetchReadLists(m_libraryId, [this](const KomgaResult<QList<KomgaReadList>> &readLists) {
+    m_client->fetchReadLists(m_libraryId, [this](const KomgaResult<std::vector<KomgaReadList>> &readLists) {
         if (failed(readLists)) {
             return;
         }
-        if (readLists.value.isEmpty()) {
+        if (readLists.value.empty()) {
             printLine(i18n("No read lists."));
         }
         for (const KomgaReadList &readList : sortedByName(readLists.value, &KomgaReadList::name)) {
-            printLine(QStringLiteral("  %1  %2  %3")
-                          .arg(readList.id.leftJustified(13), readList.name.leftJustified(38), i18np("1 book", "%1 books", readList.bookIds.size())));
+            printLine(formatted("  %1  %2  %3", Text::padded(readList.id, 13), Text::padded(readList.name, 38), i18np("1 book", "%1 books", readList.bookIds.size())));
         }
-        Q_EMIT finished(Success);
+        finished(Success);
     });
 }
 
-void LibraryCommand::showReadList(const QString &argument)
+void LibraryCommand::showReadList(const std::string &argument)
 {
-    m_client->fetchReadLists(m_libraryId, [this, argument](const KomgaResult<QList<KomgaReadList>> &readLists) {
+    m_client->fetchReadLists(m_libraryId, [this, argument](const KomgaResult<std::vector<KomgaReadList>> &readLists) {
         if (failed(readLists)) {
             return;
         }
@@ -386,26 +391,26 @@ void LibraryCommand::showReadList(const QString &argument)
             return;
         }
 
-        const KomgaReadList readList = resolution.matches.first();
-        m_client->fetchReadListBooks(readList.id, m_libraryId, [this, readList](const KomgaResult<QList<KomgaBook>> &books) {
+        const KomgaReadList readList = resolution.matches.front();
+        m_client->fetchReadListBooks(readList.id, m_libraryId, [this, readList](const KomgaResult<std::vector<KomgaBook>> &books) {
             if (failed(books)) {
                 return;
             }
-            const QList<KomgaBook> ordered = orderReadListBooks(readList, books.value);
+            const std::vector<KomgaBook> ordered = orderReadListBooks(readList, books.value);
             printBooks(ordered);
             const int selected = std::count_if(ordered.cbegin(), ordered.cend(), [this](const KomgaBook &book) {
-                return m_selection.contains(book.id);
+                return contains(m_selection, book.id);
             });
             printBookCount(ordered.size(), selected);
-            Q_EMIT finished(Success);
+            finished(Success);
         });
     });
 }
 
-void LibraryCommand::printBooks(const QList<KomgaBook> &books, const QString &indent)
+void LibraryCommand::printBooks(const std::vector<KomgaBook> &books, const std::string &indent)
 {
     for (const KomgaBook &book : books) {
-        printLine(bookLine(book, m_selection.contains(book.id), indent));
+        printLine(bookLine(book, contains(m_selection, book.id), indent));
     }
 }
 
@@ -415,12 +420,12 @@ void LibraryCommand::printBookCount(int books, int selected)
     printLine(i18n("Add books with: kobold select add <id>..."));
 }
 
-QString LibraryCommand::seriesName(const KomgaSeries &series) const
+std::string LibraryCommand::seriesName(const KomgaSeries &series) const
 {
-    return showLibraries() ? QStringLiteral("%1 [%2]").arg(series.title, libraryName(series.libraryId)) : series.title;
+    return showLibraries() ? formatted("%1 [%2]", series.title, libraryName(series.libraryId)) : series.title;
 }
 
-QString LibraryCommand::libraryName(const QString &libraryId) const
+std::string LibraryCommand::libraryName(const std::string &libraryId) const
 {
     for (const KomgaLibrary &library : m_libraries) {
         if (library.id == libraryId) {
@@ -445,10 +450,10 @@ bool LibraryCommand::failed(const KomgaResult<T> &result)
     return true;
 }
 
-void LibraryCommand::fail(int exitCode, const QString &message)
+void LibraryCommand::fail(int exitCode, const std::string &message)
 {
     printError(message);
-    Q_EMIT finished(exitCode);
+    finished(exitCode);
 }
 
 } // namespace Kobold::Cli

@@ -2,7 +2,7 @@
 
 #include "progresscalculator.h"
 
-#include <QtMath>
+#include <cmath>
 
 #include <algorithm>
 
@@ -40,7 +40,7 @@ std::optional<ReadProgressUpdate> computeProgressUpdate(const KoboReadingState &
         return std::nullopt;
     }
     const int percent = std::clamp(kobo.percentRead, 0, 100);
-    const int page = std::clamp(qRound(percent * komga.pagesCount / 100.0), 1, komga.pagesCount);
+    const int page = std::clamp(int(std::lround(percent * komga.pagesCount / 100.0)), 1, komga.pagesCount);
     if (komga.readProgress && page <= komga.readProgress->page) {
         return std::nullopt;
     }

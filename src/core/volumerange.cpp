@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 
 #include "volumerange.h"
+#include "base/containers.h"
+#include "base/text.h"
 
-#include <QRegularExpression>
-#include <QStringList>
+#include <regex>
+#include <string>
 
 #include <algorithm>
 
@@ -12,40 +14,39 @@ namespace Kobold
 
 namespace
 {
-QString formatNumber(double number)
+std::string formatNumber(double number)
 {
-    return QString::number(number, 'g', 12);
+    return Text::fromDouble(number, 12);
 }
 }
 
-std::optional<VolumeRange> VolumeRange::parse(const QString &text)
+std::optional<VolumeRange> VolumeRange::parse(const std::string &text)
 {
-    static const QRegularExpression itemPattern(QStringLiteral("^(\\d+(?:\\.\\d+)?)(?:(-)(\\d+(?:\\.\\d+)?)?)?$"));
+    static const std::regex itemPattern("([0-9]+(?:\\.[0-9]+)?)(?:(-)([0-9]+(?:\\.[0-9]+)?)?)?");
 
-    QString compact = text;
-    compact.remove(QRegularExpression(QStringLiteral("\\s")));
-    if (compact.isEmpty()) {
+    const std::string compact = Text::replaced(Text::simplified(text), " ", "");
+    if (compact.empty()) {
         return std::nullopt;
     }
 
     VolumeRange range;
-    const QStringList parts = compact.split(QLatin1Char(','));
-    for (const QString &part : parts) {
-        const QRegularExpressionMatch match = itemPattern.match(part);
-        if (!match.hasMatch()) {
+    const StringList parts = Text::split(compact, ',');
+    for (const std::string &part : parts) {
+        std::smatch match;
+        if (!std::regex_match(part, match, itemPattern)) {
             return std::nullopt;
         }
         Item item;
-        item.from = match.captured(1).toDouble();
-        if (match.captured(2).isEmpty()) {
+        item.from = Text::toDouble(match[1].str()).value_or(0);
+        if (match[2].length() == 0) {
             item.to = item.from;
-        } else if (!match.captured(3).isEmpty()) {
-            item.to = match.captured(3).toDouble();
+        } else if (match[3].length() > 0) {
+            item.to = Text::toDouble(match[3].str()).value_or(0);
             if (*item.to < item.from) {
                 return std::nullopt;
             }
         }
-        range.m_items.append(item);
+        range.m_items.push_back(item);
     }
 
     std::sort(range.m_items.begin(), range.m_items.end(), [](const Item &a, const Item &b) {
@@ -65,19 +66,19 @@ bool VolumeRange::contains(double number) const
     });
 }
 
-QString VolumeRange::toString() const
+std::string VolumeRange::toString() const
 {
-    QStringList parts;
+    StringList parts;
     for (const Item &item : m_items) {
         if (!item.to) {
-            parts.append(formatNumber(item.from) + QLatin1Char('-'));
+            parts.push_back(formatNumber(item.from) + '-');
         } else if (*item.to == item.from) {
-            parts.append(formatNumber(item.from));
+            parts.push_back(formatNumber(item.from));
         } else {
-            parts.append(formatNumber(item.from) + QLatin1Char('-') + formatNumber(*item.to));
+            parts.push_back(formatNumber(item.from) + '-' + formatNumber(*item.to));
         }
     }
-    return parts.join(QLatin1Char(','));
+    return Text::join(parts, ",");
 }
 
 } // namespace Kobold

@@ -3,22 +3,28 @@
 #pragma once
 
 #include "parental.h"
-#include "runner.h"
+#include "base/eventloop.h"
+#include "base/text.h"
 
-#include <QObject>
-#include <QString>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+#include "runner.h"
 
 #include "comicsetup.h"
 #include "selectionresolver.h"
 #include "syncexecutor.h"
 
-class QNetworkAccessManager;
 
 namespace Kobold
 {
 class ApiKeyStore;
+class HttpClient;
 class Converter;
 class KomgaClient;
+class ProgressSync;
 class Settings;
 struct SyncAction;
 class SyncExecutor;
@@ -32,16 +38,14 @@ namespace Kobold
 // Runs the checks first, then the sync, and prints the plan or a summary.
 class SyncRunner : public Runner
 {
-    Q_OBJECT
-
 public:
     struct Options {
         bool dryRun = false;
         bool forceUrlChange = false;
         // Empty: detect the Kobo.
-        QString devicePath;
+        std::string devicePath;
         // --kobo: name or serial of a connected Kobo.
-        QString kobo;
+        std::string kobo;
         // Books and series whose names the output leaves out (SPEC-PARENTAL.md §4).
         HiddenContent hidden;
         // Find the adult series to leave out from the settings (the command line, unless
@@ -53,16 +57,18 @@ public:
         bool removeDeselected = true;
         bool removeMissing = false;
         // Kept books to remove now ("Remove Now"), already confirmed.
-        QSet<QString> removeNow;
+        std::set<std::string> removeNow;
     };
 
-    SyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent = nullptr);
+    SyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient);
 
     // Emits finished() exactly once.
+    ~SyncRunner();
+
     void run(const Options &options);
 
     // Answers to removalsToConfirm() (SyncExecutor::answerRemovals), or stop before any change.
-    void answerRemovals(const QHash<QString, bool> &remove);
+    void answerRemovals(const std::map<std::string, bool> &remove);
     void cancelRemovals();
     // After a real sync: whether it changed the Kobo, and where the Kobo is mounted
     // (SPEC-MOUNT.md §4, eject after sync).
@@ -75,7 +81,7 @@ public:
     {
         return m_seriesPending;
     }
-    QString deviceRoot() const
+    std::string deviceRoot() const
     {
         return m_deviceRoot;
     }
@@ -86,11 +92,11 @@ public:
         return m_options.hidden;
     }
 
-Q_SIGNALS:
+    // Signals.
     // With askRemovals, before any change; the sync waits for an answer.
-    void removalsToConfirm(const QList<Kobold::RemovalQuestion> &questions);
+    Signal<const std::vector<Kobold::RemovalQuestion> &> removalsToConfirm;
     // Actions of the plan done so far, and their number.
-    void stepped(int done, int total);
+    Signal<int, int> stepped;
 
 private:
     void checkConverter();
@@ -98,31 +104,34 @@ private:
     void connectToKomga();
     void resolveAndSync();
     void startSync();
+    void startPrepared();
     // Sends the progress of EPUB books Komga takes over, then runs the sync.
     void sendProgressBeforeKomga();
     void runExecutor();
     // text, or "a hidden book" for a hidden book.
-    QString hiddenPath(const SyncAction &action, const QString &text) const;
+    std::string hiddenPath(const SyncAction &action, const std::string &text) const;
     void report(const SyncReport &report);
-    void fail(int exitCode, const QString &message);
+    void fail(int exitCode, const std::string &message);
 
     Settings *m_settings;
     ApiKeyStore *m_apiKeyStore;
-    QNetworkAccessManager *m_network;
-    KomgaClient *m_client = nullptr;
-    Converter *m_converter = nullptr;
+    HttpClient *m_httpClient;
+    std::shared_ptr<KomgaClient> m_client;
+    std::unique_ptr<Converter> m_converter;
     ComicSetup m_comics;
     ResolvedSelection m_resolved;
-    SyncExecutor *m_executor = nullptr;
+    std::unique_ptr<ProgressSync> m_progress;
+    std::unique_ptr<SyncExecutor> m_executor;
     Options m_options;
-    QString m_deviceRoot;
+    std::string m_deviceRoot;
     bool m_changedKobo = false;
     int m_seriesPending = 0;
-    QString m_serial;
-    QString m_selectionPath;
-    QStringList m_selection;
+    std::string m_serial;
+    std::string m_selectionPath;
+    StringList m_selection;
     // Selected files on the computer (SPEC-LOCAL.md).
-    QStringList m_localFiles;
+    StringList m_localFiles;
+    Timer m_patience;
 };
 
 } // namespace Kobold

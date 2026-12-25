@@ -1,42 +1,43 @@
 // SPDX-License-Identifier: MIT
 
 #include "parentalcommand.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <climits>
+#include <string>
 
 #include "apikeystore.h"
+#include "commandline.h"
 #include "console.h"
 #include "exitcode.h"
 #include "parentallock.h"
 #include "settings.h"
-
-#include <KLocalizedString>
-
-#include <QEventLoop>
-#include <QTimer>
 
 namespace Kobold::Cli
 {
 
 namespace
 {
-const QString Usage = QStringLiteral(
-    "usage: kobold parental status | enable | disable [--reset-pin] | set-age <age> | add-keyword <word> | remove-keyword <word>");
+const std::string Usage =
+    "usage: kobold parental status | enable | disable [--reset-pin] | set-age <age> | add-keyword <word> | remove-keyword <word>";
 
 // Runs one asynchronous lock operation to its end.
-std::pair<bool, QString> wait(const std::function<void(ParentalLock::Callback)> &call)
+std::pair<bool, std::string> wait(const std::function<void(ParentalLock::Callback)> &call)
 {
-    QEventLoop loop;
-    std::pair<bool, QString> outcome{false, QString()};
-    QTimer::singleShot(0, &loop, [&]() {
-        call([&](bool ok, const QString &message) {
+    std::pair<bool, std::string> outcome;
+    runToEnd([&](const std::function<void(int)> &finished) {
+        call([&outcome, finished](bool ok, const std::string &message) {
             outcome = {ok, message};
-            loop.quit();
+            finished(Success);
         });
     });
-    loop.exec();
     return outcome;
 }
 
-QString askPin(const QString &prompt)
+std::string askPin(const std::string &prompt)
 {
     return readSecret(prompt);
 }
@@ -50,7 +51,7 @@ void printStatus(const ParentalLock &lock)
     }
     printLine(i18n("Parental control: on"));
     printLine(rules.ageLimit > 0 ? i18n("  Age rating from: %1", rules.ageLimit) : i18n("  Age rule: off"));
-    printLine(rules.keywords.isEmpty() ? i18n("  Genre rule: off") : i18n("  Genres containing: %1", rules.keywords.join(QLatin1String(", "))));
+    printLine(rules.keywords.empty() ? i18n("  Genre rule: off") : i18n("  Genres containing: %1", Text::join(rules.keywords, ", ")));
 }
 }
 
@@ -65,7 +66,7 @@ bool unlockParental(Settings *settings)
     }
     ApiKeyStore pinStore(ApiKeyStore::DefaultService, ParentalLock::PinEntry);
     ParentalLock lock(settings, &pinStore);
-    const QString pin = askPin(i18n("Parental PIN: "));
+    const std::string pin = askPin(i18n("Parental PIN: "));
     const auto [ok, message] = wait([&](ParentalLock::Callback done) {
         lock.unlock(pin, done);
     });
@@ -75,20 +76,20 @@ bool unlockParental(Settings *settings)
     return ok;
 }
 
-int runParentalCommand(Settings *settings, const QStringList &arguments, bool resetPin)
+int runParentalCommand(Settings *settings, const StringList &arguments, bool resetPin)
 {
-    const QString action = arguments.value(0);
+    const std::string action = wordAt(arguments, 0);
     ApiKeyStore pinStore(ApiKeyStore::DefaultService, ParentalLock::PinEntry);
     ParentalLock lock(settings, &pinStore);
 
-    if (action == QLatin1String("status") && arguments.size() == 1) {
+    if (action == "status" && arguments.size() == 1) {
         printStatus(lock);
         return Success;
     }
 
-    const bool known = (action == QLatin1String("enable") && arguments.size() == 1) || (action == QLatin1String("disable") && arguments.size() == 1)
+    const bool known = (action == "enable" && arguments.size() == 1) || (action == "disable" && arguments.size() == 1)
         || (arguments.size() == 2
-            && (action == QLatin1String("set-age") || action == QLatin1String("add-keyword") || action == QLatin1String("remove-keyword")));
+            && (action == "set-age" || action == "add-keyword" || action == "remove-keyword"));
     if (!known) {
         printError(Usage);
         return UsageError;
@@ -98,12 +99,12 @@ int runParentalCommand(Settings *settings, const QStringList &arguments, bool re
         return UsageError;
     }
 
-    if (action == QLatin1String("enable")) {
+    if (action == "enable") {
         if (lock.enabled()) {
             printLine(i18n("Parental control is already on."));
             return Success;
         }
-        const QString pin = askPin(i18n("New parental PIN (4 to 8 digits): "));
+        const std::string pin = askPin(i18n("New parental PIN (4 to 8 digits): "));
         if (askPin(i18n("New parental PIN again: ")) != pin) {
             printError(i18n("the two PINs differ"));
             return UsageError;
@@ -125,10 +126,10 @@ int runParentalCommand(Settings *settings, const QStringList &arguments, bool re
         return UsageError;
     }
 
-    if (action == QLatin1String("disable")) {
+    if (action == "disable") {
         if (resetPin) {
-            const QString answer = readLine(i18n("Forget the parental PIN and turn parental control off? [y/N] "));
-            if (!answer.startsWith(i18nc("@info first letter of the answer yes", "y"), Qt::CaseInsensitive)) {
+            const std::string answer = readLine(i18n("Forget the parental PIN and turn parental control off? [y/N] "));
+            if (!isYes(answer)) {
                 printLine(i18n("Nothing was changed."));
                 return Success;
             }
@@ -138,7 +139,7 @@ int runParentalCommand(Settings *settings, const QStringList &arguments, bool re
             printLine(i18n("Parental control is off."));
             return Success;
         }
-        const QString pin = askPin(i18n("Parental PIN: "));
+        const std::string pin = askPin(i18n("Parental PIN: "));
         const auto [ok, message] = wait([&](ParentalLock::Callback done) {
             lock.disable(pin, done);
         });
@@ -151,7 +152,7 @@ int runParentalCommand(Settings *settings, const QStringList &arguments, bool re
     }
 
     // Rules: the PIN opens the lock for this change.
-    const QString pin = askPin(i18n("Parental PIN: "));
+    const std::string pin = askPin(i18n("Parental PIN: "));
     const auto [ok, message] = wait([&](ParentalLock::Callback done) {
         lock.unlock(pin, done);
     });
@@ -160,22 +161,22 @@ int runParentalCommand(Settings *settings, const QStringList &arguments, bool re
         return UsageError;
     }
     ParentalRules rules = lock.rules();
-    const QString value = arguments.at(1);
-    if (action == QLatin1String("set-age")) {
-        bool number = false;
-        rules.ageLimit = value.toInt(&number);
-        if (!number) {
+    const std::string value = arguments.at(1);
+    if (action == "set-age") {
+        const auto age = Text::toInteger(value);
+        if (!age || *age < 0 || *age > INT_MAX) {
             printError(Usage);
             return UsageError;
         }
-    } else if (action == QLatin1String("add-keyword")) {
-        rules.keywords.append(value);
+        rules.ageLimit = int(*age);
+    } else if (action == "add-keyword") {
+        rules.keywords.push_back(value);
     } else {
-        rules.keywords.removeIf([&value](const QString &keyword) {
-            return keyword.compare(value, Qt::CaseInsensitive) == 0;
+        std::erase_if(rules.keywords, [&value](const std::string &keyword) {
+            return Text::compareIgnoringCase(keyword, value) == 0;
         });
     }
-    QString error;
+    std::string error;
     if (!lock.setRules(rules.ageLimit, rules.keywords, &error)) {
         printError(error);
         return UsageError;

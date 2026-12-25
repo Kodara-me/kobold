@@ -9,7 +9,7 @@
     {
       "name": "dev",
       "displayName": "Development (GCC, Debug)",
-      "description": "What the terminal commands of the README do: GCC, Ninja, Debug, in build/. GCC brings OpenMP, which Kirigami's CMake package needs (with Clang it would need the openmp package).",
+      "description": "What the terminal commands of the README do: GCC, Ninja, Debug, in build/.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {

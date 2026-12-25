@@ -6,13 +6,13 @@ Extends [SPEC.md](SPEC.md) §6, [SPEC-DEVICES.md](SPEC-DEVICES.md) and
 
 ## 1. Purpose
 
-A Kobo plugged in over USB is not always mounted (automatic mounting turned off in Plasma),
+A Kobo plugged in over USB is not always mounted (automatic mounting turned off in the desktop),
 and after a sync it must be **ejected** so that it leaves USB mode and indexes the new books.
 Kobold does both itself, without the file manager or the device notifier.
 
 ## 2. Detection
 
-- Besides mounted Kobos, Kobold lists **connected but not mounted** ones: Solid devices with a
+- Besides mounted Kobos, Kobold lists **connected but not mounted** ones: UDisks2 volumes with a
   storage volume labelled `KOBOeReader` whose storage access is not accessible.
 - Their identity (serial, model) is only known once mounted; until then they show as
   "Kobo (not mounted)", or under their known name when the volume's UUID was seen with a
@@ -20,14 +20,14 @@ Kobold does both itself, without the file manager or the device notifier.
 
 ## 3. Mounting
 
-- Through Solid (`Solid::StorageAccess::setup()`), which asks UDisks; the system may ask for
+- Through UDisks2 over D-Bus; the system may ask for
   authorization (polkit), Kobold never asks for a password itself.
 - After mounting, the Kobo is identified and registered as usual (SPEC-DEVICES.md §2).
 - Errors (refused, busy, no medium) are shown with the system's message.
 
 ## 4. Ejecting
 
-- **Eject** = unmount (`Solid::StorageAccess::teardown()`), then power the drive off through
+- **Eject** = unmount, then power the drive off through
   UDisks (`org.freedesktop.UDisks2.Drive.PowerOff` over D-Bus), so that the Kobo leaves USB
   mode. When powering off is refused, the Kobo stays unmounted and Kobold says to unplug it.
 - Refused while an operation (sync, preview, progress, Komga sync change) uses that Kobo.

@@ -22,9 +22,9 @@
     </ul>
   </description>
   <launchable type="desktop-id">me.kodara.kobold.desktop</launchable>
-  <url type="homepage">https://github.com/jstmichel/kobold</url>
-  <url type="bugtracker">https://github.com/jstmichel/kobold/issues</url>
-  <url type="vcs-browser">https://github.com/jstmichel/kobold</url>
+  <url type="homepage">https://github.com/Kodara-me/kobold</url>
+  <url type="bugtracker">https://github.com/Kodara-me/kobold/issues</url>
+  <url type="vcs-browser">https://github.com/Kodara-me/kobold</url>
   <developer id="me.kodara">
     <name>Jonathan St-Michel</name>
   </developer>
@@ -34,6 +34,16 @@
     <binary>kobold-gui</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-25">
+      <description>
+        <p>A new application for GNOME, without Qt and KDE.</p>
+        <ul>
+          <li>New GTK 4 and libadwaita interface, usable from a 360 pixel wide window</li>
+          <li>Sideload mode for each Kobo</li>
+          <li>Package for Fedora</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-10-18">
       <description>
         <p>First release.</p>

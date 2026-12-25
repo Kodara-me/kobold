@@ -1,155 +1,141 @@
 // SPDX-License-Identifier: MIT
 
 #include "manifest.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
 
-#include <QDir>
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
-#include <QTimeZone>
+#include <string>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 
-class ManifestTest : public QObject
+static void writeManifest(const std::string &root, const std::string &content)
 {
-    Q_OBJECT
+    writeFile(Files::joined(root, Manifest::relativeFilePath()), content);
+}
 
-private:
-    static void writeManifest(const QString &root, const QByteArray &content)
-    {
-        QVERIFY(QDir(root).mkpath(QStringLiteral(".kobold")));
-        QFile file(QDir(root).filePath(Manifest::relativeFilePath()));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(content);
-    }
+static ManifestEntry sampleEntry(const std::string &id, const std::string &path)
+{
+    ManifestEntry entry;
+    entry.komgaBookId = id;
+    entry.path = path;
+    entry.sourceMediaType = "application/epub+zip";
+    entry.komgaFileHash = "hash-" + id;
+    entry.komgaFileLastModified = DateTime::fromIso("2026-09-01T10:00:00.123Z");
+    entry.komgaSizeBytes = 1234567;
+    entry.outputSizeBytes = 1300000;
+    entry.syncedAt = DateTime::fromIso("2026-10-16T14:00:00Z");
+    return entry;
+}
 
-    static ManifestEntry sampleEntry(const QString &id, const QString &path)
-    {
-        ManifestEntry entry;
-        entry.komgaBookId = id;
-        entry.path = path;
-        entry.sourceMediaType = QStringLiteral("application/epub+zip");
-        entry.komgaFileHash = QStringLiteral("hash-") + id;
-        entry.komgaFileLastModified = QDateTime(QDate(2026, 9, 1), QTime(10, 0, 0, 123), QTimeZone::UTC);
-        entry.komgaSizeBytes = 1234567;
-        entry.outputSizeBytes = 1300000;
-        entry.syncedAt = QDateTime(QDate(2026, 10, 16), QTime(14, 0), QTimeZone::UTC);
-        return entry;
-    }
+// A Kobo unplugged while the manifest was written can leave an empty file: it loads as an
+// empty manifest, marked so that the sync takes the books back.
+TEST(emptyFileIsALostManifest)
+{
+    Files::TemporaryFolder dir;
+    Files::createFolders(dir.filePath(".kobold"));
+    writeFile(dir.filePath(Manifest::relativeFilePath()));
+    Manifest manifest(dir.path());
+    CHECK(manifest.load());
+    CHECK(manifest.wasEmpty());
+    CHECK(manifest.entries().empty());
+    CHECK(manifest.save());
+    Manifest saved(dir.path());
+    CHECK(saved.load());
+    CHECK(!saved.wasEmpty());
+}
 
-private Q_SLOTS:
-    // A Kobo unplugged while the manifest was written can leave an empty file: it loads as an
-    // empty manifest, marked so that the sync takes the books back.
-    void emptyFileIsALostManifest()
-    {
-        QTemporaryDir dir;
-        QDir().mkpath(dir.filePath(QStringLiteral(".kobold")));
-        QFile file(dir.filePath(Manifest::relativeFilePath()));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.close();
-        Manifest manifest(dir.path());
-        QVERIFY(manifest.load());
-        QVERIFY(manifest.wasEmpty());
-        QVERIFY(manifest.entries().isEmpty());
-        QVERIFY(manifest.save());
-        Manifest saved(dir.path());
-        QVERIFY(saved.load());
-        QVERIFY(!saved.wasEmpty());
-    }
+TEST(missingFileIsEmptyManifest)
+{
+    Files::TemporaryFolder dir;
+    Manifest manifest(dir.path());
+    CHECK(manifest.load());
+    CHECK(manifest.entries().empty());
+    CHECK(manifest.komgaUrl().empty());
+}
 
-    void missingFileIsEmptyManifest()
-    {
-        QTemporaryDir dir;
-        Manifest manifest(dir.path());
-        QVERIFY(manifest.load());
-        QVERIFY(manifest.entries().isEmpty());
-        QVERIFY(manifest.komgaUrl().isEmpty());
-    }
+TEST(roundTrip)
+{
+    Files::TemporaryFolder dir;
+    Manifest manifest(dir.path());
+    CHECK(manifest.load());
+    manifest.setKomgaUrl("https://comics.example");
+    manifest.upsert(sampleEntry("A", "kobold/A - A.kepub.epub"));
+    manifest.upsert(sampleEntry("B", "kobold/B - B.pdf"));
+    CHECK_WITH(manifest.save(), manifest.errorString());
+    CHECK(Files::exists(dir.filePath(".kobold/manifest.json")));
 
-    void roundTrip()
-    {
-        QTemporaryDir dir;
-        Manifest manifest(dir.path());
-        QVERIFY(manifest.load());
-        manifest.setKomgaUrl(QStringLiteral("https://comics.example"));
-        manifest.upsert(sampleEntry(QStringLiteral("A"), QStringLiteral("kobold/A - A.kepub.epub")));
-        manifest.upsert(sampleEntry(QStringLiteral("B"), QStringLiteral("kobold/B - B.pdf")));
-        QVERIFY2(manifest.save(), qPrintable(manifest.errorString()));
-        QVERIFY(QFile::exists(dir.filePath(QStringLiteral(".kobold/manifest.json"))));
+    Manifest reloaded(dir.path());
+    CHECK_WITH(reloaded.load(), reloaded.errorString());
+    EQUAL(reloaded.komgaUrl(), "https://comics.example");
+    EQUAL(reloaded.entries(), manifest.entries());
+}
 
-        Manifest reloaded(dir.path());
-        QVERIFY2(reloaded.load(), qPrintable(reloaded.errorString()));
-        QCOMPARE(reloaded.komgaUrl(), QStringLiteral("https://comics.example"));
-        QCOMPARE(reloaded.entries(), manifest.entries());
-    }
+TEST(upsertReplacesAndRemoveDeletes)
+{
+    Files::TemporaryFolder dir;
+    Manifest manifest(dir.path());
+    CHECK(manifest.load());
+    manifest.upsert(sampleEntry("A", "kobold/a.pdf"));
+    manifest.upsert(sampleEntry("A", "kobold/b.pdf"));
+    EQUAL(manifest.entries().size(), 1);
+    EQUAL(manifest.findByBookId("A")->path, "kobold/b.pdf");
+    CHECK(manifest.remove("A"));
+    CHECK(!manifest.remove("A"));
+    EQUAL(manifest.findByBookId("A"), nullptr);
+}
 
-    void upsertReplacesAndRemoveDeletes()
-    {
-        QTemporaryDir dir;
-        Manifest manifest(dir.path());
-        QVERIFY(manifest.load());
-        manifest.upsert(sampleEntry(QStringLiteral("A"), QStringLiteral("kobold/a.pdf")));
-        manifest.upsert(sampleEntry(QStringLiteral("A"), QStringLiteral("kobold/b.pdf")));
-        QCOMPARE(manifest.entries().size(), 1);
-        QCOMPARE(manifest.findByBookId(QStringLiteral("A"))->path, QStringLiteral("kobold/b.pdf"));
-        QVERIFY(manifest.remove(QStringLiteral("A")));
-        QVERIFY(!manifest.remove(QStringLiteral("A")));
-        QCOMPARE(manifest.findByBookId(QStringLiteral("A")), nullptr);
-    }
-
-    void invalidFileIsAnErrorAndNotOverwritten_data()
-    {
-        QTest::addColumn<QByteArray>("content");
-        QTest::newRow("not json") << QByteArray("garbage");
-        QTest::newRow("wrong version") << QByteArray(R"({"version": 9, "books": []})");
-        QTest::newRow("books missing") << QByteArray(R"({"version": 1})");
-        QTest::newRow("missing id") << QByteArray(R"({"version": 1, "books": [{"path": "kobold/a.pdf"}]})");
-        QTest::newRow("absolute path") << QByteArray(R"({"version": 1, "books": [{"komgaBookId": "A", "path": "/etc/passwd"}]})");
-        QTest::newRow("parent path") << QByteArray(R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/../../x"}]})");
-        QTest::newRow("duplicate id") << QByteArray(
-            R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/a.pdf"}, {"komgaBookId": "A", "path": "kobold/b.pdf"}]})");
-        QTest::newRow("duplicate path") << QByteArray(
-            R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/a.pdf"}, {"komgaBookId": "B", "path": "kobold/A.pdf"}]})");
-    }
-
-    void invalidFileIsAnErrorAndNotOverwritten()
-    {
-        QFETCH(QByteArray, content);
-        QTemporaryDir dir;
+TEST(invalidFileIsAnErrorAndNotOverwritten)
+{
+    const struct {
+        const char *label;
+        std::string content;
+    } rows[] = {
+        {"not json", std::string("garbage")},
+        {"wrong version", std::string(R"({"version": 9, "books": []})")},
+        {"books missing", std::string(R"({"version": 1})")},
+        {"missing id", std::string(R"({"version": 1, "books": [{"path": "kobold/a.pdf"}]})")},
+        {"absolute path", std::string(R"({"version": 1, "books": [{"komgaBookId": "A", "path": "/etc/passwd"}]})")},
+        {"parent path", std::string(R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/../../x"}]})")},
+        {"duplicate id", std::string(
+        R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/a.pdf"}, {"komgaBookId": "A", "path": "kobold/b.pdf"}]})")},
+        {"duplicate path", std::string(
+        R"({"version": 1, "books": [{"komgaBookId": "A", "path": "kobold/a.pdf"}, {"komgaBookId": "B", "path": "kobold/A.pdf"}]})")},
+    };
+    for (const auto &[label, content] : rows) {
+        currentCase() = label;
+        Files::TemporaryFolder dir;
         writeManifest(dir.path(), content);
 
         Manifest manifest(dir.path());
-        QVERIFY(!manifest.load());
-        QVERIFY(!manifest.errorString().isEmpty());
-        QVERIFY(!manifest.save());
+        CHECK(!manifest.load());
+        CHECK(!manifest.errorString().empty());
+        CHECK(!manifest.save());
 
-        QFile file(manifest.filePath());
-        QVERIFY(file.open(QIODevice::ReadOnly));
-        QCOMPARE(file.readAll(), content);
+        EQUAL(readFile(manifest.filePath()), content);
     }
+}
 
-    void komgaUrlComparison_data()
-    {
-        QTest::addColumn<QString>("a");
-        QTest::addColumn<QString>("b");
-        QTest::addColumn<bool>("same");
-        QTest::newRow("identical") << QStringLiteral("https://comics.example") << QStringLiteral("https://comics.example") << true;
-        QTest::newRow("trailing slash") << QStringLiteral("https://comics.example/") << QStringLiteral("https://comics.example") << true;
-        QTest::newRow("host case") << QStringLiteral("https://Comics.Example") << QStringLiteral("https://comics.example") << true;
-        QTest::newRow("other host") << QStringLiteral("https://books.example") << QStringLiteral("https://comics.example") << false;
-        QTest::newRow("other scheme") << QStringLiteral("http://comics.example") << QStringLiteral("https://comics.example") << false;
-        QTest::newRow("sub path") << QStringLiteral("https://example/komga") << QStringLiteral("https://example") << false;
+TEST(komgaUrlComparison)
+{
+    const struct {
+        const char *label;
+        std::string a;
+        std::string b;
+        bool same;
+    } rows[] = {
+        {"identical", "https://comics.example", "https://comics.example", true},
+        {"trailing slash", "https://comics.example/", "https://comics.example", true},
+        {"host case", "https://Comics.Example", "https://comics.example", true},
+        {"other host", "https://books.example", "https://comics.example", false},
+        {"other scheme", "http://comics.example", "https://comics.example", false},
+        {"sub path", "https://example/komga", "https://example", false},
+    };
+    for (const auto &[label, a, b, same] : rows) {
+        currentCase() = label;
+        EQUAL(isSameKomgaUrl(a, b), same);
     }
+}
 
-    void komgaUrlComparison()
-    {
-        QFETCH(QString, a);
-        QFETCH(QString, b);
-        QFETCH(bool, same);
-        QCOMPARE(isSameKomgaUrl(a, b), same);
-    }
-};
-
-QTEST_GUILESS_MAIN(ManifestTest)
-
-#include "manifesttest.moc"
+TEST_MAIN

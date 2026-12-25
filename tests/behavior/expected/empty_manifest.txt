@@ -1,0 +1,40 @@
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 1 book from Komga…
+  Kobold's record on this Kobo was empty (the Kobo was probably unplugged while it was written); its books found in their folder are taken back and copied again.
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Copying kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+Added 0, updated 1, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8
+manifest:
+{
+ "books": [
+  {
+   "komgaBookId": "0VERNE001",
+   "komgaFileHash": "hash-0VERNE001",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1366,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+

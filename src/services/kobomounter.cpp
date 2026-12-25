@@ -1,44 +1,43 @@
 // SPDX-License-Identifier: MIT
 
 #include "kobomounter.h"
+#include "base/files.h"
+#include "base/i18n.h"
+
+#include <string>
+#include <vector>
 
 #include "deviceidentity.h"
-
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QFileInfo>
 
 namespace Kobold
 {
 
 namespace
 {
-QString canonical(const QString &path)
+std::string canonical(const std::string &path)
 {
-    const QString resolved = QFileInfo(path).canonicalFilePath();
-    return resolved.isEmpty() ? QDir::cleanPath(path) : resolved;
+    const std::string resolved = Files::canonical(path);
+    return resolved.empty() ? Files::cleaned(path) : resolved;
 }
 }
 
-QString UnmountedKobo::displayName() const
+std::string UnmountedKobo::displayName() const
 {
     return kobo ? kobo->name : i18n("Kobo (not mounted)");
 }
 
-KoboMounter::KoboMounter(Settings *settings, VolumeBackend *backend, QObject *parent)
-    : QObject(parent)
-    , m_settings(settings)
+KoboMounter::KoboMounter(Settings *settings, VolumeBackend *backend)
+    : m_settings(settings)
     , m_backend(backend)
 {
 }
 
-QList<UnmountedKobo> KoboMounter::unmounted() const
+std::vector<UnmountedKobo> KoboMounter::unmounted() const
 {
-    QList<UnmountedKobo> result;
+    std::vector<UnmountedKobo> result;
     for (const KoboVolume &volume : m_backend->volumes()) {
         if (!volume.mounted) {
-            result.append(UnmountedKobo{volume.udi, m_settings->findKoboByVolumeUuid(volume.uuid)});
+            result.push_back(UnmountedKobo{volume.udi, m_settings->findKoboByVolumeUuid(volume.uuid)});
         }
     }
     return result;
@@ -48,7 +47,7 @@ void KoboMounter::rememberVolumes()
 {
     bool changed = false;
     for (const KoboVolume &volume : m_backend->volumes()) {
-        if (!volume.mounted || volume.uuid.isEmpty()) {
+        if (!volume.mounted || volume.uuid.empty()) {
             continue;
         }
         const DeviceIdentity identity = DeviceIdentity::read(volume.mountPoint);
@@ -63,11 +62,11 @@ void KoboMounter::rememberVolumes()
     }
 }
 
-void KoboMounter::mount(const QString &udi, Done done)
+void KoboMounter::mount(const std::string &udi, Done done)
 {
-    m_backend->mount(udi, [this, udi, done](bool ok, const QString &errorString) {
+    m_backend->mount(udi, [this, udi, done](bool ok, const std::string &errorString) {
         if (!ok) {
-            done(false, errorString.isEmpty() ? i18n("the Kobo could not be mounted") : errorString);
+            done(false, errorString.empty() ? i18n("the Kobo could not be mounted") : errorString);
             return;
         }
         for (const KoboVolume &volume : m_backend->volumes()) {
@@ -82,11 +81,11 @@ void KoboMounter::mount(const QString &udi, Done done)
                 return;
             }
         }
-        done(true, QString());
+        done(true, std::string());
     });
 }
 
-void KoboMounter::eject(const QString &mountPoint, Done done)
+void KoboMounter::eject(const std::string &mountPoint, Done done)
 {
     std::optional<KoboVolume> target;
     for (const KoboVolume &volume : m_backend->volumes()) {
@@ -99,13 +98,13 @@ void KoboMounter::eject(const QString &mountPoint, Done done)
         return;
     }
     rememberVolumes();
-    const QString udi = target->udi;
-    m_backend->unmount(udi, [this, udi, done](bool ok, const QString &errorString) {
+    const std::string udi = target->udi;
+    m_backend->unmount(udi, [this, udi, done](bool ok, const std::string &errorString) {
         if (!ok) {
             done(false, errorString);
             return;
         }
-        m_backend->powerOff(udi, [done](bool poweredOff, const QString &powerError) {
+        m_backend->powerOff(udi, [done](bool poweredOff, const std::string &powerError) {
             done(true, poweredOff ? i18n("The Kobo was ejected; it indexes its books now and can be unplugged.") : powerError);
         });
     });

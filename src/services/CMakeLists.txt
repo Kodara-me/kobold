@@ -1,33 +1,33 @@
-# Orchestration shared by the CLI and the application (SPEC-APP.md §3).
+# Orchestration shared by the command line and the application (SPEC-APP.md §3).
 add_library(kobold-services STATIC
-    aboutdata.cpp
     bookformat.cpp
+    bookformat.h
     comicsetup.cpp
+    comicsetup.h
     diagnosticsrunner.cpp
+    diagnosticsrunner.h
+    exitcode.h
+    installhint.cpp
+    installhint.h
     kobomounter.cpp
+    kobomounter.h
     kobosyncrunner.cpp
+    kobosyncrunner.h
     kobotarget.cpp
+    kobotarget.h
     komgasession.cpp
+    komgasession.h
     parentalfilter.cpp
+    parentalfilter.h
     parentallock.cpp
+    parentallock.h
     progressrunner.cpp
+    progressrunner.h
     runner.h
     syncrunner.cpp
-    translations.cpp
+    syncrunner.h
 )
-
-target_include_directories(kobold-services
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
+target_include_directories(kobold-services PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(kobold-services
-    PUBLIC
-        kobold-core
-)
-if(KOBOLD_USE_KDE)
-    target_link_libraries(kobold-services PUBLIC KF6::CoreAddons KF6::I18n)
-endif()
-
-# The build tree, where useBuildTreeTranslations() looks for compiled catalogs.
-target_compile_definitions(kobold-services PRIVATE KOBOLD_BUILD_DIR="${PROJECT_BINARY_DIR}")
+    PUBLIC kobold-core
+    PRIVATE kobold-warnings)

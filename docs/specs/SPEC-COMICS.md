@@ -122,7 +122,7 @@ For each comic to add or update:
 - If the series cannot be fetched, the book fails for this sync (it is not converted with a
   guessed direction).
 
-- Timeout: KConfig group `Conversion`, key `ComicTimeoutSeconds`, default `1800`.
+- Timeout: `koboldrc` group `Conversion`, key `ComicTimeoutSeconds`, default `1800`.
 - Failures report the exit code and the end of KCC's output (4 KiB), as for kepubify
   (SPEC.md §10). The work directory is always removed.
 - Only one KCC conversion runs at a time.

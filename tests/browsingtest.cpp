@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: MIT
 
 #include "browsing.h"
+#include "support/check.h"
 
-#include <QTest>
+#include <string>
+#include <vector>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 using namespace Kobold::Browsing;
 
 namespace
 {
-KomgaSeries series(const QString &id, const QString &title, const QString &libraryId = QStringLiteral("L1"))
+KomgaSeries series(const std::string &id, const std::string &title, const std::string &libraryId = "L1")
 {
-    return KomgaSeries{id, libraryId, title, 1, QString(), -1, {}};
+    return KomgaSeries{id, libraryId, title, 1, std::string(), -1, {}};
 }
 
-KomgaBook book(const QString &id, const QString &title, double numberSort = 0)
+KomgaBook book(const std::string &id, const std::string &title, double numberSort = 0)
 {
     KomgaBook result;
     result.id = id;
@@ -23,116 +26,108 @@ KomgaBook book(const QString &id, const QString &title, double numberSort = 0)
     return result;
 }
 
-QStringList ids(const auto &items)
+StringList ids(const auto &items)
 {
-    QStringList result;
+    StringList result;
     for (const auto &item : items) {
-        result.append(item.id);
+        result.push_back(item.id);
     }
     return result;
 }
 }
 
-class BrowsingTest : public QObject
+// LAC 2, 3
+TEST(resolvesByIdOrNameIgnoringCase)
 {
-    Q_OBJECT
+    const std::vector<KomgaSeries> all{series("S1", "Lanterns"), series("S2", "Other")};
 
-private Q_SLOTS:
-    // LAC 2, 3
-    void resolvesByIdOrNameIgnoringCase()
-    {
-        const QList<KomgaSeries> all{series(QStringLiteral("S1"), QStringLiteral("Lanterns")), series(QStringLiteral("S2"), QStringLiteral("Other"))};
+    auto byName = resolveSeries(all, "lanterns");
+    EQUAL(byName.status, Resolution<KomgaSeries>::Status::Found);
+    EQUAL(byName.matches.front().id, "S1");
 
-        auto byName = resolveSeries(all, QStringLiteral("lanterns"));
-        QCOMPARE(byName.status, Resolution<KomgaSeries>::Status::Found);
-        QCOMPARE(byName.matches.first().id, QStringLiteral("S1"));
+    auto byId = resolveSeries(all, "S2");
+    EQUAL(byId.status, Resolution<KomgaSeries>::Status::Found);
+    EQUAL(byId.matches.front().title, "Other");
 
-        auto byId = resolveSeries(all, QStringLiteral("S2"));
-        QCOMPARE(byId.status, Resolution<KomgaSeries>::Status::Found);
-        QCOMPARE(byId.matches.first().title, QStringLiteral("Other"));
+    EQUAL(resolveSeries(all, "  LANTERNS ").status, Resolution<KomgaSeries>::Status::Found);
+}
 
-        QCOMPARE(resolveSeries(all, QStringLiteral("  LANTERNS ")).status, Resolution<KomgaSeries>::Status::Found);
-    }
+// LAC 5
+TEST(unknownIsNotFound)
+{
+    const std::vector<KomgaSeries> all{series("S1", "Lanterns")};
+    EQUAL(resolveSeries(all, "Lant").status, Resolution<KomgaSeries>::Status::NotFound);
+    EQUAL(resolveSeries({}, "x").status, Resolution<KomgaSeries>::Status::NotFound);
+}
 
-    // LAC 5
-    void unknownIsNotFound()
-    {
-        const QList<KomgaSeries> all{series(QStringLiteral("S1"), QStringLiteral("Lanterns"))};
-        QCOMPARE(resolveSeries(all, QStringLiteral("Lant")).status, Resolution<KomgaSeries>::Status::NotFound);
-        QCOMPARE(resolveSeries({}, QStringLiteral("x")).status, Resolution<KomgaSeries>::Status::NotFound);
-    }
+// LAC 6, 14
+TEST(sameNameIsAmbiguous)
+{
+    const std::vector<KomgaSeries> all{series("S1", "Lanterns", "L1"),
+                                 series("S2", "LANTERNS", "L2")};
+    const auto result = resolveSeries(all, "lanterns");
+    EQUAL(result.status, Resolution<KomgaSeries>::Status::Ambiguous);
+    EQUAL(ids(result.matches), StringList({"S1", "S2"}));
+}
 
-    // LAC 6, 14
-    void sameNameIsAmbiguous()
-    {
-        const QList<KomgaSeries> all{series(QStringLiteral("S1"), QStringLiteral("Lanterns"), QStringLiteral("L1")),
-                                     series(QStringLiteral("S2"), QStringLiteral("LANTERNS"), QStringLiteral("L2"))};
-        const auto result = resolveSeries(all, QStringLiteral("lanterns"));
-        QCOMPARE(result.status, Resolution<KomgaSeries>::Status::Ambiguous);
-        QCOMPARE(ids(result.matches), QStringList({QStringLiteral("S1"), QStringLiteral("S2")}));
-    }
+TEST(idWinsOverName)
+{
+    const std::vector<KomgaSeries> all{series("S1", "S2"), series("S2", "Other")};
+    EQUAL(resolveSeries(all, "S2").matches.front().title, "Other");
+}
 
-    void idWinsOverName()
-    {
-        const QList<KomgaSeries> all{series(QStringLiteral("S1"), QStringLiteral("S2")), series(QStringLiteral("S2"), QStringLiteral("Other"))};
-        QCOMPARE(resolveSeries(all, QStringLiteral("S2")).matches.first().title, QStringLiteral("Other"));
-    }
+TEST(otherKinds)
+{
+    EQUAL(resolveLibrary({KomgaLibrary{"L1", "Mangas"}}, "mangas").status,
+             Resolution<KomgaLibrary>::Status::Found);
+    EQUAL(resolveCollection({KomgaCollection{"C1", "Best", false, {}}}, "best").status,
+             Resolution<KomgaCollection>::Status::Found);
+    EQUAL(resolveReadList({KomgaReadList{"R1", "Kobo", false, {}}}, "KOBO").status,
+             Resolution<KomgaReadList>::Status::Found);
+}
 
-    void otherKinds()
-    {
-        QCOMPARE(resolveLibrary({KomgaLibrary{QStringLiteral("L1"), QStringLiteral("Mangas")}}, QStringLiteral("mangas")).status,
-                 Resolution<KomgaLibrary>::Status::Found);
-        QCOMPARE(resolveCollection({KomgaCollection{QStringLiteral("C1"), QStringLiteral("Best"), false, {}}}, QStringLiteral("best")).status,
-                 Resolution<KomgaCollection>::Status::Found);
-        QCOMPARE(resolveReadList({KomgaReadList{QStringLiteral("R1"), QStringLiteral("Kobo"), false, {}}}, QStringLiteral("KOBO")).status,
-                 Resolution<KomgaReadList>::Status::Found);
-    }
+TEST(namesSortIgnoringCase)
+{
+    const auto sorted = sortedByName(std::vector<KomgaSeries>{series("1", "beta"),
+                                                        series("2", "Alpha"),
+                                                        series("3", "Gamma")},
+                                     &KomgaSeries::title);
+    EQUAL(ids(sorted), StringList({"2", "1", "3"}));
+}
 
-    void namesSortIgnoringCase()
-    {
-        const auto sorted = sortedByName(QList<KomgaSeries>{series(QStringLiteral("1"), QStringLiteral("beta")),
-                                                            series(QStringLiteral("2"), QStringLiteral("Alpha")),
-                                                            series(QStringLiteral("3"), QStringLiteral("Gamma"))},
-                                         &KomgaSeries::title);
-        QCOMPARE(ids(sorted), QStringList({QStringLiteral("2"), QStringLiteral("1"), QStringLiteral("3")}));
-    }
+// LAC 2
+TEST(seriesBooksByNumber)
+{
+    const auto sorted = sortSeriesBooks({book("10", "tome 10", 10),
+                                         book("2", "tome 2", 2),
+                                         book("1", "tome 1", 1)});
+    EQUAL(ids(sorted), StringList({"1", "2", "10"}));
+}
 
-    // LAC 2
-    void seriesBooksByNumber()
-    {
-        const auto sorted = sortSeriesBooks({book(QStringLiteral("10"), QStringLiteral("tome 10"), 10),
-                                             book(QStringLiteral("2"), QStringLiteral("tome 2"), 2),
-                                             book(QStringLiteral("1"), QStringLiteral("tome 1"), 1)});
-        QCOMPARE(ids(sorted), QStringList({QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("10")}));
-    }
+// LAC 8
+TEST(collectionOrder)
+{
+    const std::vector<KomgaSeries> all{series("A", "Alpha"),
+                                 series("B", "Beta"),
+                                 series("C", "Charlie")};
+    const KomgaCollection ordered{"C1", "x", true, {"C", "A"}};
+    EQUAL(ids(orderCollectionSeries(ordered, all)), StringList({"C", "A", "B"}));
 
-    // LAC 8
-    void collectionOrder()
-    {
-        const QList<KomgaSeries> all{series(QStringLiteral("A"), QStringLiteral("Alpha")),
-                                     series(QStringLiteral("B"), QStringLiteral("Beta")),
-                                     series(QStringLiteral("C"), QStringLiteral("Charlie"))};
-        const KomgaCollection ordered{QStringLiteral("C1"), QStringLiteral("x"), true, {QStringLiteral("C"), QStringLiteral("A")}};
-        QCOMPARE(ids(orderCollectionSeries(ordered, all)), QStringList({QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("B")}));
+    const KomgaCollection unordered{"C1", "x", false, {"C", "A"}};
+    EQUAL(ids(orderCollectionSeries(unordered, all)), StringList({"A", "B", "C"}));
+}
 
-        const KomgaCollection unordered{QStringLiteral("C1"), QStringLiteral("x"), false, {QStringLiteral("C"), QStringLiteral("A")}};
-        QCOMPARE(ids(orderCollectionSeries(unordered, all)), QStringList({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}));
-    }
+// LAC 9
+TEST(readListOrder)
+{
+    const std::vector<KomgaBook> all{book("1", "a"),
+                               book("2", "b"),
+                               book("3", "c")};
+    const KomgaReadList ordered{"R", "x", true, {"3", "1", "2"}};
+    EQUAL(ids(orderReadListBooks(ordered, all)), StringList({"3", "1", "2"}));
 
-    // LAC 9
-    void readListOrder()
-    {
-        const QList<KomgaBook> all{book(QStringLiteral("1"), QStringLiteral("a")),
-                                   book(QStringLiteral("2"), QStringLiteral("b")),
-                                   book(QStringLiteral("3"), QStringLiteral("c"))};
-        const KomgaReadList ordered{QStringLiteral("R"), QStringLiteral("x"), true, {QStringLiteral("3"), QStringLiteral("1"), QStringLiteral("2")}};
-        QCOMPARE(ids(orderReadListBooks(ordered, all)), QStringList({QStringLiteral("3"), QStringLiteral("1"), QStringLiteral("2")}));
+    const KomgaReadList unordered{"R", "x", false, {"3", "1", "2"}};
+    EQUAL(ids(orderReadListBooks(unordered, all)), StringList({"1", "2", "3"}));
+}
 
-        const KomgaReadList unordered{QStringLiteral("R"), QStringLiteral("x"), false, {QStringLiteral("3"), QStringLiteral("1"), QStringLiteral("2")}};
-        QCOMPARE(ids(orderReadListBooks(unordered, all)), QStringList({QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")}));
-    }
-};
-
-QTEST_GUILESS_MAIN(BrowsingTest)
-
-#include "browsingtest.moc"
+TEST_MAIN

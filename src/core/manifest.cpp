@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 
 #include "manifest.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/json.h"
+#include "base/text.h"
+#include "base/url.h"
 
-#include <QFile>
+#include <string>
+#include <vector>
+
 #include "jsonfile.h"
-
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QJsonArray>
-#include <QUrl>
 
 #include <algorithm>
 
@@ -20,41 +22,41 @@ namespace
 {
 constexpr int FormatVersion = 1;
 
-QString toIsoString(const QDateTime &dateTime)
+std::string toIsoString(const DateTime &dateTime)
 {
-    return dateTime.isValid() ? dateTime.toUTC().toString(Qt::ISODateWithMs) : QString();
+    return dateTime.toIsoWithMilliseconds();
 }
 
-QDateTime fromIsoString(const QString &string)
+DateTime fromIsoString(const std::string &string)
 {
-    return QDateTime::fromString(string, Qt::ISODateWithMs);
+    return DateTime::fromIso(string);
 }
 
-bool isValidRelativePath(const QString &path)
+bool isValidRelativePath(const std::string &path)
 {
-    if (path.isEmpty() || path.startsWith(QLatin1Char('/')) || path.contains(QLatin1Char('\\'))) {
+    if (path.empty() || path.starts_with('/') || contains(path, '\\')) {
         return false;
     }
-    const QStringList parts = path.split(QLatin1Char('/'));
-    return std::none_of(parts.cbegin(), parts.cend(), [](const QString &part) {
-        return part.isEmpty() || part == QLatin1String(".") || part == QLatin1String("..");
+    const StringList parts = Text::split(path, '/');
+    return std::none_of(parts.cbegin(), parts.cend(), [](const std::string &part) {
+        return part.empty() || part == "." || part == "..";
     });
 }
 }
 
-Manifest::Manifest(const QString &deviceRoot)
+Manifest::Manifest(const std::string &deviceRoot)
     : m_deviceRoot(deviceRoot)
 {
 }
 
-QString Manifest::relativeFilePath()
+std::string Manifest::relativeFilePath()
 {
-    return QStringLiteral(".kobold/manifest.json");
+    return ".kobold/manifest.json";
 }
 
-QString Manifest::filePath() const
+std::string Manifest::filePath() const
 {
-    return QDir(m_deviceRoot).filePath(relativeFilePath());
+    return Files::joined(m_deviceRoot, relativeFilePath());
 }
 
 bool Manifest::load()
@@ -65,14 +67,11 @@ bool Manifest::load()
     m_state = State::Invalid;
     m_wasEmpty = false;
 
-    const QString path = filePath();
-    {
-        QFile file(path);
-        if (file.exists() && file.open(QIODevice::ReadOnly) && file.readAll().trimmed().isEmpty()) {
-            m_wasEmpty = true;
-            m_state = State::Loaded;
-            return true;
-        }
+    const std::string path = filePath();
+    if (const auto content = Files::read(path); content && Text::trimmed(*content).empty()) {
+        m_wasEmpty = true;
+        m_state = State::Loaded;
+        return true;
     }
     const JsonFileReadResult result = readJsonObjectFile(path);
     switch (result.status) {
@@ -86,54 +85,54 @@ bool Manifest::load()
         break;
     }
 
-    const QJsonValue version = result.object.value(QLatin1String("version"));
-    if (!version.isDouble() || version.toInt() != FormatVersion) {
+    const Json version = JsonValue::member(result.object, "version");
+    if (!version.is_number() || JsonValue::integer(result.object, "version") != FormatVersion) {
         m_errorString = i18n("unsupported manifest format version in %1", path);
         return false;
     }
 
-    const QJsonValue books = result.object.value(QLatin1String("books"));
-    if (!books.isArray()) {
+    const Json books = JsonValue::member(result.object, "books");
+    if (!books.is_array()) {
         m_errorString = i18n("invalid manifest %1: \"books\" must be an array", path);
         return false;
     }
 
-    QList<ManifestEntry> entries;
-    const QJsonArray array = books.toArray();
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
+    std::vector<ManifestEntry> entries;
+    const Json array = JsonValue::asArray(books);
+    for (const Json &value : array) {
+        const Json object = JsonValue::asObject(value);
         ManifestEntry entry;
-        entry.komgaBookId = object.value(QLatin1String("komgaBookId")).toString();
-        entry.path = object.value(QLatin1String("path")).toString();
-        entry.sourceMediaType = object.value(QLatin1String("sourceMediaType")).toString();
-        entry.komgaFileHash = object.value(QLatin1String("komgaFileHash")).toString();
-        entry.komgaFileLastModified = fromIsoString(object.value(QLatin1String("komgaFileLastModified")).toString());
-        entry.komgaSizeBytes = object.value(QLatin1String("komgaSizeBytes")).toInteger();
-        entry.outputSizeBytes = object.value(QLatin1String("outputSizeBytes")).toInteger();
-        entry.syncedAt = fromIsoString(object.value(QLatin1String("syncedAt")).toString());
-        entry.conversionProfile = object.value(QLatin1String("conversionProfile")).toString();
-        entry.readingDirection = object.value(QLatin1String("readingDirection")).toString();
-        entry.kept = object.value(QLatin1String("kept")).toBool();
-        entry.keptReason = object.value(QLatin1String("keptReason")).toString();
-        entry.localPath = object.value(QLatin1String("localPath")).toString();
-        entry.series = object.value(QLatin1String("series")).toString();
-        entry.seriesNumber = object.value(QLatin1String("seriesNumber")).toDouble();
+        entry.komgaBookId = JsonValue::text(object, "komgaBookId");
+        entry.path = JsonValue::text(object, "path");
+        entry.sourceMediaType = JsonValue::text(object, "sourceMediaType");
+        entry.komgaFileHash = JsonValue::text(object, "komgaFileHash");
+        entry.komgaFileLastModified = fromIsoString(JsonValue::text(object, "komgaFileLastModified"));
+        entry.komgaSizeBytes = JsonValue::integer(object, "komgaSizeBytes");
+        entry.outputSizeBytes = JsonValue::integer(object, "outputSizeBytes");
+        entry.syncedAt = fromIsoString(JsonValue::text(object, "syncedAt"));
+        entry.conversionProfile = JsonValue::text(object, "conversionProfile");
+        entry.readingDirection = JsonValue::text(object, "readingDirection");
+        entry.kept = JsonValue::boolean(object, "kept");
+        entry.keptReason = JsonValue::text(object, "keptReason");
+        entry.localPath = JsonValue::text(object, "localPath");
+        entry.series = JsonValue::text(object, "series");
+        entry.seriesNumber = JsonValue::number(object, "seriesNumber");
 
-        if (entry.komgaBookId.isEmpty() || !isValidRelativePath(entry.path)) {
+        if (entry.komgaBookId.empty() || !isValidRelativePath(entry.path)) {
             m_errorString = i18n("invalid manifest %1: entry without book id or with an invalid path", path);
             return false;
         }
         const bool duplicate = std::any_of(entries.cbegin(), entries.cend(), [&entry](const ManifestEntry &other) {
-            return other.komgaBookId == entry.komgaBookId || other.path.compare(entry.path, Qt::CaseInsensitive) == 0;
+            return other.komgaBookId == entry.komgaBookId || Text::compareIgnoringCase(other.path, entry.path) == 0;
         });
         if (duplicate) {
             m_errorString = i18n("invalid manifest %1: duplicate book id or path %2", path, entry.path);
             return false;
         }
-        entries.append(entry);
+        entries.push_back(entry);
     }
 
-    m_komgaUrl = result.object.value(QLatin1String("komgaUrl")).toString();
+    m_komgaUrl = JsonValue::text(result.object, "komgaUrl");
     m_entries = entries;
     m_state = State::Loaded;
     return true;
@@ -146,62 +145,62 @@ bool Manifest::save()
         return false;
     }
 
-    QJsonArray books;
-    for (const ManifestEntry &entry : std::as_const(m_entries)) {
-        QJsonObject book{
-            {QLatin1String("komgaBookId"), entry.komgaBookId},
-            {QLatin1String("path"), entry.path},
-            {QLatin1String("sourceMediaType"), entry.sourceMediaType},
-            {QLatin1String("komgaFileHash"), entry.komgaFileHash},
-            {QLatin1String("komgaFileLastModified"), toIsoString(entry.komgaFileLastModified)},
-            {QLatin1String("komgaSizeBytes"), entry.komgaSizeBytes},
-            {QLatin1String("outputSizeBytes"), entry.outputSizeBytes},
-            {QLatin1String("syncedAt"), toIsoString(entry.syncedAt)},
-        };
-        if (!entry.conversionProfile.isEmpty()) {
-            book.insert(QLatin1String("conversionProfile"), entry.conversionProfile);
+    Json books = Json::array();
+    for (const ManifestEntry &entry : m_entries) {
+        Json book = Json::object({
+            {"komgaBookId", entry.komgaBookId},
+            {"path", entry.path},
+            {"sourceMediaType", entry.sourceMediaType},
+            {"komgaFileHash", entry.komgaFileHash},
+            {"komgaFileLastModified", toIsoString(entry.komgaFileLastModified)},
+            {"komgaSizeBytes", entry.komgaSizeBytes},
+            {"outputSizeBytes", entry.outputSizeBytes},
+            {"syncedAt", toIsoString(entry.syncedAt)},
+        });
+        if (!entry.conversionProfile.empty()) {
+            book["conversionProfile"] = entry.conversionProfile;
         }
-        if (!entry.readingDirection.isEmpty()) {
-            book.insert(QLatin1String("readingDirection"), entry.readingDirection);
+        if (!entry.readingDirection.empty()) {
+            book["readingDirection"] = entry.readingDirection;
         }
-        if (!entry.localPath.isEmpty()) {
-            book.insert(QLatin1String("localPath"), entry.localPath);
+        if (!entry.localPath.empty()) {
+            book["localPath"] = entry.localPath;
         }
-        if (!entry.series.isEmpty()) {
-            book.insert(QLatin1String("series"), entry.series);
-            book.insert(QLatin1String("seriesNumber"), entry.seriesNumber);
+        if (!entry.series.empty()) {
+            book["series"] = entry.series;
+            book["seriesNumber"] = JsonValue::fromNumber(entry.seriesNumber);
         }
         if (entry.kept) {
-            book.insert(QLatin1String("kept"), true);
-            book.insert(QLatin1String("keptReason"), entry.keptReason);
+            book["kept"] = true;
+            book["keptReason"] = entry.keptReason;
         }
-        books.append(book);
+        books.push_back(book);
     }
 
-    const QJsonObject object{
-        {QLatin1String("version"), FormatVersion},
-        {QLatin1String("komgaUrl"), m_komgaUrl},
-        {QLatin1String("books"), books},
-    };
+    const Json object = Json::object({
+        {"version", FormatVersion},
+        {"komgaUrl", m_komgaUrl},
+        {"books", books},
+    });
     return writeJsonObjectFile(filePath(), object, &m_errorString);
 }
 
-QString Manifest::komgaUrl() const
+std::string Manifest::komgaUrl() const
 {
     return m_komgaUrl;
 }
 
-void Manifest::setKomgaUrl(const QString &url)
+void Manifest::setKomgaUrl(const std::string &url)
 {
     m_komgaUrl = url;
 }
 
-const QList<ManifestEntry> &Manifest::entries() const
+const std::vector<ManifestEntry> &Manifest::entries() const
 {
     return m_entries;
 }
 
-const ManifestEntry *Manifest::findByBookId(const QString &bookId) const
+const ManifestEntry *Manifest::findByBookId(const std::string &bookId) const
 {
     const auto it = std::find_if(m_entries.cbegin(), m_entries.cend(), [&bookId](const ManifestEntry &entry) {
         return entry.komgaBookId == bookId;
@@ -215,36 +214,29 @@ void Manifest::upsert(const ManifestEntry &entry)
         return existing.komgaBookId == entry.komgaBookId;
     });
     if (it == m_entries.end()) {
-        m_entries.append(entry);
+        m_entries.push_back(entry);
     } else {
         *it = entry;
     }
 }
 
-bool Manifest::remove(const QString &bookId)
+bool Manifest::remove(const std::string &bookId)
 {
-    return m_entries.removeIf([&bookId](const ManifestEntry &entry) {
+    return std::erase_if(m_entries, [&bookId](const ManifestEntry &entry) {
         return entry.komgaBookId == bookId;
     }) > 0;
 }
 
-QString Manifest::errorString() const
+std::string Manifest::errorString() const
 {
     return m_errorString;
 }
 
-bool isSameKomgaUrl(const QString &a, const QString &b)
+bool isSameKomgaUrl(const std::string &a, const std::string &b)
 {
-    const auto normalized = [](const QString &string) {
-        QUrl url(string.trimmed());
-        QString path = url.path();
-        while (path.endsWith(QLatin1Char('/'))) {
-            path.chop(1);
-        }
-        url.setPath(path);
-        url.setScheme(url.scheme().toLower());
-        url.setHost(url.host().toLower());
-        return url.adjusted(QUrl::NormalizePathSegments).toString();
+    const auto normalized = [](const std::string &text) {
+        const Url url = Url::parse(text);
+        return url.isValid() ? url.withPath("").toString() : text;
     };
     return normalized(a) == normalized(b);
 }

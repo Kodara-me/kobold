@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: MIT
 
 #include "syncrunner.h"
+#include "kobostorage.h"
+#include "base/containers.h"
+#include "base/i18n.h"
 
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "comicconverter.h"
 #include "exitcode.h"
+#include "installhint.h"
 #include "kobotarget.h"
 #include "komgasession.h"
 
@@ -19,18 +29,17 @@
 #include "settings.h"
 #include "syncexecutor.h"
 
-#include <KLocalizedString>
-
 namespace Kobold
 {
 
-SyncRunner::SyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent)
-    : Runner(parent)
-    , m_settings(settings)
+SyncRunner::SyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient)
+    : m_settings(settings)
     , m_apiKeyStore(apiKeyStore)
-    , m_network(network)
+    , m_httpClient(httpClient)
 {
 }
+
+SyncRunner::~SyncRunner() = default;
 
 void SyncRunner::run(const Options &options)
 {
@@ -57,11 +66,11 @@ void SyncRunner::run(const Options &options)
 
 void SyncRunner::checkConverter()
 {
-    m_converter = new Converter(this);
+    m_converter = std::make_unique<Converter>();
     m_converter->setTimeout(m_settings->conversionTimeout());
     m_converter->probeVersion([this](const Converter::VersionResult &result) {
         if (!result.found) {
-            fail(ToolMissing, i18n("%1; install it with: paru -S kepubify", result.errorString));
+            fail(ToolMissing, formatted("%1; %2", result.errorString, InstallHint::kepubify()));
             return;
         }
         if (!result.supported) {
@@ -74,7 +83,7 @@ void SyncRunner::checkConverter()
 
 void SyncRunner::checkComics()
 {
-    prepareComics(m_settings, m_deviceRoot, this, [this](const ComicSetup &setup) {
+    prepareComics(m_lifetime, m_settings, m_deviceRoot, [this](const ComicSetup &setup) {
         m_comics = setup;
         connectToKomga();
     });
@@ -83,22 +92,22 @@ void SyncRunner::checkComics()
 void SyncRunner::connectToKomga()
 {
     openKomgaSession(
+        m_lifetime,
         m_settings,
         m_apiKeyStore,
-        m_network,
-        this,
-        [this](KomgaClient *client) {
+        m_httpClient,
+        [this](const std::shared_ptr<KomgaClient> &client) {
             m_client = client;
             if (!m_options.hideAdult) {
                 resolveAndSync();
                 return;
             }
-            loadHiddenSeries(m_settings, m_client, false, [this](const QList<KomgaSeries> &adult) {
-                m_options.hidden.seriesIds += seriesIds(adult);
+            loadHiddenSeries(m_lifetime, m_settings, m_client.get(), false, [this](const std::vector<KomgaSeries> &adult) {
+                m_options.hidden.seriesIds.merge(seriesIds(adult));
                 resolveAndSync();
             });
         },
-        [this](int exitCode, const QString &message) {
+        [this](int exitCode, const std::string &message) {
             fail(exitCode, message);
         });
 }
@@ -113,7 +122,7 @@ void SyncRunner::resolveAndSync()
     m_localFiles = selection.localFiles();
     // Followed groups are resolved before any change; a group that cannot be read
     // stops the sync rather than removing its books (SPEC-SELECTION.md §7).
-    resolveSelection(m_client, selection, [this](const ResolvedSelection &resolved) {
+    resolveSelection(m_client.get(), selection, [this](const ResolvedSelection &resolved) {
         if (!resolved.ok()) {
             fail(resolved.status == ResolvedSelection::Status::GroupMissing ? UsageError : KomgaFailure, resolved.errorString);
             return;
@@ -127,11 +136,40 @@ void SyncRunner::resolveAndSync()
 void SyncRunner::startSync()
 {
     emitLine(i18n("Mount point: %1", m_deviceRoot));
+    if (m_options.dryRun || !KoboStorage::needsReread(m_deviceRoot)) {
+        startPrepared();
+        return;
+    }
+    // Before any change: books are not copied to a Kobo whose library cannot be trusted.
+    // Only said when it lasts.
+    m_patience.start(std::chrono::seconds(2), [this]() {
+        emitLine(i18n("Reading the Kobo's library… This can take a minute."));
+    });
+    struct Prepared {
+        bool ok = false;
+        std::string error;
+    };
+    runInBackground(m_lifetime, [root = m_deviceRoot]() {
+        Prepared prepared;
+        prepared.ok = KoboStorage::prepare(root, &prepared.error);
+        return prepared;
+    }, [this](const Prepared &prepared) {
+        m_patience.stop();
+        if (!prepared.ok) {
+            fail(DeviceError, prepared.error);
+            return;
+        }
+        startPrepared();
+    });
+}
+
+void SyncRunner::startPrepared()
+{
     if (!m_options.dryRun && m_settings->backupBeforeSync(m_serial)) {
         const KoboBooks books(m_deviceRoot, m_serial);
-        QString error;
-        const QString backup = books.backup(&error);
-        if (backup.isEmpty()) {
+        std::string error;
+        const std::string backup = books.backup(&error);
+        if (backup.empty()) {
             fail(DeviceError, i18n("cannot back up the Kobo's database: %1", error));
             return;
         }
@@ -139,14 +177,14 @@ void SyncRunner::startSync()
         emitLine(i18n("Database backed up to %1", backup));
     }
     emitLine(i18n("Komga: %1 (%2 selected book(s))", m_settings->komgaUrl().toString(), m_selection.size()));
-    if (!m_localFiles.isEmpty()) {
+    if (!m_localFiles.empty()) {
         emitLine(i18np("Local files: 1", "Local files: %1", m_localFiles.size()));
     }
     for (const ResolvedGroup &group : std::as_const(m_resolved.groups)) {
-        const QString name = group.kind == ResolvedGroup::Kind::Series ? m_options.hidden.series(group.id, group.description()) : group.description();
+        const std::string name = group.kind == ResolvedGroup::Kind::Series ? m_options.hidden.series(group.id, group.description()) : group.description();
         emitLine(i18np("  from the followed %2: 1 book", "  from the followed %2: %1 books", group.books.size(), name));
     }
-    if (m_comics.profile.isEmpty()) {
+    if (m_comics.profile.empty()) {
         emitLine(i18n("Comics: skipped (%1)", m_comics.unavailableReason));
     } else {
         emitLine(i18n("Comics: KCC %1, profile %2 for %3", m_comics.kccVersion, m_comics.profile, modelDescription(m_comics.identity)));
@@ -165,7 +203,7 @@ void SyncRunner::startSync()
 void SyncRunner::sendProgressBeforeKomga()
 {
     Manifest manifest(m_deviceRoot);
-    QSet<QString> epubBooks;
+    std::set<std::string> epubBooks;
     if (manifest.load()) {
         for (const ManifestEntry &entry : manifest.entries()) {
             if (entry.sourceMediaType == MediaTypeEpub) {
@@ -173,7 +211,7 @@ void SyncRunner::sendProgressBeforeKomga()
             }
         }
     }
-    if (epubBooks.isEmpty()) {
+    if (epubBooks.empty()) {
         runExecutor();
         return;
     }
@@ -183,36 +221,45 @@ void SyncRunner::sendProgressBeforeKomga()
     emitLine(i18np("Sending the reading progress of 1 EPUB book before Komga takes it over…",
                    "Sending the reading progress of %1 EPUB books before Komga takes them over…",
                    epubBooks.size()));
-    auto *progress = new ProgressSync(m_client, this);
-    connect(progress, &ProgressSync::finished, this, [this, progress](const ProgressReport &report) {
-        progress->deleteLater();
+    m_progress = std::make_unique<ProgressSync>(m_client.get());
+    m_progress->finished.connect([this](const ProgressReport &report) {
         if (report.outcome != ProgressReport::Outcome::Completed || report.failed > 0) {
-            for (const QString &failure : report.failures) {
+            for (const std::string &failure : report.failures) {
                 emitError(failure);
             }
             fail(KomgaFailure,
-                 report.errorString.isEmpty() ? i18n("the reading progress could not be sent; EPUB books were left on the Kobo")
+                 report.errorString.empty() ? i18n("the reading progress could not be sent; EPUB books were left on the Kobo")
                                               : i18n("%1; EPUB books were left on the Kobo", report.errorString));
             return;
         }
         runExecutor();
     });
-    progress->run(ProgressSync::Options{m_deviceRoot, false, epubBooks, m_options.hidden});
+    m_progress->run(ProgressSync::Options{m_deviceRoot, false, epubBooks, m_options.hidden});
 }
 
 void SyncRunner::runExecutor()
 {
-    m_executor = new SyncExecutor(m_client, m_converter, this);
-    connect(m_executor, &SyncExecutor::progress, this, [this](const QString &message) {
-        emitLine(QStringLiteral("  ") + message);
+    m_executor = std::make_unique<SyncExecutor>(m_client.get(), m_converter.get());
+    m_executor->progress.connect([this](const std::string &message) {
+        emitLine("  " + message);
     });
-    connect(m_executor, &SyncExecutor::finished, this, &SyncRunner::report);
-    connect(m_executor, &SyncExecutor::removalsToConfirm, this, &SyncRunner::removalsToConfirm);
-    connect(m_executor, &SyncExecutor::stepped, this, &SyncRunner::stepped);
+    m_executor->activity.connect([this](const std::string &step, const std::string &book) {
+        activity(step, book);
+    });
+    m_executor->finished.connect([this](const SyncReport &result) {
+        report(result);
+    });
+    m_executor->removalsToConfirm.connect([this](const std::vector<RemovalQuestion> &questions) {
+        removalsToConfirm(questions);
+    });
+    m_executor->stepped.connect([this](int done, int total) {
+        stepped(done, total);
+    });
 
     SyncExecutor::Options options;
     options.deviceRoot = m_deviceRoot;
     options.serial = m_serial;
+    options.refreshChangedBooks = m_settings->refreshChangedBooks();
     options.booksFolder = m_settings->booksFolder();
     options.komgaUrl = m_settings->komgaUrl().toString();
     options.selection = m_selection;
@@ -227,11 +274,11 @@ void SyncRunner::runExecutor()
     options.removeMissing = m_options.removeMissing;
     options.removeNow = m_options.removeNow;
     options.hidden = m_options.hidden;
-    m_executor->setComicConverter(m_comics.converter);
+    m_executor->setComicConverter(m_comics.converter.get());
     m_executor->run(options);
 }
 
-void SyncRunner::answerRemovals(const QHash<QString, bool> &remove)
+void SyncRunner::answerRemovals(const std::map<std::string, bool> &remove)
 {
     if (m_executor) {
         m_executor->answerRemovals(remove);
@@ -245,16 +292,16 @@ void SyncRunner::cancelRemovals()
     }
 }
 
-QString SyncRunner::hiddenPath(const SyncAction &action, const QString &text) const
+std::string SyncRunner::hiddenPath(const SyncAction &action, const std::string &text) const
 {
-    return m_options.hidden.book(action.bookId, action.book ? action.book->seriesId : QString(), text);
+    return m_options.hidden.book(action.bookId, action.book ? action.book->seriesId : std::string(), text);
 }
 
 void SyncRunner::report(const SyncReport &report)
 {
     if (report.outcome == SyncReport::Outcome::Cancelled) {
         emitLine(i18n("Sync cancelled; nothing was changed."));
-        Q_EMIT finished(Success);
+        finished(Success);
         return;
     }
     if (report.outcome != SyncReport::Outcome::Completed) {
@@ -263,7 +310,7 @@ void SyncRunner::report(const SyncReport &report)
     }
 
     if (m_options.dryRun) {
-        if (report.plan.isEmpty()) {
+        if (report.plan.empty()) {
             emitLine(i18n("Nothing to do: the Kobo is up to date."));
         } else {
             emitLine(i18n("Planned changes (dry run, nothing modified):"));
@@ -271,32 +318,32 @@ void SyncRunner::report(const SyncReport &report)
         for (const SyncAction &action : report.plan) {
             switch (action.type) {
             case SyncAction::Type::Add:
-                emitLine(QStringLiteral("  + %1").arg(hiddenPath(action, action.targetPath)));
+                emitLine(formatted("  + %1", hiddenPath(action, action.targetPath)));
                 break;
             case SyncAction::Type::Update:
                 if (action.needsTransfer) {
-                    emitLine(QStringLiteral("  ~ %1 (%2)").arg(hiddenPath(action, action.targetPath), action.reason));
+                    emitLine(formatted("  ~ %1 (%2)", hiddenPath(action, action.targetPath), action.reason));
                 } else {
-                    emitLine(QStringLiteral("  > %1 -> %2").arg(hiddenPath(action, action.currentPath), hiddenPath(action, action.targetPath)));
+                    emitLine(formatted("  > %1 -> %2", hiddenPath(action, action.currentPath), hiddenPath(action, action.targetPath)));
                 }
                 break;
             case SyncAction::Type::Remove:
                 // Removals the user decides are listed with their questions below.
-                if (m_options.removeNow.contains(action.bookId)) {
-                    emitLine(QStringLiteral("  - %1").arg(hiddenPath(action, action.currentPath)));
+                if (contains(m_options.removeNow, action.bookId)) {
+                    emitLine(formatted("  - %1", hiddenPath(action, action.currentPath)));
                 }
                 break;
             case SyncAction::Type::Skip:
-                emitLine(QStringLiteral("  ! %1: %2").arg(hiddenPath(action, action.book ? bookLabel(*action.book) : action.bookId), action.reason));
+                emitLine(formatted("  ! %1: %2", hiddenPath(action, action.book ? bookLabel(*action.book) : action.bookId), action.reason));
                 break;
             case SyncAction::Type::Keep:
                 break;
             }
         }
-        if (!report.questions.isEmpty()) {
+        if (!report.questions.empty()) {
             emitLine(i18n("Removals to confirm (default answer):"));
             for (const RemovalQuestion &question : report.questions) {
-                const QString name = m_options.hidden.book(question.bookId, question.seriesId, question.label);
+                const std::string name = m_options.hidden.book(question.bookId, question.seriesId, question.label);
                 switch (question.kind) {
                 case RemovalQuestion::Case::Deselected:
                     emitLine(i18n("  - %1: left the selection; Komga still has it (Remove)", name));
@@ -314,7 +361,7 @@ void SyncRunner::report(const SyncReport &report)
                 }
             }
         }
-        Q_EMIT finished(report.failed > 0 ? PartialFailure : Success);
+        finished(report.failed > 0 ? PartialFailure : Success);
         return;
     }
 
@@ -323,14 +370,14 @@ void SyncRunner::report(const SyncReport &report)
             emitLine(i18n("  Skipped %1: %2", hiddenPath(action, bookLabel(*action.book)), action.reason));
         }
     }
-    for (const QString &failure : report.failures) {
+    for (const std::string &failure : report.failures) {
         emitError(failure);
     }
     // Local files gone from the computer and removed from the Kobo leave the selection.
-    if (!report.localFilesToUnselect.isEmpty()) {
+    if (!report.localFilesToUnselect.empty()) {
         SelectionStore selection(m_selectionPath);
         if (selection.load()) {
-            for (const QString &path : report.localFilesToUnselect) {
+            for (const std::string &path : report.localFilesToUnselect) {
                 selection.removeLocalFile(path);
                 emitLine(i18n("Taken out of the selection: %1", path));
             }
@@ -339,10 +386,10 @@ void SyncRunner::report(const SyncReport &report)
             }
         }
     }
-    if (!report.leftForNow.isEmpty()) {
+    if (!report.leftForNow.empty()) {
         emitLine(i18n("Left on the Kobo for now (pass --remove-deselected or --remove-missing to remove them):"));
-        for (const QString &label : report.leftForNow) {
-            emitLine(QStringLiteral("  ") + label);
+        for (const std::string &label : report.leftForNow) {
+            emitLine("  " + label);
         }
     }
     emitLine(i18n("Added %1, updated %2, removed %3, kept %4, skipped %5, failed %6.",
@@ -357,13 +404,13 @@ void SyncRunner::report(const SyncReport &report)
     if (report.added + report.updated + report.removed > 0) {
         emitLine(i18n("Eject the Kobo so that it indexes the changes."));
     }
-    Q_EMIT finished(report.failed > 0 ? PartialFailure : Success);
+    finished(report.failed > 0 ? PartialFailure : Success);
 }
 
-void SyncRunner::fail(int exitCode, const QString &message)
+void SyncRunner::fail(int exitCode, const std::string &message)
 {
     emitError(message);
-    Q_EMIT finished(exitCode);
+    finished(exitCode);
 }
 
 } // namespace Kobold

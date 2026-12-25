@@ -1,74 +1,74 @@
 // SPDX-License-Identifier: MIT
 
 #include "komgabook.h"
+#include "base/json.h"
 
-#include <QJsonArray>
-#include <QJsonValue>
+#include <string>
 
 namespace Kobold
 {
 
 namespace
 {
-QDateTime parseDateTime(const QJsonValue &value)
+DateTime parseDateTime(const Json &value)
 {
-    return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+    return DateTime::fromIso(JsonValue::asText(value));
 }
 }
 
-std::optional<KomgaBook> KomgaBook::fromJson(const QJsonObject &object)
+std::optional<KomgaBook> KomgaBook::fromJson(const Json &object)
 {
     KomgaBook book;
-    book.id = object.value(QLatin1String("id")).toString();
-    if (book.id.isEmpty()) {
+    book.id = JsonValue::text(object, "id");
+    if (book.id.empty()) {
         return std::nullopt;
     }
 
-    book.name = object.value(QLatin1String("name")).toString();
-    book.url = object.value(QLatin1String("url")).toString();
-    book.seriesTitle = object.value(QLatin1String("seriesTitle")).toString();
-    book.seriesId = object.value(QLatin1String("seriesId")).toString();
-    book.libraryId = object.value(QLatin1String("libraryId")).toString();
-    book.fileHash = object.value(QLatin1String("fileHash")).toString();
-    book.fileLastModified = parseDateTime(object.value(QLatin1String("fileLastModified")));
-    book.sizeBytes = object.value(QLatin1String("sizeBytes")).toInteger();
+    book.name = JsonValue::text(object, "name");
+    book.url = JsonValue::text(object, "url");
+    book.seriesTitle = JsonValue::text(object, "seriesTitle");
+    book.seriesId = JsonValue::text(object, "seriesId");
+    book.libraryId = JsonValue::text(object, "libraryId");
+    book.fileHash = JsonValue::text(object, "fileHash");
+    book.fileLastModified = parseDateTime(JsonValue::member(object, "fileLastModified"));
+    book.sizeBytes = JsonValue::integer(object, "sizeBytes");
 
-    const QJsonObject media = object.value(QLatin1String("media")).toObject();
-    book.mediaType = media.value(QLatin1String("mediaType")).toString();
-    book.mediaStatus = media.value(QLatin1String("status")).toString();
-    book.pagesCount = media.value(QLatin1String("pagesCount")).toInt();
-    book.epubIsKepub = media.value(QLatin1String("epubIsKepub")).toBool();
+    const Json media = JsonValue::object(object, "media");
+    book.mediaType = JsonValue::text(media, "mediaType");
+    book.mediaStatus = JsonValue::text(media, "status");
+    book.pagesCount = int(JsonValue::integer(media, "pagesCount"));
+    book.epubIsKepub = JsonValue::boolean(media, "epubIsKepub");
 
-    const QJsonObject metadata = object.value(QLatin1String("metadata")).toObject();
-    book.title = metadata.value(QLatin1String("title")).toString();
-    book.numberSort = metadata.value(QLatin1String("numberSort")).toDouble();
-    const QJsonArray authors = metadata.value(QLatin1String("authors")).toArray();
-    for (const QJsonValue &author : authors) {
-        const QJsonObject authorObject = author.toObject();
-        book.authors.append({authorObject.value(QLatin1String("name")).toString(), authorObject.value(QLatin1String("role")).toString()});
+    const Json metadata = JsonValue::object(object, "metadata");
+    book.title = JsonValue::text(metadata, "title");
+    book.numberSort = JsonValue::number(metadata, "numberSort");
+    const Json authors = JsonValue::array(metadata, "authors");
+    for (const Json &author : authors) {
+        const Json authorObject = JsonValue::asObject(author);
+        book.authors.push_back({JsonValue::text(authorObject, "name"), JsonValue::text(authorObject, "role")});
     }
 
-    const QJsonValue progressValue = object.value(QLatin1String("readProgress"));
-    if (progressValue.isObject()) {
-        const QJsonObject progress = progressValue.toObject();
+    const Json progressValue = JsonValue::member(object, "readProgress");
+    if (progressValue.is_object()) {
+        const Json progress = JsonValue::asObject(progressValue);
         book.readProgress = KomgaReadProgress{
-            progress.value(QLatin1String("page")).toInt(),
-            progress.value(QLatin1String("completed")).toBool(),
-            parseDateTime(progress.value(QLatin1String("readDate"))),
-            parseDateTime(progress.value(QLatin1String("lastModified"))),
+            int(JsonValue::integer(progress, "page")),
+            JsonValue::boolean(progress, "completed"),
+            parseDateTime(JsonValue::member(progress, "readDate")),
+            parseDateTime(JsonValue::member(progress, "lastModified")),
         };
     }
 
     return book;
 }
 
-bool isComicMediaType(const QString &mediaType)
+bool isComicMediaType(const std::string &mediaType)
 {
-    return mediaType == QLatin1String("application/zip") || mediaType.startsWith(QLatin1String("application/x-rar-compressed"))
-        || mediaType == QLatin1String("application/vnd.rar");
+    return mediaType == "application/zip" || mediaType.starts_with("application/x-rar-compressed")
+        || mediaType == "application/vnd.rar";
 }
 
-bool isSupportedMediaType(const QString &mediaType)
+bool isSupportedMediaType(const std::string &mediaType)
 {
     return mediaType == MediaTypeEpub || mediaType == MediaTypePdf || isComicMediaType(mediaType);
 }

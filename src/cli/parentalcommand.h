@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <QStringList>
+#include "base/text.h"
 
 namespace Kobold
 {
@@ -14,7 +14,7 @@ namespace Kobold::Cli
 
 // `kobold parental status|enable|disable|set-age|add-keyword|remove-keyword`
 // (SPEC-PARENTAL.md §5). Returns the exit code.
-int runParentalCommand(Settings *settings, const QStringList &arguments, bool resetPin);
+int runParentalCommand(Settings *settings, const StringList &arguments, bool resetPin);
 
 // --unlock: asks for the PIN in a terminal. Returns true when adult content may be shown
 // (parental control off, or the right PIN); otherwise prints why and returns false.

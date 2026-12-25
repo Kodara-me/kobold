@@ -1,0 +1,94 @@
+$ kobold sync <<< 'c\n'
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 3 books from Komga…
+These books left the selection; Komga still has them:
+Sync cancelled; nothing was changed.
+stderr:   Manual (15 bytes) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel? 
+exit code 0
+
+$ kobold sync <<< 'x\nk\nr\n\n'
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 3 books from Komga…
+These books left the selection; Komga still has them:
+Their library (Komga or a shelf) no longer has these books; the Kobo has the only copy:
+  Removing kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+Added 0, updated 0, removed 1, kept 2, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+stderr:   Manual (15 bytes) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel?   Manual (15 bytes) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel?   Jules Verne — Le Château des Carpathes (N KiB) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel?   Jules Verne - L'Île à hélice_ une_histoire.kepub (N KiB) — [r]emove, [K]eep, remove [a]ll, keep a[l]l, [c]ancel? 
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 2 books from Komga…
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Copying kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+Added 1, updated 0, removed 0, kept 0, skipped 1, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8
+  kobold/Manual - Manual.pdf: 15 bytes, 75e04f18dadd
+manifest:
+{
+ "books": [
+  {
+   "kept": true,
+   "keptReason": "deselected",
+   "komgaBookId": "0MANUAL01",
+   "komgaFileHash": "hash-0MANUAL01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 15,
+   "outputSizeBytes": 15,
+   "path": "kobold/Manual - Manual.pdf",
+   "series": "Manual",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/pdf",
+   "syncedAt": "NOW"
+  },
+  {
+   "kept": true,
+   "keptReason": "not in Komga",
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1390,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE001",
+   "komgaFileHash": "hash-0VERNE001",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1366,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+

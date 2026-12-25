@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "bookformat.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
 
 #include "komgabook.h"
 #include "syncexecutor.h"
@@ -8,36 +12,35 @@
 namespace Kobold
 {
 
-QString formatName(const QString &mediaType)
+std::string formatName(const std::string &mediaType)
 {
     if (mediaType == MediaTypeEpub) {
-        return QStringLiteral("EPUB");
+        return "EPUB";
     }
     if (mediaType == MediaTypePdf) {
-        return QStringLiteral("PDF");
+        return "PDF";
     }
-    if (mediaType == QLatin1String("application/zip")) {
-        return QStringLiteral("CBZ");
+    if (mediaType == "application/zip") {
+        return "CBZ";
     }
-    if (mediaType.startsWith(QLatin1String("application/x-rar-compressed")) || mediaType == QLatin1String("application/vnd.rar")) {
-        return QStringLiteral("CBR");
+    if (mediaType.starts_with("application/x-rar-compressed") || mediaType == "application/vnd.rar") {
+        return "CBR";
     }
-    return mediaType.isEmpty() ? QStringLiteral("?") : mediaType;
+    return mediaType.empty() ? "?" : mediaType;
 }
 
-QString formatName(const KomgaBook &book)
+std::string formatName(const KomgaBook &book)
 {
-    if (!book.mediaType.isEmpty()) {
+    if (!book.mediaType.empty()) {
         return formatName(book.mediaType);
     }
-    const QString extension = book.url.section(QLatin1Char('.'), -1).toUpper();
-    return extension.isEmpty() || extension == book.url.toUpper() ? QStringLiteral("?") : extension + QLatin1Char('?');
+    const std::string extension = Text::toUpper(book.url.substr(book.url.rfind('.') + 1));
+    return extension.empty() || extension == Text::toUpper(book.url) ? "?" : extension + '?';
 }
 
-QString bookLine(const KomgaBook &book, bool selected, const QString &indent)
+std::string bookLine(const KomgaBook &book, bool selected, const std::string &indent)
 {
-    return QStringLiteral("%1%2 %3  %4  %5")
-        .arg(indent, selected ? QStringLiteral("*") : QStringLiteral(" "), book.id.leftJustified(13), formatName(book).leftJustified(5), bookLabel(book));
+    return formatted("%1%2 %3  %4  %5", indent, selected ? "*" : " ", Text::padded(book.id, 13), Text::padded(formatName(book), 5), bookLabel(book));
 }
 
 } // namespace Kobold

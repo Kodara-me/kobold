@@ -8,24 +8,24 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-keywords="-ki18n:1 -ki18nc:1c,2 -ki18np:1,2 -ki18ncp:1c,2,3 \
--kki18n:1 -kki18nc:1c,2 -kki18np:1,2 -kki18ncp:1c,2,3 \
--kxi18n:1 -kxi18nc:1c,2 -kxi18np:1,2 -kxi18ncp:1c,2,3 \
--kI18N_NOOP:1 -kI18NC_NOOP:1c,2"
+# The services in C++, then the interface in C.
+cpp="-k -ki18n:1 -ki18nc:1c,2 -ki18np:1,2 -ki18ncp:1c,2,3 -kI18N_NOOP:1 -kI18NC_NOOP:1c,2"
+c="-k -k_:1 -kN_:1 -kC_:1c,2 -kNC_:1c,2 -kNN_:1,2 -kngettext:1,2"
+# xgettext asks git for dates that the catalogs do not use, and complains about the answers.
+export GIT_DIR=/nonexistent
 common="--from-code=UTF-8 --add-comments=i18n --sort-by-file --package-name=kobold"
 
 cd "$root"
 # shellcheck disable=SC2086
-xgettext $common -C --kde -ci18n $keywords -o "$work/cpp.pot" \
+xgettext $common -C $cpp -o "$work/cpp.pot" \
     $(find src -name '*.cpp' -o -name '*.h' | sort)
 # shellcheck disable=SC2086
-xgettext $common -L JavaScript $keywords -o "$work/qml.pot" \
-    $(find src -name '*.qml' | sort)
+xgettext $common -L C $c -o "$work/c.pot" $(find src -name '*.c' | sort)
 # shellcheck disable=SC2086
 xgettext $common -L Desktop -o "$work/desktop.pot" data/me.kodara.kobold.desktop
 # shellcheck disable=SC2086
 xgettext $common -o "$work/metainfo.pot" data/me.kodara.kobold.metainfo.xml
-msgcat --use-first -o "$work/kobold.pot" "$work/cpp.pot" "$work/qml.pot" "$work/desktop.pot" "$work/metainfo.pot"
+msgcat --use-first -o "$work/kobold.pot" "$work/cpp.pot" "$work/c.pot" "$work/desktop.pot" "$work/metainfo.pot"
 
 status=0
 for po in po/*/kobold.po; do

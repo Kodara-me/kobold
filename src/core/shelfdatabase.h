@@ -3,37 +3,41 @@
 #pragma once
 
 #include "shelfmetadata.h"
+#include "base/datetime.h"
+#include "base/text.h"
 
-#include <QDateTime>
-#include <QList>
-#include <QString>
+#include <string>
+#include <vector>
 
+#include <memory>
 #include <optional>
 
 namespace Kobold
 {
 
+class Database;
+
 // A folder of books Kobold scans (SPEC-SHELF.md §2).
 struct Shelf {
-    qint64 id = 0;
-    QString name;
-    QString path;
-    QDateTime lastScan;
+    std::int64_t id = 0;
+    std::string name;
+    std::string path;
+    DateTime lastScan;
 };
 
 // A book found on a shelf (SPEC-SHELF.md §3, §5).
 struct ShelfBook {
-    qint64 id = 0;
-    qint64 shelfId = 0;
+    std::int64_t id = 0;
+    std::int64_t shelfId = 0;
     // Relative to the shelf folder, '/' separated.
-    QString path;
-    qint64 size = 0;
-    QDateTime modified;
+    std::string path;
+    std::int64_t size = 0;
+    DateTime modified;
     // Size and SHA-1 of the first MiB: follows a book that moved.
-    QString fingerprint;
+    std::string fingerprint;
     // Set while the file is missing from the folder.
-    QDateTime missingSince;
-    QString mediaType;
+    DateTime missingSince;
+    std::string mediaType;
     // Embedded metadata merged over what the names give (SPEC-SHELF.md §4.1, §4.2): what the
     // file says, rewritten by each scan.
     BookMetadata metadata;
@@ -47,13 +51,13 @@ struct ShelfBook {
         return ShelfMetadata::merge(manual, ShelfMetadata::merge(online, metadata));
     }
     // "manual", "online", "embedded", "names" or "" (unset).
-    QString sourceOf(const QString &field) const;
+    std::string sourceOf(const std::string &field) const;
 };
 
 // Edits of a series, by the key of its name (SPEC-SHELF.md §4.4).
 struct SeriesEdit {
-    qint64 shelfId = 0;
-    QString key;
+    std::int64_t shelfId = 0;
+    std::string key;
     SeriesMetadata manual;
     SeriesMetadata online;
 
@@ -70,37 +74,37 @@ class ShelfDatabase
 public:
     static constexpr int SchemaVersion = 2;
 
-    explicit ShelfDatabase(const QString &filePath = defaultFilePath());
+    explicit ShelfDatabase(const std::string &filePath = defaultFilePath());
     ~ShelfDatabase();
     ShelfDatabase(const ShelfDatabase &) = delete;
     ShelfDatabase &operator=(const ShelfDatabase &) = delete;
 
-    static QString defaultFilePath();
+    static std::string defaultFilePath();
 
     // Creates the file and the schema when needed.
-    bool open(QString *errorString);
+    bool open(std::string *errorString);
 
-    QList<Shelf> shelves() const;
-    std::optional<Shelf> shelf(qint64 id) const;
-    std::optional<Shelf> addShelf(const QString &name, const QString &path, QString *errorString);
-    bool renameShelf(qint64 id, const QString &name, QString *errorString);
+    std::vector<Shelf> shelves() const;
+    std::optional<Shelf> shelf(std::int64_t id) const;
+    std::optional<Shelf> addShelf(const std::string &name, const std::string &path, std::string *errorString);
+    bool renameShelf(std::int64_t id, const std::string &name, std::string *errorString);
     // Forgets the shelf and its books (never the files).
-    bool removeShelf(qint64 id);
-    void setLastScan(qint64 shelfId, const QDateTime &when);
+    bool removeShelf(std::int64_t id);
+    void setLastScan(std::int64_t shelfId, const DateTime &when);
 
-    QList<ShelfBook> books(qint64 shelfId) const;
-    std::optional<ShelfBook> book(qint64 id) const;
+    std::vector<ShelfBook> books(std::int64_t shelfId) const;
+    std::optional<ShelfBook> book(std::int64_t id) const;
     // Inserts when id is 0 (and sets it), updates otherwise.
     bool saveBook(ShelfBook &book);
-    bool removeBook(qint64 id);
+    bool removeBook(std::int64_t id);
 
     // Empty edits when the series has none. Saving empty edits removes them.
-    SeriesEdit seriesEdit(qint64 shelfId, const QString &key) const;
-    QList<SeriesEdit> seriesEdits(qint64 shelfId) const;
+    SeriesEdit seriesEdit(std::int64_t shelfId, const std::string &key) const;
+    std::vector<SeriesEdit> seriesEdits(std::int64_t shelfId) const;
     bool saveSeriesEdit(const SeriesEdit &edit);
 
     // Changes after every write, so that readers can cache what they computed.
-    quint64 generation() const
+    std::uint64_t generation() const
     {
         return m_generation;
     }
@@ -109,9 +113,9 @@ public:
     bool commit();
 
 private:
-    QString m_filePath;
-    QString m_connection;
-    quint64 m_generation = 0;
+    std::string m_filePath;
+    std::unique_ptr<Database> m_database;
+    std::uint64_t m_generation = 0;
 };
 
 } // namespace Kobold

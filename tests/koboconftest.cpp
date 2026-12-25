@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "koboconf.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
 
-#include <QDir>
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
+#include <string>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 
 namespace
 {
 // Shape of a real file: several sections, CRLF line endings, a blank line between sections.
-const QByteArray RealConf = "[ApplicationPreferences]\r\n"
+const std::string RealConf = "[ApplicationPreferences]\r\n"
                             "AutoColorMode=false\r\n"
                             "\r\n"
                             "[OneStoreServices]\r\n"
@@ -23,92 +25,111 @@ const QByteArray RealConf = "[ApplicationPreferences]\r\n"
                             "[PowerOptions]\r\n"
                             "AutoOffMinutes=60\r\n";
 
-void writeFile(const QString &path, const QByteArray &content)
-{
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile file(path);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write(content);
 }
 
-QByteArray readFile(const QString &path)
+TEST(readsTheEndpoint)
 {
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-}
+    EQUAL(KoboConf::apiEndpoint(RealConf), "https://storeapi.kobo.com");
+    EQUAL(KoboConf::apiEndpoint("[Other]\napi_endpoint=x\n"), std::nullopt);
+    EQUAL(KoboConf::apiEndpoint(std::string()), std::nullopt);
+    EQUAL(KoboConf::apiEndpoint("[OneStoreServices]\n  api_endpoint = http://a/kobo/k \n"), "http://a/kobo/k");
 }
 
-class KoboConfTest : public QObject
+// KAC 2: only the api_endpoint line changes.
+TEST(changesOnlyTheLine)
 {
-    Q_OBJECT
+    const std::string changed = KoboConf::withApiEndpoint(RealConf, "https://komga.test/kobo/KEY");
+    std::string expected = RealConf;
+    expected = Text::replaced(expected, "api_endpoint=https://storeapi.kobo.com", "api_endpoint=https://komga.test/kobo/KEY");
+    EQUAL(changed, expected);
+    EQUAL(KoboConf::apiEndpoint(changed), "https://komga.test/kobo/KEY");
+}
 
-private Q_SLOTS:
-    void readsTheEndpoint()
-    {
-        QCOMPARE(KoboConf::apiEndpoint(RealConf), QStringLiteral("https://storeapi.kobo.com"));
-        QCOMPARE(KoboConf::apiEndpoint("[Other]\napi_endpoint=x\n"), std::nullopt);
-        QCOMPARE(KoboConf::apiEndpoint(QByteArray()), std::nullopt);
-        QCOMPARE(KoboConf::apiEndpoint("[OneStoreServices]\n  api_endpoint = http://a/kobo/k \n"), QStringLiteral("http://a/kobo/k"));
-    }
+// KAC 3: no section.
+TEST(appendsTheSection)
+{
+    EQUAL(KoboConf::withApiEndpoint("[PowerOptions]\nAutoOffMinutes=60\n", "u"),
+             std::string("[PowerOptions]\nAutoOffMinutes=60\n[OneStoreServices]\napi_endpoint=u\n"));
+    EQUAL(KoboConf::withApiEndpoint("[PowerOptions]\r\nA=1", "u"),
+             std::string("[PowerOptions]\r\nA=1\r\n[OneStoreServices]\r\napi_endpoint=u\r\n"));
+}
 
-    // KAC 2: only the api_endpoint line changes.
-    void changesOnlyTheLine()
-    {
-        const QByteArray changed = KoboConf::withApiEndpoint(RealConf, QStringLiteral("https://komga.test/kobo/KEY"));
-        QByteArray expected = RealConf;
-        expected.replace("api_endpoint=https://storeapi.kobo.com", "api_endpoint=https://komga.test/kobo/KEY");
-        QCOMPARE(changed, expected);
-        QCOMPARE(KoboConf::apiEndpoint(changed), QStringLiteral("https://komga.test/kobo/KEY"));
-    }
+TEST(addsTheLineToTheSection)
+{
+    EQUAL(KoboConf::withApiEndpoint("[OneStoreServices]\nimage_host=h\n\n[PowerOptions]\nA=1\n", "u"),
+             std::string("[OneStoreServices]\nimage_host=h\napi_endpoint=u\n\n[PowerOptions]\nA=1\n"));
+    EQUAL(KoboConf::withApiEndpoint("[OneStoreServices]", "u"), std::string("[OneStoreServices]\napi_endpoint=u\n"));
+}
 
-    // KAC 3: no section.
-    void appendsTheSection()
-    {
-        QCOMPARE(KoboConf::withApiEndpoint("[PowerOptions]\nAutoOffMinutes=60\n", QStringLiteral("u")),
-                 QByteArray("[PowerOptions]\nAutoOffMinutes=60\n[OneStoreServices]\napi_endpoint=u\n"));
-        QCOMPARE(KoboConf::withApiEndpoint("[PowerOptions]\r\nA=1", QStringLiteral("u")),
-                 QByteArray("[PowerOptions]\r\nA=1\r\n[OneStoreServices]\r\napi_endpoint=u\r\n"));
-    }
+TEST(ignoresSimilarKeys)
+{
+    const std::string content = "[OneStoreServices]\napi_endpoint_v2=x\n";
+    EQUAL(KoboConf::apiEndpoint(content), std::nullopt);
+    EQUAL(KoboConf::withApiEndpoint(content, "u"), std::string("[OneStoreServices]\napi_endpoint_v2=x\napi_endpoint=u\n"));
+}
 
-    void addsTheLineToTheSection()
-    {
-        QCOMPARE(KoboConf::withApiEndpoint("[OneStoreServices]\nimage_host=h\n\n[PowerOptions]\nA=1\n", QStringLiteral("u")),
-                 QByteArray("[OneStoreServices]\nimage_host=h\napi_endpoint=u\n\n[PowerOptions]\nA=1\n"));
-        QCOMPARE(KoboConf::withApiEndpoint("[OneStoreServices]", QStringLiteral("u")), QByteArray("[OneStoreServices]\napi_endpoint=u\n"));
-    }
+// KAC 2: the original copy is made once and never overwritten.
+TEST(writesAndKeepsTheOriginal)
+{
+    Files::TemporaryFolder root;
+    writeFile(KoboConf::filePath(root.path()), RealConf);
 
-    void ignoresSimilarKeys()
-    {
-        const QByteArray content = "[OneStoreServices]\napi_endpoint_v2=x\n";
-        QCOMPARE(KoboConf::apiEndpoint(content), std::nullopt);
-        QCOMPARE(KoboConf::withApiEndpoint(content, QStringLiteral("u")), QByteArray("[OneStoreServices]\napi_endpoint_v2=x\napi_endpoint=u\n"));
-    }
+    const KoboConf::ReadResult first = KoboConf::read(root.path());
+    CHECK(first.ok);
+    std::string error;
+    CHECK(KoboConf::write(root.path(), KoboConf::withApiEndpoint(first.content, "a"), &error));
+    CHECK(KoboConf::write(root.path(), KoboConf::withApiEndpoint(first.content, "b"), &error));
 
-    // KAC 2: the original copy is made once and never overwritten.
-    void writesAndKeepsTheOriginal()
-    {
-        QTemporaryDir root;
-        writeFile(KoboConf::filePath(root.path()), RealConf);
+    EQUAL(readFile(KoboConf::originalCopyPath(root.path())), RealConf);
+    EQUAL(KoboConf::apiEndpoint(readFile(KoboConf::filePath(root.path()))), "b");
+}
 
-        const KoboConf::ReadResult first = KoboConf::read(root.path());
-        QVERIFY(first.ok);
-        QString error;
-        QVERIFY(KoboConf::write(root.path(), KoboConf::withApiEndpoint(first.content, QStringLiteral("a")), &error));
-        QVERIFY(KoboConf::write(root.path(), KoboConf::withApiEndpoint(first.content, QStringLiteral("b")), &error));
+TEST(sideloadedModeIsOffWhenAbsent)
+{
+    CHECK(!KoboConf::sideloadedMode(RealConf));
+    CHECK(!KoboConf::sideloadedMode(std::string()));
+}
 
-        QCOMPARE(readFile(KoboConf::originalCopyPath(root.path())), RealConf);
-        QCOMPARE(KoboConf::apiEndpoint(readFile(KoboConf::filePath(root.path()))), QStringLiteral("b"));
-    }
+TEST(turnsSideloadedModeOnInItsSection)
+{
+    const std::string on = KoboConf::withSideloadedMode(RealConf, true);
+    CHECK(KoboConf::sideloadedMode(on));
+    EQUAL(on, std::string("[ApplicationPreferences]\r\n"
+                            "AutoColorMode=false\r\n"
+                            "SideloadedMode=true\r\n"
+                            "\r\n"
+                            "[OneStoreServices]\r\n"
+                            "account_page=https://secure.kobobooks.com/profile\r\n"
+                            "api_endpoint=https://storeapi.kobo.com\r\n"
+                            "image_host=//cdn.kobo.com/book-images/\r\n"
+                            "\r\n"
+                            "[PowerOptions]\r\n"
+                            "AutoOffMinutes=60\r\n"));
+    // The endpoint is untouched.
+    EQUAL(KoboConf::apiEndpoint(on), "https://storeapi.kobo.com");
+}
 
-    void missingFileIsAnError()
-    {
-        QTemporaryDir root;
-        const KoboConf::ReadResult result = KoboConf::read(root.path());
-        QVERIFY(!result.ok);
-        QVERIFY(result.errorString.contains(QLatin1String("not found")));
-    }
-};
+TEST(turnsSideloadedModeOffAndKeepsEverythingElse)
+{
+    const std::string on = KoboConf::withSideloadedMode(RealConf, true);
+    const std::string off = KoboConf::withSideloadedMode(on, false);
+    CHECK(!KoboConf::sideloadedMode(off));
+    EQUAL(off, Text::replaced(on, "SideloadedMode=true", "SideloadedMode=false"));
+}
 
-QTEST_GUILESS_MAIN(KoboConfTest)
+TEST(createsThePreferencesSectionForSideloadedMode)
+{
+    const std::string on = KoboConf::withSideloadedMode("[OneStoreServices]\r\napi_endpoint=x\r\n", true);
+    CHECK(KoboConf::sideloadedMode(on));
+    EQUAL(KoboConf::apiEndpoint(on), "x");
+}
 
-#include "koboconftest.moc"
+TEST(missingFileIsAnError)
+{
+    Files::TemporaryFolder root;
+    const KoboConf::ReadResult result = KoboConf::read(root.path());
+    CHECK(!result.ok);
+    CHECK(contains(result.errorString, "not found"));
+}
+
+TEST_MAIN

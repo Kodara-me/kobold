@@ -1,38 +1,34 @@
 // SPDX-License-Identifier: MIT
 
 #include "converter.h"
-#include "logging.h"
-#include "processrunner.h"
+#include "base/files.h"
+#include "base/i18n.h"
 
-#include <KLocalizedString>
+#include <regex>
+#include <string>
+#include "base/logging.h"
+#include "base/processrunner.h"
 
-#include <QFile>
-#include <QFileInfo>
-#include <QProcess>
-#include <QRegularExpression>
-#include <QStandardPaths>
-#include <QVersionNumber>
 
 namespace Kobold
 {
 
-Converter::Converter(QObject *parent)
-    : QObject(parent)
-    , m_executable(findExecutable())
+Converter::Converter()
+    : m_executable(findExecutable())
 {
 }
 
-QString Converter::findExecutable()
+std::string Converter::findExecutable()
 {
-    return QStandardPaths::findExecutable(QStringLiteral("kepubify"));
+    return Files::findProgram("kepubify");
 }
 
-QString Converter::executable() const
+std::string Converter::executable() const
 {
     return m_executable;
 }
 
-void Converter::setExecutable(const QString &executable)
+void Converter::setExecutable(const std::string &executable)
 {
     m_executable = executable;
 }
@@ -42,45 +38,45 @@ void Converter::setTimeout(std::chrono::milliseconds timeout)
     m_timeout = timeout;
 }
 
-void Converter::convert(const QString &inputPath, const QString &outputPath, std::function<void(const Result &)> callback)
+void Converter::convert(const std::string &inputPath, const std::string &outputPath, std::function<void(const Result &)> callback)
 {
-    if (m_executable.isEmpty()) {
+    if (m_executable.empty()) {
         callback(Result{false, i18n("kepubify not found in PATH")});
         return;
     }
-    if (QFileInfo::exists(outputPath) && !QFile::remove(outputPath)) {
+    if (Files::exists(outputPath) && !Files::remove(outputPath)) {
         callback(Result{false, i18n("cannot replace %1", outputPath)});
         return;
     }
 
     // With a single file input and a nonexistent output, -o is the output file name.
-    const QStringList arguments{QStringLiteral("--output"), outputPath, inputPath};
-    qCDebug(KOBOLD_CONVERT) << "running" << m_executable << arguments;
+    const StringList arguments{"--output", outputPath, inputPath};
+    Log::debug(Log::Category::Convert, "running %1 %2", m_executable, Text::join(arguments, " "));
 
     const auto timeout = m_timeout;
-    ProcessRunner::run(this, m_executable, arguments, timeout, [outputPath, timeout, callback = std::move(callback)](QProcess *process, bool timedOut) {
+    ProcessRunner::run(m_lifetime, m_executable, arguments, timeout, [outputPath, timeout, callback = std::move(callback)](const ProcessRunner::Result &process) {
         Result result;
-        if (process->error() == QProcess::FailedToStart) {
-            result.errorString = i18n("cannot start kepubify: %1", process->errorString());
-        } else if (timedOut) {
+        if (!process.started) {
+            result.errorString = i18n("cannot start kepubify: %1", process.error);
+        } else if (process.timedOut) {
             result.errorString = i18n("kepubify timed out after %1 s", std::chrono::duration_cast<std::chrono::seconds>(timeout).count());
-        } else if (process->exitStatus() != QProcess::NormalExit) {
+        } else if (!process.exited) {
             result.errorString = i18n("kepubify crashed");
-        } else if (process->exitCode() != 0) {
-            const QString output = ProcessRunner::tail(process->readAllStandardError() + process->readAllStandardOutput(), MaxErrorOutputBytes);
-            result.errorString = i18n("kepubify failed (exit code %1)", process->exitCode());
-            if (!output.isEmpty()) {
-                result.errorString += QStringLiteral(": ") + output;
+        } else if (process.exitCode != 0) {
+            const std::string output = ProcessRunner::tail(process.errorOutput + process.output, MaxErrorOutputBytes);
+            result.errorString = i18n("kepubify failed (exit code %1)", process.exitCode);
+            if (!output.empty()) {
+                result.errorString += ": " + output;
             }
-        } else if (!QFileInfo(outputPath).isFile() || QFileInfo(outputPath).size() == 0) {
+        } else if (!Files::isFile(outputPath) || Files::size(outputPath) == 0) {
             result.errorString = i18n("kepubify did not produce %1", outputPath);
         } else {
             result.ok = true;
         }
 
         if (!result.ok) {
-            QFile::remove(outputPath);
-            qCWarning(KOBOLD_CONVERT) << "conversion failed:" << result.errorString;
+            Files::remove(outputPath);
+            Log::warning(Log::Category::Convert, "conversion failed: %1", result.errorString);
         }
         callback(result);
     });
@@ -88,38 +84,38 @@ void Converter::convert(const QString &inputPath, const QString &outputPath, std
 
 void Converter::probeVersion(std::function<void(const VersionResult &)> callback)
 {
-    if (m_executable.isEmpty()) {
+    if (m_executable.empty()) {
         callback(VersionResult{false, {}, false, i18n("kepubify not found in PATH")});
         return;
     }
 
-    ProcessRunner::run(this,
+    ProcessRunner::run(m_lifetime,
                        m_executable,
-                       {QStringLiteral("--version")},
+                       {"--version"},
                        std::chrono::seconds(10),
-                       [callback = std::move(callback)](QProcess *process, bool timedOut) {
+                       [callback = std::move(callback)](const ProcessRunner::Result &process) {
                            VersionResult result;
-                           if (process->error() == QProcess::FailedToStart) {
-                               result.errorString = i18n("cannot start kepubify: %1", process->errorString());
+                           if (!process.started) {
+                               result.errorString = i18n("cannot start kepubify: %1", process.error);
                                callback(result);
                                return;
                            }
                            result.found = true;
-                           if (timedOut || process->exitStatus() != QProcess::NormalExit || process->exitCode() != 0) {
+                           if (!process.succeeded()) {
                                result.errorString = i18n("kepubify --version failed");
                                callback(result);
                                return;
                            }
 
-                           static const QRegularExpression versionPattern(QStringLiteral("(\\d+(?:\\.\\d+)+)"));
-                           const QRegularExpressionMatch match = versionPattern.match(QString::fromUtf8(process->readAllStandardOutput()));
-                           if (!match.hasMatch()) {
+                           static const std::regex versionPattern("(\\d+(?:\\.\\d+)+)");
+                           std::smatch match;
+                           if (!std::regex_search(process.output, match, versionPattern)) {
                                result.errorString = i18n("cannot read the kepubify version");
                                callback(result);
                                return;
                            }
-                           result.version = match.captured(1);
-                           result.supported = QVersionNumber::fromString(result.version) >= QVersionNumber::fromString(MinimumVersion);
+                           result.version = match[1].str();
+                           result.supported = Text::compareVersions(result.version, MinimumVersion) >= 0;
                            if (!result.supported) {
                                result.errorString = i18n("kepubify %1 is too old, %2 or later is required", result.version, MinimumVersion);
                            }

@@ -1,77 +1,51 @@
 // SPDX-License-Identifier: MIT
 
 #include "jsonfile.h"
-
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QSaveFile>
-
-#include "platform.h"
+#include "base/files.h"
+#include "base/i18n.h"
 
 namespace Kobold
 {
 
-JsonFileReadResult readJsonObjectFile(const QString &filePath)
+JsonFileReadResult readJsonObjectFile(const std::string &filePath)
 {
     JsonFileReadResult result;
-
-    QFile file(filePath);
-    if (!file.exists()) {
+    if (!Files::exists(filePath)) {
         result.status = JsonFileReadResult::Status::Missing;
         return result;
     }
-    if (!file.open(QIODevice::ReadOnly)) {
-        result.errorString = i18n("cannot read %1: %2", filePath, file.errorString());
+    const auto content = Files::read(filePath);
+    if (!content) {
+        result.errorString = i18n("cannot read %1: %2", filePath, Files::lastError());
         return result;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        result.errorString = i18n("invalid JSON in %1 at offset %2: %3", filePath, parseError.offset, parseError.errorString());
+    JsonParsed parsed = parseJson(*content);
+    if (!parsed.value) {
+        result.errorString = i18n("invalid JSON in %1 at offset %2: %3", filePath, parsed.offset, parsed.error);
         return result;
     }
-    if (!document.isObject()) {
+    if (!parsed.value->is_object()) {
         result.errorString = i18n("invalid content in %1: expected a JSON object", filePath);
         return result;
     }
 
     result.status = JsonFileReadResult::Status::Ok;
-    result.object = document.object();
+    result.object = std::move(*parsed.value);
     return result;
 }
 
-bool writeJsonObjectFile(const QString &filePath, const QJsonObject &object, QString *errorString)
+bool writeJsonObjectFile(const std::string &filePath, const Json &object, std::string *errorString)
 {
-    const QString directory = QFileInfo(filePath).absolutePath();
-    if (!QDir().mkpath(directory)) {
+    const std::string directory = Files::parentOf(filePath);
+    if (!Files::createFolders(directory)) {
         *errorString = i18n("cannot create directory %1", directory);
         return false;
     }
-
-    QSaveFile file(filePath);
-    if (!file.open(QIODevice::WriteOnly)) {
-        *errorString = i18n("cannot write %1: %2", filePath, file.errorString());
+    if (!Files::writeAtomically(filePath, toIndentedJson(object))) {
+        *errorString = i18n("cannot write %1: %2", filePath, Files::lastError());
         return false;
     }
-    file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
-    // On a Kobo (FAT, unplugged at any time) the data must reach the device before the rename,
-    // and the rename before we report success: otherwise an empty file can remain.
-    if (!file.flush() || !Platform::syncFile(file)) {
-        file.cancelWriting();
-        file.commit();
-        *errorString = i18n("cannot write %1: %2", filePath, file.errorString());
-        return false;
-    }
-    if (!file.commit()) {
-        *errorString = i18n("cannot write %1: %2", filePath, file.errorString());
-        return false;
-    }
-    Platform::syncFolder(directory);
     return true;
 }
 

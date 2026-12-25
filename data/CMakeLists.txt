@@ -31,11 +31,12 @@ add_custom_target(kobold-desktop-files ALL DEPENDS
     ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.desktop
     ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.metainfo.xml)
 
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.desktop DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
-# The default of the icons the user picks from (SPEC-APP.md §12.1).
-install(FILES icons/kobold-peek.svg DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/scalable/apps RENAME me.kodara.kobold.svg)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/me.kodara.kobold.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+# The icons the user picks from (SPEC-APP.md §12.1), and the default one.
+install(FILES icons/kobold-peek.svg icons/kobold-sync.svg icons/kobold-face.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/kobold/icons)
+install(FILES icons/kobold-peek.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME me.kodara.kobold.svg)
 # Place icon of the Kobold Library folder (SPEC-SHELF.md §2.1): Breeze's folder with a kobold.
 foreach(size 32 64)
-    install(FILES icons/places/folder-kobold-${size}.svg DESTINATION ${KDE_INSTALL_FULL_ICONDIR}/hicolor/${size}x${size}/places RENAME folder-kobold.svg)
+    install(FILES icons/places/folder-kobold-${size}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/places RENAME folder-kobold.svg)
 endforeach()

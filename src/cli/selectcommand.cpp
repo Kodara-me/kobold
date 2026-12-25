@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: MIT
 
 #include "selectcommand.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <map>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
 #include "bookformat.h"
+#include "commandline.h"
 #include "console.h"
 #include "exitcode.h"
 #include "kobotarget.h"
@@ -17,10 +28,6 @@
 #include "syncexecutor.h"
 #include "volumerange.h"
 
-#include <KLocalizedString>
-
-#include <QFileInfo>
-
 namespace Kobold::Cli
 {
 
@@ -29,24 +36,23 @@ namespace
 constexpr int SearchResultLimit = 25;
 }
 
-SelectCommand::SelectCommand(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent)
-    : QObject(parent)
-    , m_settings(settings)
+SelectCommand::SelectCommand(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient)
+    : m_settings(settings)
     , m_apiKeyStore(apiKeyStore)
-    , m_network(network)
+    , m_httpClient(httpClient)
 {
 }
 
 SelectCommand::~SelectCommand() = default;
 
-void SelectCommand::run(const QStringList &arguments, const Options &options)
+void SelectCommand::run(const StringList &arguments, const Options &options)
 {
     m_options = options;
-    const QString action = arguments.value(0);
+    const std::string action = wordAt(arguments, 0);
 
     // Search works without a designated Kobo; it then shows no selection markers.
     const KoboTarget target = resolveSelectionTarget(m_settings, options.kobo, options.devicePath);
-    if (!target.ok && action != QLatin1String("search")) {
+    if (!target.ok && action != "search") {
         fail(target.exitCode, target.errorString);
         return;
     }
@@ -56,36 +62,36 @@ void SelectCommand::run(const QStringList &arguments, const Options &options)
             fail(UsageError, m_selection->errorString());
             return;
         }
-        if (action != QLatin1String("search")) {
+        if (action != "search") {
             printLine(i18n("Selection of %1:", target.kobo.name));
         }
     } else {
         printLine(i18n("Note: no selection markers (%1)", target.errorString));
-        m_selection = std::make_unique<SelectionStore>(QString());
+        m_selection = std::make_unique<SelectionStore>(std::string());
         m_selection->load();
     }
 
-    const QString usage = i18n(
+    const std::string usage = i18n(
         "usage: kobold select add <id>... | add --series <series> [--volumes <range>] | add --collection <collection> | add --readlist <readlist>\n"
         "       kobold select remove <id>... | remove --series|--collection|--readlist <name or id>\n"
         "       kobold select add-file <path>... | remove-file <path>...\n"
         "       kobold select list | search <text> [--library <library>]");
 
-    const QStringList rest = arguments.mid(1);
-    const int groupOptions = int(!options.series.isEmpty()) + int(!options.collection.isEmpty()) + int(!options.readList.isEmpty());
-    if (groupOptions > 1 || (options.hasVolumes && options.series.isEmpty())) {
+    const StringList rest = wordsFrom(arguments, 1);
+    const int groupOptions = int(!options.series.empty()) + int(!options.collection.empty()) + int(!options.readList.empty());
+    if (groupOptions > 1 || (options.hasVolumes && options.series.empty())) {
         fail(UsageError, usage);
         return;
     }
 
     if (groupOptions == 1) {
-        if (!rest.isEmpty() || (action != QLatin1String("add") && action != QLatin1String("remove"))) {
+        if (!rest.empty() || (action != "add" && action != "remove")) {
             fail(UsageError, usage);
             return;
         }
-        const GroupKind kind = !options.series.isEmpty() ? GroupKind::Series : !options.collection.isEmpty() ? GroupKind::Collection : GroupKind::ReadList;
-        const QString argument = !options.series.isEmpty() ? options.series : !options.collection.isEmpty() ? options.collection : options.readList;
-        if (action == QLatin1String("remove")) {
+        const GroupKind kind = !options.series.empty() ? GroupKind::Series : !options.collection.empty() ? GroupKind::Collection : GroupKind::ReadList;
+        const std::string argument = !options.series.empty() ? options.series : !options.collection.empty() ? options.collection : options.readList;
+        if (action == "remove") {
             if (options.hasVolumes) {
                 fail(UsageError, usage);
                 return;
@@ -93,7 +99,7 @@ void SelectCommand::run(const QStringList &arguments, const Options &options)
             removeGroup(kind, argument);
             return;
         }
-        QString volumes;
+        std::string volumes;
         if (options.hasVolumes) {
             const auto range = VolumeRange::parse(options.volumes);
             if (!range) {
@@ -106,35 +112,35 @@ void SelectCommand::run(const QStringList &arguments, const Options &options)
         return;
     }
 
-    if (action == QLatin1String("add-file") && !rest.isEmpty()) {
+    if (action == "add-file" && !rest.empty()) {
         addFiles(rest);
-    } else if (action == QLatin1String("remove-file") && !rest.isEmpty()) {
+    } else if (action == "remove-file" && !rest.empty()) {
         removeFiles(rest);
-    } else if (action == QLatin1String("add") && !rest.isEmpty()) {
+    } else if (action == "add" && !rest.empty()) {
         add(rest);
-    } else if (action == QLatin1String("remove") && !rest.isEmpty()) {
+    } else if (action == "remove" && !rest.empty()) {
         remove(rest);
-    } else if (action == QLatin1String("list") && rest.isEmpty()) {
+    } else if (action == "list" && rest.empty()) {
         list();
-    } else if (action == QLatin1String("search") && !rest.isEmpty()) {
-        search(rest.join(QLatin1Char(' ')));
+    } else if (action == "search" && !rest.empty()) {
+        search(Text::join(rest, " "));
     } else {
         fail(UsageError, usage);
     }
 }
 
-void SelectCommand::add(const QStringList &bookIds)
+void SelectCommand::add(const StringList &bookIds)
 {
     withKomga([this, bookIds]() {
-        fetchBooks(bookIds, [this, bookIds](const QHash<QString, KomgaBook> &books, const QHash<QString, KomgaError> &errors) {
+        fetchBooks(bookIds, [this, bookIds](const std::map<std::string, KomgaBook> &books, const std::map<std::string, KomgaError> &errors) {
             // All or nothing: one unknown id leaves the selection unchanged.
-            if (!errors.isEmpty()) {
+            if (!errors.empty()) {
                 int exitCode = UsageError;
-                for (auto it = errors.cbegin(); it != errors.cend(); ++it) {
-                    if (it->kind == KomgaError::Kind::NotFound) {
-                        printError(i18n("unknown book id %1", it.key()));
+                for (const auto &[id, error] : errors) {
+                    if (error.kind == KomgaError::Kind::NotFound) {
+                        printError(i18n("unknown book id %1", id));
                     } else {
-                        printError(QStringLiteral("%1: %2").arg(it.key(), it->message));
+                        printError(formatted("%1: %2", id, error.message));
                         exitCode = KomgaFailure;
                     }
                 }
@@ -142,8 +148,8 @@ void SelectCommand::add(const QStringList &bookIds)
                 return;
             }
 
-            for (const QString &bookId : bookIds) {
-                const KomgaBook &book = books.value(bookId);
+            for (const std::string &bookId : bookIds) {
+                const KomgaBook &book = valueOf(books, bookId);
                 if (!m_selection->add(bookId)) {
                     printLine(i18n("Already selected: %1", bookLabel(book)));
                     continue;
@@ -157,20 +163,20 @@ void SelectCommand::add(const QStringList &bookIds)
                 fail(UsageError, m_selection->errorString());
                 return;
             }
-            Q_EMIT finished(Success);
+            finished(Success);
         });
     });
 }
 
-void SelectCommand::remove(const QStringList &bookIds)
+void SelectCommand::remove(const StringList &bookIds)
 {
-    QStringList notDirect;
+    StringList notDirect;
     int removed = 0;
-    for (const QString &bookId : bookIds) {
+    for (const std::string &bookId : bookIds) {
         if (m_selection->remove(bookId)) {
             ++removed;
         } else {
-            notDirect.append(bookId);
+            notDirect.push_back(bookId);
         }
     }
     if (removed > 0 && !m_selection->save()) {
@@ -179,33 +185,33 @@ void SelectCommand::remove(const QStringList &bookIds)
     }
     printLine(i18np("Removed 1 book from the selection.", "Removed %1 books from the selection.", removed));
 
-    if (notDirect.isEmpty() || !m_selection->hasFollowedGroups()) {
-        for (const QString &bookId : std::as_const(notDirect)) {
+    if (notDirect.empty() || !m_selection->hasFollowedGroups()) {
+        for (const std::string &bookId : notDirect) {
             printWarning(i18n("%1 is not in the selection", bookId));
         }
-        Q_EMIT finished(Success);
+        finished(Success);
         return;
     }
 
     // Books selected through a group stay selected: say which group (SPEC-SELECTION.md §3).
     withKomga([this, notDirect]() {
         withResolvedSelection([this, notDirect](const ResolvedSelection &resolved) {
-            for (const QString &bookId : notDirect) {
+            for (const std::string &bookId : notDirect) {
                 if (const ResolvedGroup *group = resolved.groupOf(bookId)) {
                     printWarning(i18n("%1 is selected through the followed %2; use --volumes or remove the %2", bookId, group->description()));
                 } else {
                     printWarning(i18n("%1 is not in the selection", bookId));
                 }
             }
-            Q_EMIT finished(Success);
+            finished(Success);
         });
     });
 }
 
-void SelectCommand::addGroup(GroupKind kind, const QString &argument, const QString &volumes)
+void SelectCommand::addGroup(GroupKind kind, const std::string &argument, const std::string &volumes)
 {
     withKomga([this, kind, argument, volumes]() {
-        findGroup(kind, argument, [this, kind, volumes](const QString &id) {
+        findGroup(kind, argument, [this, kind, volumes](const std::string &id) {
             switch (kind) {
             case GroupKind::Series:
                 m_selection->followSeries(id, volumes);
@@ -230,11 +236,11 @@ void SelectCommand::addGroup(GroupKind kind, const QString &argument, const QStr
                     const int skipped = std::count_if(group.books.cbegin(), group.books.cend(), [](const KomgaBook &book) {
                         return !isSupportedMediaType(book.mediaType) || book.mediaStatus != MediaStatusReady;
                     });
-                    QString line = i18np("Following %2: 1 book", "Following %2: %1 books", group.books.size(), group.description());
-                    if (!group.volumes.isEmpty()) {
+                    std::string line = i18np("Following %2: 1 book", "Following %2: %1 books", group.books.size(), group.description());
+                    if (!group.volumes.empty()) {
                         line += i18n(" (volumes %1)", group.volumes);
                     }
-                    printLine(line + QLatin1Char('.'));
+                    printLine(line + '.');
                     if (skipped > 0) {
                         printWarning(i18np("1 of them will be skipped by sync (unsupported format or not analyzed by Komga)",
                                            "%1 of them will be skipped by sync (unsupported format or not analyzed by Komga)",
@@ -242,15 +248,15 @@ void SelectCommand::addGroup(GroupKind kind, const QString &argument, const QStr
                     }
                 }
                 printLine(i18np("Effective selection: 1 book.", "Effective selection: %1 books.", resolved.bookIds.size()));
-                Q_EMIT finished(Success);
+                finished(Success);
             });
         });
     });
 }
 
-void SelectCommand::removeGroup(GroupKind kind, const QString &argument)
+void SelectCommand::removeGroup(GroupKind kind, const std::string &argument)
 {
-    const auto unfollow = [this, kind](const QString &id) {
+    const auto unfollow = [this, kind](const std::string &id) {
         switch (kind) {
         case GroupKind::Series:
             return m_selection->unfollowSeries(id);
@@ -261,10 +267,10 @@ void SelectCommand::removeGroup(GroupKind kind, const QString &argument)
         }
         return false;
     };
-    const auto done = [this](bool changed, const QString &argument) {
+    const auto done = [this](bool changed, const std::string &argument) {
         if (!changed) {
             printWarning(i18n("\"%1\" is not followed", argument));
-            Q_EMIT finished(Success);
+            finished(Success);
             return;
         }
         if (!m_selection->save()) {
@@ -272,23 +278,23 @@ void SelectCommand::removeGroup(GroupKind kind, const QString &argument)
             return;
         }
         printLine(i18n("Stopped following \"%1\". Books it selected leave the Kobo at the next sync, unless selected otherwise.", argument));
-        Q_EMIT finished(Success);
+        finished(Success);
     };
 
     // A followed id is removed without asking Komga, so that a group deleted in Komga can
     // still be removed.
-    if (unfollow(argument.trimmed())) {
+    if (unfollow(Text::trimmed(argument))) {
         done(true, argument);
         return;
     }
     withKomga([this, kind, argument, unfollow, done]() {
-        findGroup(kind, argument, [argument, unfollow, done](const QString &id) {
+        findGroup(kind, argument, [argument, unfollow, done](const std::string &id) {
             done(unfollow(id), argument);
         });
     });
 }
 
-void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::function<void(const QString &id)> found)
+void SelectCommand::findGroup(GroupKind kind, const std::string &argument, std::function<void(const std::string &id)> found)
 {
     // A shelf series is given by its id (kobold shelf series lists them).
     if (kind == GroupKind::Series && ShelfLibrary::isShelfId(argument)) {
@@ -301,8 +307,8 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
         });
         return;
     }
-    withLibrary([this, kind, argument, found](const QString &libraryId) {
-        const auto report = [this, argument](auto resolution, const QString &kindName, auto describe) {
+    withLibrary([this, kind, argument, found](const std::string &libraryId) {
+        const auto report = [this, argument](auto resolution, const std::string &kindName, auto describe) {
             using Status = typename decltype(resolution)::Status;
             if (resolution.status == Status::Found) {
                 return true;
@@ -310,18 +316,18 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
             if (resolution.status == Status::NotFound) {
                 fail(UsageError, i18n("no %1 named \"%2\"", kindName, argument));
             } else {
-                QStringList candidates;
+                StringList candidates;
                 for (const auto &item : resolution.matches) {
-                    candidates.append(describe(item));
+                    candidates.push_back(describe(item));
                 }
-                fail(UsageError, i18n("several %1 named \"%2\": %3; pass an id or --library", kindName, argument, candidates.join(QLatin1String(", "))));
+                fail(UsageError, i18n("several %1 named \"%2\": %3; pass an id or --library", kindName, argument, Text::join(candidates, ", ")));
             }
             return false;
         };
 
         switch (kind) {
         case GroupKind::Series:
-            m_client->fetchSeries(libraryId, [this, argument, found, report](const KomgaResult<QList<KomgaSeries>> &series) {
+            m_client->fetchSeries(libraryId, [this, argument, found, report](const KomgaResult<std::vector<KomgaSeries>> &series) {
                 if (!series.ok()) {
                     fail(KomgaFailure, series.error.message);
                     return;
@@ -330,12 +336,12 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
                 if (report(resolution, i18n("series"), [](const KomgaSeries &item) {
                         return item.id;
                     })) {
-                    found(resolution.matches.first().id);
+                    found(resolution.matches.front().id);
                 }
             });
             break;
         case GroupKind::Collection:
-            m_client->fetchCollections(libraryId, [this, argument, found, report](const KomgaResult<QList<KomgaCollection>> &collections) {
+            m_client->fetchCollections(libraryId, [this, argument, found, report](const KomgaResult<std::vector<KomgaCollection>> &collections) {
                 if (!collections.ok()) {
                     fail(KomgaFailure, collections.error.message);
                     return;
@@ -344,12 +350,12 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
                 if (report(resolution, i18n("collection"), [](const KomgaCollection &item) {
                         return item.id;
                     })) {
-                    found(resolution.matches.first().id);
+                    found(resolution.matches.front().id);
                 }
             });
             break;
         case GroupKind::ReadList:
-            m_client->fetchReadLists(libraryId, [this, argument, found, report](const KomgaResult<QList<KomgaReadList>> &readLists) {
+            m_client->fetchReadLists(libraryId, [this, argument, found, report](const KomgaResult<std::vector<KomgaReadList>> &readLists) {
                 if (!readLists.ok()) {
                     fail(KomgaFailure, readLists.error.message);
                     return;
@@ -358,7 +364,7 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
                 if (report(resolution, i18n("read list"), [](const KomgaReadList &item) {
                         return item.id;
                     })) {
-                    found(resolution.matches.first().id);
+                    found(resolution.matches.front().id);
                 }
             });
             break;
@@ -366,36 +372,35 @@ void SelectCommand::findGroup(GroupKind kind, const QString &argument, std::func
     });
 }
 
-void SelectCommand::addFiles(const QStringList &paths)
+void SelectCommand::addFiles(const StringList &paths)
 {
     // Every file is checked before anything changes (SPEC-LOCAL.md §2).
-    QStringList absolutePaths;
-    for (const QString &path : paths) {
-        const QFileInfo info(path);
-        if (!info.isFile()) {
+    StringList absolutePaths;
+    for (const std::string &path : paths) {
+        if (!Files::isFile(path)) {
             fail(UsageError, i18n("%1 is not a file", path));
             return;
         }
-        if (LocalFiles::mediaTypeFor(path).isEmpty()) {
+        if (LocalFiles::mediaTypeFor(path).empty()) {
             fail(UsageError, i18n("%1 is not an EPUB, PDF, CBZ or CBR file", path));
             return;
         }
-        absolutePaths.append(info.absoluteFilePath());
+        absolutePaths.push_back(Files::absolute(path));
     }
-    for (const QString &path : std::as_const(absolutePaths)) {
+    for (const std::string &path : absolutePaths) {
         printLine(m_selection->addLocalFile(path) ? i18n("Added: %1", path) : i18n("Already selected: %1", path));
     }
     if (!m_selection->save()) {
         fail(UsageError, m_selection->errorString());
         return;
     }
-    Q_EMIT finished(Success);
+    finished(Success);
 }
 
-void SelectCommand::removeFiles(const QStringList &paths)
+void SelectCommand::removeFiles(const StringList &paths)
 {
-    for (const QString &path : paths) {
-        const QString absolutePath = QFileInfo(path).absoluteFilePath();
+    for (const std::string &path : paths) {
+        const std::string absolutePath = Files::absolute(path);
         if (m_selection->removeLocalFile(absolutePath)) {
             printLine(i18n("Removed: %1 (it leaves the Kobo at the next sync, after confirmation)", absolutePath));
         } else {
@@ -406,88 +411,88 @@ void SelectCommand::removeFiles(const QStringList &paths)
         fail(UsageError, m_selection->errorString());
         return;
     }
-    Q_EMIT finished(Success);
+    finished(Success);
 }
 
 void SelectCommand::printLocalFiles()
 {
-    const QStringList files = m_selection->localFiles();
-    if (files.isEmpty()) {
+    const StringList files = m_selection->localFiles();
+    if (files.empty()) {
         return;
     }
     printLine(i18n("Local files:"));
-    for (const QString &path : files) {
-        printLine(QStringLiteral("  ") + (QFileInfo::exists(path) ? path : i18n("%1 (missing on the computer)", path)));
+    for (const std::string &path : files) {
+        printLine("  " + (Files::exists(path) ? path : i18n("%1 (missing on the computer)", path)));
     }
 }
 
 void SelectCommand::list()
 {
-    if (m_selection->bookIds().isEmpty() && !m_selection->hasFollowedGroups()) {
-        if (!m_selection->localFiles().isEmpty()) {
+    if (m_selection->bookIds().empty() && !m_selection->hasFollowedGroups()) {
+        if (!m_selection->localFiles().empty()) {
             printLocalFiles();
-            Q_EMIT finished(Success);
+            finished(Success);
             return;
         }
         printLine(i18n("The selection is empty. Find books with: kobold select search <text> or kobold library series"));
-        Q_EMIT finished(Success);
+        finished(Success);
         return;
     }
 
     withKomga([this]() {
         withResolvedSelection([this](const ResolvedSelection &resolved) {
             auto hiddenItems = std::make_shared<int>(0);
-            const auto printGroups = [this, &resolved, hiddenItems](ResolvedGroup::Kind kind, const QString &title) {
+            const auto printGroups = [this, &resolved, hiddenItems](ResolvedGroup::Kind kind, const std::string &title) {
                 printLine(title);
                 bool any = false;
                 for (const ResolvedGroup &group : resolved.groups) {
                     if (group.kind != kind) {
                         continue;
                     }
-                    if (kind == ResolvedGroup::Kind::Series && m_hiddenSeries.contains(group.id)) {
+                    if (kind == ResolvedGroup::Kind::Series && contains(m_hiddenSeries, group.id)) {
                         ++*hiddenItems;
                         continue;
                     }
                     any = true;
-                    QString line = QStringLiteral("  %1  %2").arg(group.id.leftJustified(13), group.name.leftJustified(28));
-                    if (!group.volumes.isEmpty()) {
-                        line += QStringLiteral("  ") + i18n("volumes %1", group.volumes).leftJustified(14);
+                    std::string line = formatted("  %1  %2", Text::padded(group.id, 13), Text::padded(group.name, 28));
+                    if (!group.volumes.empty()) {
+                        line += "  " + Text::padded(i18n("volumes %1", group.volumes), 14);
                     }
-                    printLine(line + QStringLiteral("  ") + i18np("1 book", "%1 books", group.books.size()));
+                    printLine(line + "  " + i18np("1 book", "%1 books", group.books.size()));
                 }
                 if (!any) {
-                    printLine(QStringLiteral("  ") + i18n("(none)"));
+                    printLine("  " + i18n("(none)"));
                 }
             };
             printGroups(ResolvedGroup::Kind::Series, i18n("Series:"));
             printGroups(ResolvedGroup::Kind::Collection, i18n("Collections:"));
             printGroups(ResolvedGroup::Kind::ReadList, i18n("Read lists:"));
 
-            const QStringList bookIds = resolved.directBookIds;
-            const qsizetype effective = resolved.bookIds.size();
+            const StringList bookIds = resolved.directBookIds;
+            const std::size_t effective = resolved.bookIds.size();
             const auto finish = [this, effective, hiddenItems]() {
                 printLocalFiles();
                 if (*hiddenItems > 0) {
                     printLine(i18np("1 item hidden", "%1 items hidden", *hiddenItems));
                 }
                 printLine(i18np("Effective selection: 1 book.", "Effective selection: %1 books.", effective));
-                Q_EMIT finished(Success);
+                finished(Success);
             };
             printLine(i18n("Books:"));
-            if (bookIds.isEmpty()) {
-                printLine(QStringLiteral("  ") + i18n("(none)"));
+            if (bookIds.empty()) {
+                printLine("  " + i18n("(none)"));
                 finish();
                 return;
             }
-            fetchBooks(bookIds, [this, bookIds, finish, hiddenItems](const QHash<QString, KomgaBook> &books, const QHash<QString, KomgaError> &errors) {
-                for (const QString &bookId : bookIds) {
-                    if (books.contains(bookId) && m_hiddenSeries.contains(books.value(bookId).seriesId)) {
+            fetchBooks(bookIds, [this, bookIds, finish, hiddenItems](const std::map<std::string, KomgaBook> &books, const std::map<std::string, KomgaError> &errors) {
+                for (const std::string &bookId : bookIds) {
+                    if (contains(books, bookId) && contains(m_hiddenSeries, valueOf(books, bookId).seriesId)) {
                         ++*hiddenItems;
-                    } else if (books.contains(bookId)) {
-                        printBook(books.value(bookId), false);
+                    } else if (contains(books, bookId)) {
+                        printBook(valueOf(books, bookId), false);
                     } else {
                         printLine(
-                            QStringLiteral("  %1  %2  (%3)").arg(bookId.leftJustified(13), QStringLiteral("?").leftJustified(5), errors.value(bookId).message));
+                            formatted("  %1  %2  (%3)", Text::padded(bookId, 13), Text::padded("?", 5), valueOf(errors, bookId).message));
                     }
                 }
                 finish();
@@ -496,31 +501,31 @@ void SelectCommand::list()
     });
 }
 
-void SelectCommand::search(const QString &text)
+void SelectCommand::search(const std::string &text)
 {
     withKomga([this, text]() {
-        withLibrary([this, text](const QString &libraryId) {
+        withLibrary([this, text](const std::string &libraryId) {
             withResolvedSelection([this, text, libraryId](const ResolvedSelection &resolved) {
                 m_client->searchBooks(
                     text,
                     SearchResultLimit,
-                    [this, resolved](const KomgaResult<QList<KomgaBook>> &result) {
+                    [this, resolved](const KomgaResult<std::vector<KomgaBook>> &result) {
                         if (!result.ok()) {
                             fail(KomgaFailure, result.error.message);
                             return;
                         }
-                        if (result.value.isEmpty()) {
+                        if (result.value.empty()) {
                             printLine(i18n("No book matches."));
-                            Q_EMIT finished(Success);
+                            finished(Success);
                             return;
                         }
                         for (const KomgaBook &book : result.value) {
-                            if (!m_hiddenSeries.contains(book.seriesId)) {
-                                printBook(book, resolved.contains(book.id));
+                            if (!contains(m_hiddenSeries, book.seriesId)) {
+                                printBook(book, contains(resolved, book.id));
                             }
                         }
                         printLine(i18n("* = already selected. Add books with: kobold select add <id>..."));
-                        Q_EMIT finished(Success);
+                        finished(Success);
                     },
                     libraryId);
             });
@@ -528,13 +533,13 @@ void SelectCommand::search(const QString &text)
     });
 }
 
-void SelectCommand::withLibrary(std::function<void(const QString &libraryId)> done)
+void SelectCommand::withLibrary(std::function<void(const std::string &libraryId)> done)
 {
-    if (m_options.library.isEmpty()) {
-        done(QString());
+    if (m_options.library.empty()) {
+        done(std::string());
         return;
     }
-    m_client->fetchLibraries([this, done](const KomgaResult<QList<KomgaLibrary>> &libraries) {
+    m_client->fetchLibraries([this, done](const KomgaResult<std::vector<KomgaLibrary>> &libraries) {
         if (!libraries.ok()) {
             fail(KomgaFailure, libraries.error.message);
             return;
@@ -547,13 +552,13 @@ void SelectCommand::withLibrary(std::function<void(const QString &libraryId)> do
                      : i18n("several libraries named \"%1\"; pass an id", m_options.library));
             return;
         }
-        done(resolution.matches.first().id);
+        done(resolution.matches.front().id);
     });
 }
 
 void SelectCommand::withResolvedSelection(std::function<void(const ResolvedSelection &)> done)
 {
-    resolveSelection(m_client, *m_selection, [this, done](const ResolvedSelection &resolved) {
+    resolveSelection(m_client.get(), *m_selection, [this, done](const ResolvedSelection &resolved) {
         if (!resolved.ok()) {
             fail(resolved.status == ResolvedSelection::Status::GroupMissing ? UsageError : KomgaFailure, resolved.errorString);
             return;
@@ -562,21 +567,21 @@ void SelectCommand::withResolvedSelection(std::function<void(const ResolvedSelec
     });
 }
 
-void SelectCommand::fetchBooks(const QStringList &bookIds, std::function<void(const QHash<QString, KomgaBook> &, const QHash<QString, KomgaError> &)> done)
+void SelectCommand::fetchBooks(const StringList &bookIds, std::function<void(const std::map<std::string, KomgaBook> &, const std::map<std::string, KomgaError> &)> done)
 {
     struct State {
-        QHash<QString, KomgaBook> books;
-        QHash<QString, KomgaError> errors;
-        qsizetype pending = 0;
+        std::map<std::string, KomgaBook> books;
+        std::map<std::string, KomgaError> errors;
+        std::size_t pending = 0;
     };
     auto state = std::make_shared<State>();
     state->pending = bookIds.size();
-    for (const QString &bookId : bookIds) {
+    for (const std::string &bookId : bookIds) {
         m_client->fetchBook(bookId, [state, bookId, done](const KomgaResult<KomgaBook> &result) {
             if (result.ok()) {
-                state->books.insert(bookId, result.value);
+                state->books.insert_or_assign(bookId, result.value);
             } else {
-                state->errors.insert(bookId, result.error);
+                state->errors.insert_or_assign(bookId, result.error);
             }
             if (--state->pending == 0) {
                 done(state->books, state->errors);
@@ -588,18 +593,18 @@ void SelectCommand::fetchBooks(const QStringList &bookIds, std::function<void(co
 void SelectCommand::withKomga(std::function<void()> onReady)
 {
     openKomgaSession(
+        m_lifetime,
         m_settings,
         m_apiKeyStore,
-        m_network,
-        this,
-        [this, onReady](KomgaClient *client) {
+        m_httpClient,
+        [this, onReady](const std::shared_ptr<KomgaClient> &client) {
             m_client = client;
-            loadHiddenSeries(m_settings, m_client, m_options.unlocked, [this, onReady](const QList<KomgaSeries> &adult) {
+            loadHiddenSeries(m_lifetime, m_settings, m_client.get(), m_options.unlocked, [this, onReady](const std::vector<KomgaSeries> &adult) {
                 m_hiddenSeries = seriesIds(adult);
                 onReady();
             });
         },
-        [this](int exitCode, const QString &message) {
+        [this](int exitCode, const std::string &message) {
             fail(exitCode, message);
         });
 }
@@ -609,10 +614,10 @@ void SelectCommand::printBook(const KomgaBook &book, bool selected)
     printLine(bookLine(book, selected));
 }
 
-void SelectCommand::fail(int exitCode, const QString &message)
+void SelectCommand::fail(int exitCode, const std::string &message)
 {
     printError(message);
-    Q_EMIT finished(exitCode);
+    finished(exitCode);
 }
 
 } // namespace Kobold::Cli

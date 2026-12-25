@@ -4,6 +4,9 @@
 # Usage: getkobold.sh <path to get-kobold.sh>
 set -u
 
+# The script is for Arch Linux, whose pacman brings vercmp; 77 tells CTest that nothing ran.
+command -v vercmp >/dev/null || { echo "skipped: vercmp is not installed"; exit 77; }
+
 script=$1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

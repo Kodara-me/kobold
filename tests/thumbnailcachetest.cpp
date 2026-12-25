@@ -1,84 +1,77 @@
 // SPDX-License-Identifier: MIT
 
 #include "thumbnailcache.h"
-#include "fakehttpserver.h"
+#include "base/containers.h"
+#include "base/datetime.h"
+#include "base/files.h"
+#include "base/json.h"
+#include "base/httpclient.h"
+#include "support/check.h"
+
+#include <chrono>
+#include <filesystem>
+#include <string>
+#include "support/fakehttpserver.h"
 #include "komgaclient.h"
 
-#include <QDateTime>
-#include <QFile>
-#include <QNetworkAccessManager>
-#include <QTemporaryDir>
-#include <QTest>
 
 using namespace Kobold;
 using namespace Kobold::Testing;
 
-class ThumbnailCacheTest : public QObject
+std::string fetch(ThumbnailCache &cache, ThumbnailCache::Kind kind, const std::string &id)
 {
-    Q_OBJECT
+    std::optional<std::string> bytes;
+    cache.thumbnail(kind, id, [&bytes](const std::string &b) {
+        bytes = b;
+    });
+    [&]() {
+        WAIT_FOR(bytes);
+    }();
+    return bytes.value_or(std::string());
+}
 
-private:
-    QByteArray fetch(ThumbnailCache &cache, ThumbnailCache::Kind kind, const QString &id)
-    {
-        std::optional<QByteArray> bytes;
-        cache.thumbnail(kind, id, [&bytes](const QByteArray &b) {
-            bytes = b;
-        });
-        [&]() {
-            QTRY_VERIFY(bytes);
-        }();
-        return bytes.value_or(QByteArray());
-    }
+// AAC 8
+TEST(cachesOnDisk)
+{
+    FakeHttpServer server;
+    server.setResponse("GET /api/v1/series/S1/thumbnail", {200, "series-jpeg", "image/jpeg"});
+    server.setResponse("GET /api/v1/books/B1/thumbnail", {200, "book-jpeg", "image/jpeg"});
+    HttpClient httpClient;
+    KomgaClient client(&httpClient);
+    client.setBaseUrl(server.url());
+    client.setApiKey("key");
+    Files::TemporaryFolder dir;
+    ThumbnailCache cache(&client, dir.path());
 
-private Q_SLOTS:
-    // AAC 8
-    void cachesOnDisk()
-    {
-        FakeHttpServer server;
-        server.setResponse("GET /api/v1/series/S1/thumbnail", {200, "series-jpeg", "image/jpeg"});
-        server.setResponse("GET /api/v1/books/B1/thumbnail", {200, "book-jpeg", "image/jpeg"});
-        QNetworkAccessManager network;
-        KomgaClient client(&network);
-        client.setBaseUrl(server.url());
-        client.setApiKey(QStringLiteral("key"));
-        QTemporaryDir dir;
-        ThumbnailCache cache(&client, dir.path());
+    EQUAL(fetch(cache, ThumbnailCache::Kind::Series, "S1"), std::string("series-jpeg"));
+    EQUAL(fetch(cache, ThumbnailCache::Kind::Book, "B1"), std::string("book-jpeg"));
+    EQUAL(server.requests().size(), 2);
+    EQUAL(valueOf(server.requests().front().headers, "x-api-key"), std::string("key"));
 
-        QCOMPARE(fetch(cache, ThumbnailCache::Kind::Series, QStringLiteral("S1")), QByteArray("series-jpeg"));
-        QCOMPARE(fetch(cache, ThumbnailCache::Kind::Book, QStringLiteral("B1")), QByteArray("book-jpeg"));
-        QCOMPARE(server.requests().size(), 2);
-        QCOMPARE(server.requests().first().headers.value("x-api-key"), QByteArray("key"));
+    // Second time: from the disk.
+    EQUAL(fetch(cache, ThumbnailCache::Kind::Series, "S1"), std::string("series-jpeg"));
+    EQUAL(server.requests().size(), 2);
+    CHECK(cache.sizeBytes() > 0);
 
-        // Second time: from the disk.
-        QCOMPARE(fetch(cache, ThumbnailCache::Kind::Series, QStringLiteral("S1")), QByteArray("series-jpeg"));
-        QCOMPARE(server.requests().size(), 2);
-        QVERIFY(cache.sizeBytes() > 0);
+    // Old entries are fetched again.
+    std::filesystem::last_write_time(dir.filePath("series-S1"), std::filesystem::file_time_type::clock::now() - std::chrono::days(8));
+    fetch(cache, ThumbnailCache::Kind::Series, "S1");
+    EQUAL(server.requests().size(), 3);
 
-        // Old entries are fetched again.
-        QFile old(dir.filePath(QStringLiteral("series-S1")));
-        QVERIFY(old.open(QIODevice::ReadWrite));
-        QVERIFY(old.setFileTime(QDateTime::currentDateTime().addDays(-8), QFileDevice::FileModificationTime));
-        old.close();
-        fetch(cache, ThumbnailCache::Kind::Series, QStringLiteral("S1"));
-        QCOMPARE(server.requests().size(), 3);
+    cache.clear();
+    EQUAL(cache.sizeBytes(), 0);
+}
 
-        cache.clear();
-        QCOMPARE(cache.sizeBytes(), 0);
-    }
+TEST(missingCoverIsEmpty)
+{
+    FakeHttpServer server;
+    HttpClient httpClient;
+    KomgaClient client(&httpClient);
+    client.setBaseUrl(server.url());
+    Files::TemporaryFolder dir;
+    ThumbnailCache cache(&client, dir.path());
+    CHECK(fetch(cache, ThumbnailCache::Kind::Book, "NOPE").empty());
+    EQUAL(cache.sizeBytes(), 0);
+}
 
-    void missingCoverIsEmpty()
-    {
-        FakeHttpServer server;
-        QNetworkAccessManager network;
-        KomgaClient client(&network);
-        client.setBaseUrl(server.url());
-        QTemporaryDir dir;
-        ThumbnailCache cache(&client, dir.path());
-        QVERIFY(fetch(cache, ThumbnailCache::Kind::Book, QStringLiteral("NOPE")).isEmpty());
-        QCOMPARE(cache.sizeBytes(), 0);
-    }
-};
-
-QTEST_GUILESS_MAIN(ThumbnailCacheTest)
-
-#include "thumbnailcachetest.moc"
+TEST_MAIN

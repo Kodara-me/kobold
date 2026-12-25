@@ -1,358 +1,338 @@
 // SPDX-License-Identifier: MIT
 
 #include "apikeystore.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/files.h"
+#include "base/json.h"
+#include "base/text.h"
+#include "base/httpclient.h"
+#include "support/check.h"
+#include "support/testfiles.h"
+
+#include <map>
+#include <string>
 #include "exitcode.h"
-#include "fakehttpserver.h"
+#include "support/fakehttpserver.h"
 #include "koboconf.h"
 #include "kobosyncrunner.h"
 #include "memorykeystore.h"
 #include "settings.h"
 
-#include <QDir>
-#include <QFile>
-#include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QSignalSpy>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QTest>
-#include <QTimer>
 
 using namespace Kobold;
 using namespace Kobold::Testing;
 
 namespace
 {
-const QString MainKey = QStringLiteral("MAINKEY");
-const QString KoboKey = QStringLiteral("KOBOKEY1");
-const QByteArray Conf = "[OneStoreServices]\napi_endpoint=https://storeapi.kobo.com\nimage_host=//cdn.kobo.com/book-images/\n\n[PowerOptions]\nA=1\n";
-
-void writeFile(const QString &path, const QByteArray &content)
-{
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        qFatal("cannot write the fixture");
-    }
-    file.write(content);
-}
-
-QByteArray readFile(const QString &path)
-{
-    QFile file(path);
-    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-}
+const std::string MainKey = "MAINKEY";
+const std::string KoboKey = "KOBOKEY1";
+const std::string Conf = "[OneStoreServices]\napi_endpoint=https://storeapi.kobo.com\nimage_host=//cdn.kobo.com/book-images/\n\n[PowerOptions]\nA=1\n";
 
 bool isBasic(const FakeHttpServer::Request &request)
 {
-    return request.headers.value("authorization").startsWith("Basic ");
+    return valueOf(request.headers, "authorization").starts_with("Basic ");
 }
 }
 
-class KoboSyncRunnerTest : public QObject
-{
-    Q_OBJECT
+Files::TemporaryFolder m_dir;
+std::string m_kobo;
+std::map<std::string, std::string> m_keys;
+StringList m_roles{"FILE_DOWNLOAD", "KOBO_SYNC"};
+bool m_mainKeyCreates = true;
+std::unique_ptr<FakeHttpServer> m_server;
+std::unique_ptr<HttpClient> m_httpClient;
+std::unique_ptr<Settings> m_settings;
+std::unique_ptr<MemoryKeyStore> m_mainStore;
+int m_created = 0;
 
-private:
-    QTemporaryDir m_dir;
-    QString m_kobo;
-    QHash<QString, QString> m_keys;
-    QStringList m_roles{QStringLiteral("FILE_DOWNLOAD"), QStringLiteral("KOBO_SYNC")};
-    bool m_mainKeyCreates = true;
-    std::unique_ptr<FakeHttpServer> m_server;
-    std::unique_ptr<QNetworkAccessManager> m_network;
-    std::unique_ptr<Settings> m_settings;
-    std::unique_ptr<MemoryKeyStore> m_mainStore;
-    int m_created = 0;
-
-    struct Run {
-        int exitCode = -1;
-        QStringList output;
-        KoboSyncStatus status;
-    };
-
-    Run run(KoboSyncRunner::Options options, const std::function<void(KoboSyncRunner *)> &onCredentials = {})
-    {
-        KoboSyncRunner runner(m_settings.get(), m_mainStore.get(), m_network.get());
-        runner.setKeyStoreFactory([this](const QString &serial, QObject *parent) {
-            return new MemoryKeyStore(&m_keys, ApiKeyStore::koboSyncKey(serial), parent);
-        });
-        Run result;
-        connect(&runner, &Runner::output, this, [&result](Runner::OutputKind, const QString &text) {
-            result.output.append(text);
-        });
-        connect(&runner, &Runner::finished, this, [&result](int code) {
-            result.exitCode = code;
-        });
-        connect(&runner, &KoboSyncRunner::credentialsNeeded, this, [&runner, &onCredentials]() {
-            if (onCredentials) {
-                onCredentials(&runner);
-            } else {
-                runner.cancelCredentials();
-            }
-        });
-        runner.run(options);
-        if (!QTest::qWaitFor([&result]() {
-                return result.exitCode >= 0;
-            })) {
-            qWarning() << "runner did not finish";
-        }
-        result.status = runner.status();
-        return result;
-    }
-
-    KoboSyncRunner::Options options(KoboSyncRunner::Action action, bool dryRun = false)
-    {
-        KoboSyncRunner::Options o;
-        o.action = action;
-        o.dryRun = dryRun;
-        o.devicePath = m_kobo;
-        return o;
-    }
-
-    std::optional<QString> endpoint()
-    {
-        return KoboConf::apiEndpoint(readFile(KoboConf::filePath(m_kobo)));
-    }
-
-    QString expected(const QString &key)
-    {
-        return koboSyncEndpoint(m_server->url(), key);
-    }
-
-private Q_SLOTS:
-    void init()
-    {
-        QStandardPaths::setTestModeEnabled(true);
-        m_kobo = m_dir.filePath(QStringLiteral("KOBOeReader"));
-        QDir(m_kobo).removeRecursively();
-        writeFile(m_kobo + QStringLiteral("/.kobo/KoboReader.sqlite"), QByteArray());
-        writeFile(m_kobo + QStringLiteral("/.kobo/version"), "N1,1,2,3,4,00000000-0000-0000-0000-000000000386\n");
-        writeFile(KoboConf::filePath(m_kobo), Conf);
-        qputenv("KOBOLD_MEDIA_ROOT", m_dir.filePath(QStringLiteral("none")).toUtf8());
-
-        m_keys.clear();
-        m_created = 0;
-        m_mainKeyCreates = true;
-        m_roles = {QStringLiteral("FILE_DOWNLOAD"), QStringLiteral("KOBO_SYNC")};
-        m_server = std::make_unique<FakeHttpServer>();
-        m_server->setHandler("GET /api/v2/users/me", [this](const FakeHttpServer::Request &request) {
-            const QByteArray key = request.headers.value("x-api-key");
-            if (key != MainKey.toUtf8() && !m_keys.values().contains(QString::fromUtf8(key))) {
-                return FakeHttpServer::Response{401, QByteArray()};
-            }
-            const QByteArray roles = QJsonDocument(QJsonArray::fromStringList(m_roles)).toJson(QJsonDocument::Compact);
-            return FakeHttpServer::Response{200, R"({"id": "U", "email": "reader@example.com", "roles": )" + roles + "}"};
-        });
-        m_server->setHandler("POST /api/v2/users/me/api-keys", [this](const FakeHttpServer::Request &request) {
-            if (!m_mainKeyCreates && !isBasic(request)) {
-                return FakeHttpServer::Response{403, QByteArray()};
-            }
-            ++m_created;
-            const QByteArray n = QByteArray::number(m_created);
-            return FakeHttpServer::Response{200, R"({"id": "ID)" + n + R"(", "comment": "c", "key": "KOBOKEY)" + n + R"("})"};
-        });
-        m_server->setResponse("DELETE /api/v2/users/me/api-keys/ID1", {204, QByteArray()});
-        m_server->setResponse("DELETE /api/v1/syncpoints/me", {204, QByteArray()});
-
-        QFile::remove(m_dir.filePath(QStringLiteral("koboldrc")));
-        m_settings = std::make_unique<Settings>(KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig));
-        QString error;
-        QVERIFY(m_settings->setKomgaUrl(m_server->url().toString(), &error));
-        m_network = std::make_unique<QNetworkAccessManager>();
-        m_mainStore = std::make_unique<MemoryKeyStore>(&m_keys, QStringLiteral("main"));
-        m_keys.insert(QStringLiteral("main"), MainKey);
-    }
-
-    void cleanup()
-    {
-        m_mainStore.reset();
-        m_network.reset();
-        m_settings.reset();
-        m_server.reset();
-    }
-
-    // KAC 1.
-    void dryRunChangesNothing()
-    {
-        const Run result = run(options(KoboSyncRunner::Action::Install, true));
-        QCOMPARE(result.exitCode, int(Success));
-        QCOMPARE(readFile(KoboConf::filePath(m_kobo)), Conf);
-        QCOMPARE(m_created, 0);
-        QVERIFY(!QFile::exists(KoboConf::originalCopyPath(m_kobo)));
-        QVERIFY(result.output.join(QLatin1Char('\n')).contains(QLatin1String("api_endpoint=https://storeapi.kobo.com")));
-        QVERIFY(!m_settings->koboSyncInstalled(QStringLiteral("N1")));
-    }
-
-    // KAC 4.
-    void installCreatesAndStoresTheKey()
-    {
-        const Run result = run(options(KoboSyncRunner::Action::Install));
-        QCOMPARE(result.exitCode, int(Success));
-        QCOMPARE(m_created, 1);
-        QCOMPARE(m_keys.value(ApiKeyStore::koboSyncKey(QStringLiteral("N1"))), KoboKey);
-        QCOMPARE(m_settings->koboSyncKeyId(QStringLiteral("N1")), QStringLiteral("ID1"));
-        QVERIFY(m_settings->koboSyncInstalled(QStringLiteral("N1")));
-        QCOMPARE(m_settings->koboSyncOriginalEndpoint(QStringLiteral("N1")), QStringLiteral("https://storeapi.kobo.com"));
-        QCOMPARE(endpoint(), expected(KoboKey));
-        for (const QString &line : result.output) {
-            QVERIFY2(!line.contains(KoboKey), qPrintable(line));
-        }
-        const QJsonObject body = QJsonDocument::fromJson(m_server->requests().last().body).object();
-        QCOMPARE(body.value(QLatin1String("comment")).toString(), QStringLiteral("Kobold – Clara 2E (N1)"));
-    }
-
-    // KAC 5: basic authentication when the API key cannot create keys; no password kept.
-    void asksForCredentials()
-    {
-        m_mainKeyCreates = false;
-        const Run result = run(options(KoboSyncRunner::Action::Install), [](KoboSyncRunner *runner) {
-            runner->provideCredentials(QStringLiteral("reader@example.com"), QStringLiteral("hunter2"));
-        });
-        QCOMPARE(result.exitCode, int(Success));
-        QVERIFY(isBasic(m_server->requests().last()));
-        QCOMPARE(endpoint(), expected(KoboKey));
-        m_settings->sync();
-        QVERIFY(!readFile(m_dir.filePath(QStringLiteral("koboldrc"))).contains("hunter2"));
-        QVERIFY(!m_keys.values().contains(QStringLiteral("hunter2")));
-    }
-
-    void cancelledCredentialsCreateNothing()
-    {
-        m_mainKeyCreates = false;
-        const Run result = run(options(KoboSyncRunner::Action::Install));
-        QCOMPARE(result.exitCode, int(KomgaFailure));
-        QCOMPARE(readFile(KoboConf::filePath(m_kobo)), Conf);
-    }
-
-    // KAC 6.
-    void missingRoleStops()
-    {
-        m_roles = {QStringLiteral("FILE_DOWNLOAD")};
-        const Run result = run(options(KoboSyncRunner::Action::Install));
-        QCOMPARE(result.exitCode, int(KomgaFailure));
-        QCOMPARE(m_created, 0);
-        QVERIFY(result.output.join(QLatin1Char('\n')).contains(QLatin1String("KOBO_SYNC")));
-        QCOMPARE(readFile(KoboConf::filePath(m_kobo)), Conf);
-    }
-
-    // KAC 7.
-    void uninstallRestoresTheOriginal()
-    {
-        writeFile(KoboConf::filePath(m_kobo), "[OneStoreServices]\napi_endpoint=https://other.example\n");
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        QCOMPARE(run(options(KoboSyncRunner::Action::Uninstall)).exitCode, int(Success));
-        QCOMPARE(endpoint(), QStringLiteral("https://other.example"));
-        QVERIFY(!m_settings->koboSyncInstalled(QStringLiteral("N1")));
-        QVERIFY(m_keys.contains(ApiKeyStore::koboSyncKey(QStringLiteral("N1"))));
-
-        // Without a saved value (the file had no api_endpoint line): the Kobo Store.
-        m_settings->setKoboSyncOriginalEndpoint(QStringLiteral("N1"), QString());
-        writeFile(KoboConf::filePath(m_kobo), "[PowerOptions]\nA=1\n");
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        KoboSyncRunner::Options uninstall = options(KoboSyncRunner::Action::Uninstall);
-        uninstall.deleteKey = true;
-        QCOMPARE(run(uninstall).exitCode, int(Success));
-        QCOMPARE(endpoint(), QStringLiteral("https://storeapi.kobo.com"));
-        QVERIFY(!m_keys.contains(ApiKeyStore::koboSyncKey(QStringLiteral("N1"))));
-        QCOMPARE(m_server->requests().last().method, QByteArray("DELETE"));
-    }
-
-    // KAC 8: a firmware update puts the Kobo Store back.
-    void statusFindsAMissingEndpoint()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        QCOMPARE(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Ok);
-
-        writeFile(KoboConf::filePath(m_kobo), Conf);
-        const Run missing = run(options(KoboSyncRunner::Action::Status));
-        QCOMPARE(missing.exitCode, int(PartialFailure));
-        QCOMPARE(missing.status.state, KoboSyncState::Missing);
-        QVERIFY(missing.status.reinstallFixes());
-
-        QCOMPARE(run(options(KoboSyncRunner::Action::Reinstall)).exitCode, int(Success));
-        QCOMPARE(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Ok);
-        QCOMPARE(m_created, 1);
-    }
-
-    void statusFindsAnotherEndpoint()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        writeFile(KoboConf::filePath(m_kobo), "[OneStoreServices]\napi_endpoint=https://elsewhere/kobo/X\n");
-        QCOMPARE(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Different);
-    }
-
-    // KAC 9.
-    void statusFindsARefusedKey()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        m_server->setHandler("GET /api/v2/users/me", [](const FakeHttpServer::Request &) {
-            return FakeHttpServer::Response{401, QByteArray()};
-        });
-        const Run result = run(options(KoboSyncRunner::Action::Status));
-        QCOMPARE(result.status.state, KoboSyncState::KeyRefused);
-        QVERIFY(!result.status.reinstallFixes());
-    }
-
-    void statusFindsAMissingKey()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        m_keys.remove(ApiKeyStore::koboSyncKey(QStringLiteral("N1")));
-        QCOMPARE(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::NoKey);
-    }
-
-    void notInstalledIsFine()
-    {
-        const Run result = run(options(KoboSyncRunner::Action::Status));
-        QCOMPARE(result.exitCode, int(Success));
-        QCOMPARE(result.status.state, KoboSyncState::NotInstalled);
-    }
-
-    // KAC 12.
-    void setKeyRewritesAndDeletesTheFormerKey()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        KoboSyncRunner::Options setKey = options(KoboSyncRunner::Action::SetKey);
-        setKey.createKey = true;
-        setKey.deleteOldKey = true;
-        QCOMPARE(run(setKey).exitCode, int(Success));
-        QCOMPARE(endpoint(), expected(QStringLiteral("KOBOKEY2")));
-        QCOMPARE(m_settings->koboSyncKeyId(QStringLiteral("N1")), QStringLiteral("ID2"));
-        const FakeHttpServer::Request &last = m_server->requests().last();
-        QCOMPARE(last.method, QByteArray("DELETE"));
-        QCOMPARE(last.target, QByteArray("/api/v2/users/me/api-keys/ID1"));
-    }
-
-    void pastedKeyIsChecked()
-    {
-        KoboSyncRunner::Options install = options(KoboSyncRunner::Action::Install);
-        install.pastedKey = QStringLiteral("WRONG");
-        QCOMPARE(run(install).exitCode, int(KomgaFailure));
-        QCOMPARE(readFile(KoboConf::filePath(m_kobo)), Conf);
-    }
-
-    // KAC 13.
-    void resetDeletesTheSyncPoints()
-    {
-        QCOMPARE(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
-        QCOMPARE(run(options(KoboSyncRunner::Action::Reset)).exitCode, int(Success));
-        QCOMPARE(m_server->requests().last().target, QByteArray("/api/v1/syncpoints/me?key_id=ID1"));
-    }
-
-    void endpointHelpers()
-    {
-        QCOMPARE(koboSyncEndpoint(QUrl(QStringLiteral("https://komga.test/")), QStringLiteral("K")), QStringLiteral("https://komga.test/kobo/K"));
-        QCOMPARE(maskKoboSyncEndpoint(QStringLiteral("https://komga.test/kobo/K")), QStringLiteral("https://komga.test/kobo/****"));
-        QCOMPARE(koboSyncFileState(std::nullopt, QStringLiteral("x")), KoboSyncState::Missing);
-        QCOMPARE(koboSyncFileState(QStringLiteral("https://storeapi.kobo.com"), QStringLiteral("x")), KoboSyncState::Missing);
-        QCOMPARE(koboSyncFileState(QStringLiteral("y"), QStringLiteral("x")), KoboSyncState::Different);
-        QCOMPARE(koboSyncFileState(QStringLiteral("x"), QStringLiteral("x")), KoboSyncState::Ok);
-    }
+struct Run {
+    int exitCode = -1;
+    StringList output;
+    KoboSyncStatus status;
 };
 
-QTEST_GUILESS_MAIN(KoboSyncRunnerTest)
+Run run(KoboSyncRunner::Options options, const std::function<void(KoboSyncRunner *)> &onCredentials = {})
+{
+    KoboSyncRunner runner(m_settings.get(), m_mainStore.get(), m_httpClient.get());
+    runner.setKeyStoreFactory([](const std::string &serial) {
+        return std::make_unique<MemoryKeyStore>(&m_keys, ApiKeyStore::koboSyncKey(serial));
+    });
+    Run result;
+    runner.output.connect([&result](Runner::OutputKind, const std::string &text) {
+        result.output.push_back(text);
+    });
+    runner.finished.connect([&result](int code) {
+        result.exitCode = code;
+    });
+    runner.credentialsNeeded.connect([&runner, &onCredentials]() {
+        if (onCredentials) {
+            onCredentials(&runner);
+        } else {
+            runner.cancelCredentials();
+        }
+    });
+    runner.run(options);
+    if (!waitFor([&result]() {
+            return result.exitCode >= 0;
+        })) {
+        std::cout << "      the runner did not finish" << std::endl;
+    }
+    result.status = runner.status();
+    return result;
+}
 
-#include "kobosyncrunnertest.moc"
+KoboSyncRunner::Options options(KoboSyncRunner::Action action, bool dryRun = false)
+{
+    KoboSyncRunner::Options o;
+    o.action = action;
+    o.dryRun = dryRun;
+    o.devicePath = m_kobo;
+    return o;
+}
+
+std::optional<std::string> endpoint()
+{
+    return KoboConf::apiEndpoint(readFile(KoboConf::filePath(m_kobo)));
+}
+
+std::string expected(const std::string &key)
+{
+    return koboSyncEndpoint(m_server->url(), key);
+}
+
+bool isStored(const std::string &key)
+{
+    return std::any_of(m_keys.begin(), m_keys.end(), [&key](const auto &entry) {
+        return entry.second == key;
+    });
+}
+
+SETUP
+{
+    m_kobo = m_dir.filePath("KOBOeReader");
+    Files::removeAll(m_kobo);
+    writeFile(m_kobo + "/.kobo/KoboReader.sqlite", std::string());
+    writeFile(m_kobo + "/.kobo/version", "N1,1,2,3,4,00000000-0000-0000-0000-000000000386\n");
+    writeFile(KoboConf::filePath(m_kobo), Conf);
+    setEnvironment("KOBOLD_MEDIA_ROOT", m_dir.filePath("none"));
+
+    m_keys.clear();
+    m_created = 0;
+    m_mainKeyCreates = true;
+    m_roles = {"FILE_DOWNLOAD", "KOBO_SYNC"};
+    m_server = std::make_unique<FakeHttpServer>();
+    m_server->setHandler("GET /api/v2/users/me", [](const FakeHttpServer::Request &request) {
+        const std::string key = valueOf(request.headers, "x-api-key");
+        if (key != MainKey && !isStored(key)) {
+            return FakeHttpServer::Response{401, std::string()};
+        }
+        const std::string roles = toCompactJson(Json(m_roles));
+        return FakeHttpServer::Response{200, R"({"id": "U", "email": "reader@example.com", "roles": )" + roles + "}"};
+    });
+    m_server->setHandler("POST /api/v2/users/me/api-keys", [](const FakeHttpServer::Request &request) {
+        if (!m_mainKeyCreates && !isBasic(request)) {
+            return FakeHttpServer::Response{403, std::string()};
+        }
+        ++m_created;
+        const std::string n = std::to_string(m_created);
+        return FakeHttpServer::Response{200, R"({"id": "ID)" + n + R"(", "comment": "c", "key": "KOBOKEY)" + n + R"("})"};
+    });
+    m_server->setResponse("DELETE /api/v2/users/me/api-keys/ID1", {204, std::string()});
+    m_server->setResponse("DELETE /api/v1/syncpoints/me", {204, std::string()});
+
+    Files::remove(m_dir.filePath("koboldrc"));
+    m_settings = std::make_unique<Settings>(m_dir.filePath("koboldrc"));
+    std::string error;
+    CHECK(m_settings->setKomgaUrl(m_server->url().toString(), &error));
+    m_httpClient = std::make_unique<HttpClient>();
+    m_mainStore = std::make_unique<MemoryKeyStore>(&m_keys, "main");
+    m_keys["main"] = MainKey;
+}
+
+CLEANUP
+{
+    m_mainStore.reset();
+    m_httpClient.reset();
+    m_settings.reset();
+    m_server.reset();
+}
+
+// KAC 1.
+TEST(dryRunChangesNothing)
+{
+    const Run result = run(options(KoboSyncRunner::Action::Install, true));
+    EQUAL(result.exitCode, int(Success));
+    EQUAL(readFile(KoboConf::filePath(m_kobo)), Conf);
+    EQUAL(m_created, 0);
+    CHECK(!Files::exists(KoboConf::originalCopyPath(m_kobo)));
+    CHECK(contains(Text::join(result.output, "\n"), "api_endpoint=https://storeapi.kobo.com"));
+    CHECK(!m_settings->koboSyncInstalled("N1"));
+}
+
+// KAC 4.
+TEST(installCreatesAndStoresTheKey)
+{
+    const Run result = run(options(KoboSyncRunner::Action::Install));
+    EQUAL(result.exitCode, int(Success));
+    EQUAL(m_created, 1);
+    EQUAL(valueOf(m_keys, ApiKeyStore::koboSyncKey("N1")), KoboKey);
+    EQUAL(m_settings->koboSyncKeyId("N1"), "ID1");
+    CHECK(m_settings->koboSyncInstalled("N1"));
+    EQUAL(m_settings->koboSyncOriginalEndpoint("N1"), "https://storeapi.kobo.com");
+    EQUAL(endpoint(), expected(KoboKey));
+    for (const std::string &line : result.output) {
+        CHECK_WITH(!contains(line, KoboKey), line);
+    }
+    const Json body = parseJson(m_server->requests().back().body).value.value_or(Json());
+    EQUAL(JsonValue::text(body, "comment"), "Kobold – Clara 2E (N1)");
+}
+
+// KAC 5: basic authentication when the API key cannot create keys; no password kept.
+TEST(asksForCredentials)
+{
+    m_mainKeyCreates = false;
+    const Run result = run(options(KoboSyncRunner::Action::Install), [](KoboSyncRunner *runner) {
+        runner->provideCredentials("reader@example.com", "hunter2");
+    });
+    EQUAL(result.exitCode, int(Success));
+    CHECK(isBasic(m_server->requests().back()));
+    EQUAL(endpoint(), expected(KoboKey));
+    m_settings->sync();
+    CHECK(!contains(readFile(m_dir.filePath("koboldrc")), "hunter2"));
+    CHECK(!isStored("hunter2"));
+}
+
+TEST(cancelledCredentialsCreateNothing)
+{
+    m_mainKeyCreates = false;
+    const Run result = run(options(KoboSyncRunner::Action::Install));
+    EQUAL(result.exitCode, int(KomgaFailure));
+    EQUAL(readFile(KoboConf::filePath(m_kobo)), Conf);
+}
+
+// KAC 6.
+TEST(missingRoleStops)
+{
+    m_roles = {"FILE_DOWNLOAD"};
+    const Run result = run(options(KoboSyncRunner::Action::Install));
+    EQUAL(result.exitCode, int(KomgaFailure));
+    EQUAL(m_created, 0);
+    CHECK(contains(Text::join(result.output, "\n"), "KOBO_SYNC"));
+    EQUAL(readFile(KoboConf::filePath(m_kobo)), Conf);
+}
+
+// KAC 7.
+TEST(uninstallRestoresTheOriginal)
+{
+    writeFile(KoboConf::filePath(m_kobo), "[OneStoreServices]\napi_endpoint=https://other.example\n");
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    EQUAL(run(options(KoboSyncRunner::Action::Uninstall)).exitCode, int(Success));
+    EQUAL(endpoint(), "https://other.example");
+    CHECK(!m_settings->koboSyncInstalled("N1"));
+    CHECK(contains(m_keys, ApiKeyStore::koboSyncKey("N1")));
+
+    // Without a saved value (the file had no api_endpoint line): the Kobo Store.
+    m_settings->setKoboSyncOriginalEndpoint("N1", std::string());
+    writeFile(KoboConf::filePath(m_kobo), "[PowerOptions]\nA=1\n");
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    KoboSyncRunner::Options uninstall = options(KoboSyncRunner::Action::Uninstall);
+    uninstall.deleteKey = true;
+    EQUAL(run(uninstall).exitCode, int(Success));
+    EQUAL(endpoint(), "https://storeapi.kobo.com");
+    CHECK(!contains(m_keys, ApiKeyStore::koboSyncKey("N1")));
+    EQUAL(m_server->requests().back().method, std::string("DELETE"));
+}
+
+// KAC 8: a firmware update puts the Kobo Store back.
+TEST(statusFindsAMissingEndpoint)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    EQUAL(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Ok);
+
+    writeFile(KoboConf::filePath(m_kobo), Conf);
+    const Run missing = run(options(KoboSyncRunner::Action::Status));
+    EQUAL(missing.exitCode, int(PartialFailure));
+    EQUAL(missing.status.state, KoboSyncState::Missing);
+    CHECK(missing.status.reinstallFixes());
+
+    EQUAL(run(options(KoboSyncRunner::Action::Reinstall)).exitCode, int(Success));
+    EQUAL(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Ok);
+    EQUAL(m_created, 1);
+}
+
+TEST(statusFindsAnotherEndpoint)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    writeFile(KoboConf::filePath(m_kobo), "[OneStoreServices]\napi_endpoint=https://elsewhere/kobo/X\n");
+    EQUAL(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::Different);
+}
+
+// KAC 9.
+TEST(statusFindsARefusedKey)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    m_server->setHandler("GET /api/v2/users/me", [](const FakeHttpServer::Request &) {
+        return FakeHttpServer::Response{401, std::string()};
+    });
+    const Run result = run(options(KoboSyncRunner::Action::Status));
+    EQUAL(result.status.state, KoboSyncState::KeyRefused);
+    CHECK(!result.status.reinstallFixes());
+}
+
+TEST(statusFindsAMissingKey)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    m_keys.erase(ApiKeyStore::koboSyncKey("N1"));
+    EQUAL(run(options(KoboSyncRunner::Action::Status)).status.state, KoboSyncState::NoKey);
+}
+
+TEST(notInstalledIsFine)
+{
+    const Run result = run(options(KoboSyncRunner::Action::Status));
+    EQUAL(result.exitCode, int(Success));
+    EQUAL(result.status.state, KoboSyncState::NotInstalled);
+}
+
+// KAC 12.
+TEST(setKeyRewritesAndDeletesTheFormerKey)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    KoboSyncRunner::Options setKey = options(KoboSyncRunner::Action::SetKey);
+    setKey.createKey = true;
+    setKey.deleteOldKey = true;
+    EQUAL(run(setKey).exitCode, int(Success));
+    EQUAL(endpoint(), expected("KOBOKEY2"));
+    EQUAL(m_settings->koboSyncKeyId("N1"), "ID2");
+    const FakeHttpServer::Request &last = m_server->requests().back();
+    EQUAL(last.method, std::string("DELETE"));
+    EQUAL(last.target, std::string("/api/v2/users/me/api-keys/ID1"));
+}
+
+TEST(pastedKeyIsChecked)
+{
+    KoboSyncRunner::Options install = options(KoboSyncRunner::Action::Install);
+    install.pastedKey = "WRONG";
+    EQUAL(run(install).exitCode, int(KomgaFailure));
+    EQUAL(readFile(KoboConf::filePath(m_kobo)), Conf);
+}
+
+// KAC 13.
+TEST(resetDeletesTheSyncPoints)
+{
+    EQUAL(run(options(KoboSyncRunner::Action::Install)).exitCode, int(Success));
+    EQUAL(run(options(KoboSyncRunner::Action::Reset)).exitCode, int(Success));
+    EQUAL(m_server->requests().back().target, std::string("/api/v1/syncpoints/me?key_id=ID1"));
+}
+
+TEST(endpointHelpers)
+{
+    EQUAL(koboSyncEndpoint(Url::parse("https://komga.test/"), "K"), "https://komga.test/kobo/K");
+    EQUAL(maskKoboSyncEndpoint("https://komga.test/kobo/K"), "https://komga.test/kobo/****");
+    EQUAL(koboSyncFileState(std::nullopt, "x"), KoboSyncState::Missing);
+    EQUAL(koboSyncFileState("https://storeapi.kobo.com", "x"), KoboSyncState::Missing);
+    EQUAL(koboSyncFileState("y", "x"), KoboSyncState::Different);
+    EQUAL(koboSyncFileState("x", "x"), KoboSyncState::Ok);
+}
+
+TEST_MAIN

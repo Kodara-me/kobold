@@ -1,42 +1,38 @@
 // SPDX-License-Identifier: MIT
 
 #include "comicconverter.h"
-#include "logging.h"
-#include "processrunner.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
 
-#include <KLocalizedString>
+#include <regex>
+#include <string>
+#include "deviceidentity.h"
+#include "base/logging.h"
+#include "base/processrunner.h"
 
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QProcess>
-#include <QRegularExpression>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QVersionNumber>
 
 #include <memory>
 
 namespace Kobold
 {
 
-ComicConverter::ComicConverter(QObject *parent)
-    : QObject(parent)
-    , m_executable(findExecutable())
+ComicConverter::ComicConverter()
+    : m_executable(findExecutable())
 {
 }
 
-QString ComicConverter::findExecutable()
+std::string ComicConverter::findExecutable()
 {
-    return QStandardPaths::findExecutable(QStringLiteral("kcc-c2e"));
+    return Files::findProgram("kcc-c2e");
 }
 
-QString ComicConverter::executable() const
+std::string ComicConverter::executable() const
 {
     return m_executable;
 }
 
-void ComicConverter::setExecutable(const QString &executable)
+void ComicConverter::setExecutable(const std::string &executable)
 {
     m_executable = executable;
 }
@@ -46,75 +42,82 @@ void ComicConverter::setTimeout(std::chrono::milliseconds timeout)
     m_timeout = timeout;
 }
 
-void ComicConverter::convert(const QString &archivePath,
-                             const QString &outputPath,
-                             const QString &profile,
-                             const QString &title,
-                             const QString &author,
+void ComicConverter::convert(const std::string &archivePath,
+                             const std::string &outputPath,
+                             const std::string &profile,
+                             const std::string &title,
+                             const std::string &author,
                              bool rightToLeft,
                              std::function<void(const Result &)> callback)
 {
-    if (m_executable.isEmpty()) {
+    if (m_executable.empty()) {
         callback(Result{false, i18n("kcc-c2e not found in PATH")});
         return;
     }
-    if (QFileInfo::exists(outputPath) && !QFile::remove(outputPath)) {
+    if (Files::exists(outputPath) && !Files::remove(outputPath)) {
         callback(Result{false, i18n("cannot replace %1", outputPath)});
         return;
     }
 
     // KCC names its output after the archive; a private directory makes it easy to find.
-    auto workDir = std::make_shared<QTemporaryDir>(QDir::tempPath() + QStringLiteral("/kobold-kcc-XXXXXX"));
+    auto workDir = std::make_shared<Files::TemporaryFolder>("kobold-kcc-");
     if (!workDir->isValid()) {
-        callback(Result{false, i18n("cannot create a work directory: %1", workDir->errorString())});
+        callback(Result{false, i18n("cannot create a work directory: %1", Files::lastError())});
         return;
     }
 
-    QStringList arguments{
-        QStringLiteral("--profile"),
+    StringList arguments{
+        "--profile",
         profile,
-        QStringLiteral("--format"),
-        QStringLiteral("EPUB"),
-        QStringLiteral("--title"),
+        "--format",
+        "EPUB",
+        "--title",
         title,
-        QStringLiteral("--output"),
+        "--output",
         workDir->path(),
     };
-    if (!author.isEmpty()) {
-        arguments.append({QStringLiteral("--author"), author});
+    if (!author.empty()) {
+        arguments.insert(arguments.end(), {"--author", author});
     }
     if (rightToLeft) {
-        arguments.append(QStringLiteral("--manga-style"));
+        arguments.push_back("--manga-style");
     }
-    arguments.append(archivePath);
-    qCDebug(KOBOLD_CONVERT) << "running" << m_executable << arguments;
+    // KCC converts to grayscale unless told otherwise, also for a color screen.
+    if (isColorComicProfile(profile)) {
+        arguments.push_back("--forcecolor");
+    }
+    arguments.push_back(archivePath);
+    Log::debug(Log::Category::Convert, "running %1 %2", m_executable, Text::join(arguments, " "));
 
     const auto timeout = m_timeout;
-    ProcessRunner::run(this,
+    ProcessRunner::run(m_lifetime,
                        m_executable,
                        arguments,
                        timeout,
-                       [workDir, outputPath, timeout, callback = std::move(callback)](QProcess *process, bool timedOut) {
+                       [workDir, outputPath, timeout, callback = std::move(callback)](const ProcessRunner::Result &process) {
                            Result result;
-                           if (process->error() == QProcess::FailedToStart) {
-                               result.errorString = i18n("cannot start kcc-c2e: %1", process->errorString());
-                           } else if (timedOut) {
+                           if (!process.started) {
+                               result.errorString = i18n("cannot start kcc-c2e: %1", process.error);
+                           } else if (process.timedOut) {
                                result.errorString =
                                    i18n("kcc-c2e timed out after %1 s", std::chrono::duration_cast<std::chrono::seconds>(timeout).count());
-                           } else if (process->exitStatus() != QProcess::NormalExit) {
+                           } else if (!process.exited) {
                                result.errorString = i18n("kcc-c2e crashed");
-                           } else if (process->exitCode() != 0) {
-                               const QString output =
-                                   ProcessRunner::tail(process->readAllStandardOutput() + process->readAllStandardError(), MaxErrorOutputBytes);
-                               result.errorString = i18n("kcc-c2e failed (exit code %1)", process->exitCode());
-                               if (!output.isEmpty()) {
-                                   result.errorString += QStringLiteral(": ") + output;
+                           } else if (process.exitCode != 0) {
+                               const std::string output =
+                                   ProcessRunner::tail(process.output + process.errorOutput, MaxErrorOutputBytes);
+                               result.errorString = i18n("kcc-c2e failed (exit code %1)", process.exitCode);
+                               if (!output.empty()) {
+                                   result.errorString += ": " + output;
                                }
                            } else {
-                               const QStringList outputs = QDir(workDir->path()).entryList({QStringLiteral("*.kepub.epub")}, QDir::Files);
+                               StringList outputs = Files::entries(workDir->path());
+                               std::erase_if(outputs, [](const std::string &name) {
+                                   return !name.ends_with(".kepub.epub");
+                               });
                                if (outputs.size() != 1) {
                                    result.errorString = i18n("kcc-c2e produced %1 KEPUB files instead of one", outputs.size());
-                               } else if (!QFile::copy(QDir(workDir->path()).filePath(outputs.first()), outputPath)) {
+                               } else if (!Files::copy(Files::joined(workDir->path(), outputs.front()), outputPath)) {
                                    result.errorString = i18n("cannot write %1", outputPath);
                                } else {
                                    result.ok = true;
@@ -122,8 +125,8 @@ void ComicConverter::convert(const QString &archivePath,
                            }
 
                            if (!result.ok) {
-                               QFile::remove(outputPath);
-                               qCWarning(KOBOLD_CONVERT) << "comic conversion failed:" << result.errorString;
+                               Files::remove(outputPath);
+                               Log::warning(Log::Category::Convert, "comic conversion failed: %1", result.errorString);
                            }
                            callback(result);
                        });
@@ -131,49 +134,48 @@ void ComicConverter::convert(const QString &archivePath,
 
 void ComicConverter::probe(std::function<void(const ProbeResult &)> callback)
 {
-    if (m_executable.isEmpty()) {
+    if (m_executable.empty()) {
         callback(ProbeResult{false, {}, false, {}, i18n("kcc-c2e not found in PATH")});
         return;
     }
 
-    ProcessRunner::run(this,
+    ProcessRunner::run(m_lifetime,
                        m_executable,
-                       {QStringLiteral("--help")},
+                       {"--help"},
                        std::chrono::seconds(60),
-                       [callback = std::move(callback)](QProcess *process, bool timedOut) {
+                       [callback = std::move(callback)](const ProcessRunner::Result &process) {
                            ProbeResult result;
-                           if (process->error() == QProcess::FailedToStart) {
-                               result.errorString = i18n("cannot start kcc-c2e: %1", process->errorString());
+                           if (!process.started) {
+                               result.errorString = i18n("cannot start kcc-c2e: %1", process.error);
                                callback(result);
                                return;
                            }
                            result.found = true;
-                           const QString output = QString::fromUtf8(process->readAllStandardOutput() + process->readAllStandardError());
-                           if (timedOut || process->exitStatus() != QProcess::NormalExit || process->exitCode() != 0) {
-                               result.errorString = i18n("kcc-c2e --help failed: %1", ProcessRunner::tail(output.toUtf8(), 512));
+                           const std::string output = process.output + process.errorOutput;
+                           if (!process.succeeded()) {
+                               result.errorString = i18n("kcc-c2e --help failed: %1", ProcessRunner::tail(output, 512));
                                callback(result);
                                return;
                            }
 
-                           static const QRegularExpression versionPattern(QStringLiteral("comic2ebook v(\\d+(?:\\.\\d+)+)"));
-                           const QRegularExpressionMatch version = versionPattern.match(output);
-                           if (!version.hasMatch()) {
+                           static const std::regex versionPattern("comic2ebook v(\\d+(?:\\.\\d+)+)");
+                           std::smatch version;
+                           if (!std::regex_search(output, version, versionPattern)) {
                                result.errorString = i18n("cannot read the kcc-c2e version");
                                callback(result);
                                return;
                            }
-                           result.version = version.captured(1);
-                           result.supported = QVersionNumber::fromString(result.version) >= QVersionNumber::fromString(MinimumVersion);
+                           result.version = version[1].str();
+                           result.supported = Text::compareVersions(result.version, MinimumVersion) >= 0;
                            if (!result.supported) {
                                result.errorString = i18n("kcc-c2e %1 is too old, %2 or later is required", result.version, MinimumVersion);
                            }
 
-                           static const QRegularExpression profilePattern(QStringLiteral("\\b(Ko[A-Z][A-Za-z0-9]*)\\b"));
-                           auto matches = profilePattern.globalMatch(output);
-                           while (matches.hasNext()) {
-                               const QString profile = matches.next().captured(1);
-                               if (!result.profiles.contains(profile)) {
-                                   result.profiles.append(profile);
+                           static const std::regex profilePattern("\\b(Ko[A-Z][A-Za-z0-9]*)\\b");
+                           for (std::sregex_iterator it(output.begin(), output.end(), profilePattern), end; it != end; ++it) {
+                               const std::string profile = (*it)[1].str();
+                               if (!contains(result.profiles, profile)) {
+                                   result.profiles.push_back(profile);
                                }
                            }
                            callback(result);

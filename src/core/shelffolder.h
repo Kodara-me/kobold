@@ -3,8 +3,9 @@
 #pragma once
 
 #include "shelfdatabase.h"
+#include "base/text.h"
 
-#include <QString>
+#include <string>
 
 #include <optional>
 
@@ -15,14 +16,14 @@ namespace Kobold
 namespace ShelfFolder
 {
 
-inline constexpr QLatin1StringView IconName("folder-kobold");
+inline constexpr std::string_view IconName = "folder-kobold";
 
 // The user's documents folder.
-QString defaultParent();
+std::string defaultParent();
 
 // Creates "<parent>/Kobold Library" (translated; numbered when that folder exists and is not
 // empty), gives it the Kobold place icon and adds it as a shelf.
-std::optional<Shelf> createLibrary(ShelfDatabase *database, const QString &parent, QString *errorString);
+std::optional<Shelf> createLibrary(ShelfDatabase *database, const std::string &parent, std::string *errorString);
 
 } // namespace ShelfFolder
 

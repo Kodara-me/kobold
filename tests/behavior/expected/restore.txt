@@ -1,0 +1,12 @@
+$ kobold device restore NOW --yes
+The Kobo's database will be replaced by the backup of NOW; the current one is backed up first.
+Backup restored. Eject the Kobo so that it reloads its library.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/hidden.json: JSON {"entries": [], "version": 1}
+library:
+  0KOMGABOOK001 | Lanterns 1 | None | None | None | None | true | 2 | 100 | 2026-10-17T10:00:00Z | 0 | 11111111-1111-4111-8111-111111111111
+

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 
 #include "devicecommand.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
+#include <vector>
 #include "comicsetup.h"
+#include "commandline.h"
 #include "console.h"
 #include "exitcode.h"
 #include "kobomounter.h"
@@ -11,45 +19,40 @@
 #include "selectionstore.h"
 #include "settings.h"
 
-#include <KLocalizedString>
-
-#include <QEventLoop>
-#include <QTimer>
-
 namespace Kobold::Cli
 {
 
 namespace
 {
-QString selectionSummary(const QString &serial)
+std::string selectionSummary(const std::string &serial)
 {
     SelectionStore selection(SelectionStore::koboFilePath(serial));
     if (!selection.load()) {
         return selection.errorString();
     }
-    const qsizetype groups = selection.followedSeries().size() + selection.followedCollections().size() + selection.followedReadLists().size();
+    const std::size_t groups = selection.followedSeries().size() + selection.followedCollections().size() + selection.followedReadLists().size();
     return i18n("%1 book(s), %2 followed group(s)", selection.bookIds().size(), groups);
 }
 
-QString modelOf(int productId)
+std::string modelOf(int productId)
 {
     if (const auto model = koboModel(productId)) {
-        return QStringLiteral("%1 (%2)").arg(model->name).arg(productId);
+        return formatted("%1 (%2)", model->name, productId);
     }
     return productId == 0 ? i18n("unknown model") : i18n("unknown model (%1)", productId);
 }
 
-QString profileOf(Settings *settings, const KnownKobo &kobo)
+std::string profileOf(Settings *settings, const KnownKobo &kobo)
 {
     DeviceIdentity identity;
     identity.ok = true;
     identity.serial = kobo.serial;
     identity.productId = kobo.productId;
     const ComicProfileChoice choice = chooseComicProfile(identity, settings->comicProfileOverride(kobo.serial));
-    return choice.profile.isEmpty() ? i18n("no comic profile") : QStringLiteral("%1 (%2)").arg(choice.profile, choice.source);
+    return choice.profile.empty() ? i18n("no comic profile") : formatted("%1 (%2)", choice.profile, choice.source);
 }
 
-int showConnected(Settings *settings, const QString &kobo, const QString &devicePath)
+int showConnected(Settings *settings, const std::string &kobo, const std::string &devicePath)
 {
     const KoboTarget target = resolveConnectedTarget(settings, kobo, devicePath);
     if (!target.ok) {
@@ -66,44 +69,42 @@ int showConnected(Settings *settings, const QString &kobo, const QString &device
 }
 
 // Runs one asynchronous mount or eject to its end.
-std::pair<bool, QString> wait(const std::function<void(KoboMounter::Done)> &call)
+std::pair<bool, std::string> wait(const std::function<void(KoboMounter::Done)> &call)
 {
-    QEventLoop loop;
-    std::pair<bool, QString> outcome;
-    QTimer::singleShot(0, &loop, [&]() {
-        call([&](bool ok, const QString &message) {
+    std::pair<bool, std::string> outcome;
+    runToEnd([&](const std::function<void(int)> &finished) {
+        call([&outcome, finished](bool ok, const std::string &message) {
             outcome = {ok, message};
-            QTimer::singleShot(0, &loop, &QEventLoop::quit);
+            finished(Success);
         });
     });
-    loop.exec();
     return outcome;
 }
 
-int mount(Settings *settings, const QString &kobo)
+int mount(Settings *settings, const std::string &kobo)
 {
-    SolidVolumeBackend backend;
+    UDisksVolumeBackend backend;
     KoboMounter mounter(settings, &backend);
-    QList<UnmountedKobo> candidates = mounter.unmounted();
-    if (!kobo.isEmpty()) {
-        candidates.removeIf([&kobo](const UnmountedKobo &item) {
-            return !item.kobo || (item.kobo->name.compare(kobo, Qt::CaseInsensitive) != 0 && item.kobo->serial != kobo);
+    std::vector<UnmountedKobo> candidates = mounter.unmounted();
+    if (!kobo.empty()) {
+        std::erase_if(candidates, [&kobo](const UnmountedKobo &item) {
+            return !item.kobo || (Text::compareIgnoringCase(item.kobo->name, kobo) != 0 && item.kobo->serial != kobo);
         });
     }
-    if (candidates.isEmpty()) {
+    if (candidates.empty()) {
         printError(i18n("no Kobo waiting to be mounted"));
         return DeviceError;
     }
     if (candidates.size() > 1) {
-        QStringList names;
-        for (const UnmountedKobo &item : std::as_const(candidates)) {
-            names.append(item.displayName());
+        StringList names;
+        for (const UnmountedKobo &item : candidates) {
+            names.push_back(item.displayName());
         }
-        printError(i18n("several Kobos are not mounted (%1); pass --kobo <name>", names.join(QLatin1String(", "))));
+        printError(i18n("several Kobos are not mounted (%1); pass --kobo <name>", Text::join(names, ", ")));
         return DeviceError;
     }
     const auto [ok, message] = wait([&](KoboMounter::Done done) {
-        mounter.mount(candidates.first().udi, done);
+        mounter.mount(candidates.front().udi, done);
     });
     if (!ok) {
         printError(message);
@@ -114,9 +115,9 @@ int mount(Settings *settings, const QString &kobo)
 }
 }
 
-int ejectKobo(Settings *settings, const QString &mountPoint)
+int ejectKobo(Settings *settings, const std::string &mountPoint)
 {
-    SolidVolumeBackend backend;
+    UDisksVolumeBackend backend;
     KoboMounter mounter(settings, &backend);
     const auto [ok, message] = wait([&](KoboMounter::Done done) {
         mounter.eject(mountPoint, done);
@@ -131,14 +132,14 @@ int ejectKobo(Settings *settings, const QString &mountPoint)
 
 namespace
 {
-int eject(Settings *settings, const QString &kobo, const QString &devicePath, bool all)
+int eject(Settings *settings, const std::string &kobo, const std::string &devicePath, bool all)
 {
-    QStringList mountPoints;
+    StringList mountPoints;
     if (all) {
         for (const ConnectedKobo &device : connectedKobos(settings)) {
-            mountPoints.append(device.mountPoint);
+            mountPoints.push_back(device.mountPoint);
         }
-        if (mountPoints.isEmpty()) {
+        if (mountPoints.empty()) {
             printError(i18n("no Kobo connected"));
             return DeviceError;
         }
@@ -148,10 +149,10 @@ int eject(Settings *settings, const QString &kobo, const QString &devicePath, bo
             printError(target.errorString);
             return target.exitCode;
         }
-        mountPoints.append(target.mountPoint);
+        mountPoints.push_back(target.mountPoint);
     }
     int code = Success;
-    for (const QString &mountPoint : std::as_const(mountPoints)) {
+    for (const std::string &mountPoint : mountPoints) {
         code = std::max(code, ejectKobo(settings, mountPoint));
     }
     return code;
@@ -160,23 +161,23 @@ int eject(Settings *settings, const QString &kobo, const QString &devicePath, bo
 int list(Settings *settings)
 {
     // Registers connected Kobos first, so that a Kobo plugged in for the first time appears.
-    const QList<ConnectedKobo> connected = connectedKobos(settings);
-    SolidVolumeBackend backend;
+    const std::vector<ConnectedKobo> connected = connectedKobos(settings);
+    UDisksVolumeBackend backend;
     KoboMounter mounter(settings, &backend);
     mounter.rememberVolumes();
-    const QList<UnmountedKobo> unmounted = mounter.unmounted();
-    const QList<KnownKobo> known = settings->knownKobos();
+    const std::vector<UnmountedKobo> unmounted = mounter.unmounted();
+    const std::vector<KnownKobo> known = settings->knownKobos();
     for (const UnmountedKobo &item : unmounted) {
         if (!item.kobo) {
             printLine(i18n("A Kobo is connected but not mounted: kobold device mount"));
         }
     }
-    if (known.isEmpty()) {
+    if (known.empty()) {
         printLine(i18n("No Kobo known yet. Plug one in."));
         return Success;
     }
     for (const KnownKobo &kobo : known) {
-        QString mountPoint = i18n("not connected");
+        std::string mountPoint = i18n("not connected");
         for (const ConnectedKobo &device : connected) {
             if (device.kobo.serial == kobo.serial) {
                 mountPoint = device.mountPoint;
@@ -187,21 +188,21 @@ int list(Settings *settings)
                 mountPoint = i18n("connected, not mounted (kobold device mount)");
             }
         }
-        printLine(QStringLiteral("%1  %2").arg(kobo.name.leftJustified(16), kobo.serial));
+        printLine(formatted("%1  %2", Text::padded(kobo.name, 16), kobo.serial));
         printLine(i18n("    model %1, comics %2", modelOf(kobo.productId), profileOf(settings, kobo)));
         printLine(i18n("    %1; selection: %2", mountPoint, selectionSummary(kobo.serial)));
     }
     return Success;
 }
 
-int rename(Settings *settings, const QString &name, const QString &kobo, const QString &devicePath)
+int rename(Settings *settings, const std::string &name, const std::string &kobo, const std::string &devicePath)
 {
     const KoboTarget target = resolveSelectionTarget(settings, kobo, devicePath);
     if (!target.ok) {
         printError(target.errorString);
         return target.exitCode;
     }
-    QString errorString;
+    std::string errorString;
     if (!settings->renameKobo(target.kobo.serial, name, &errorString)) {
         printError(errorString);
         return UsageError;
@@ -210,28 +211,28 @@ int rename(Settings *settings, const QString &name, const QString &kobo, const Q
         printError(i18n("cannot write the configuration file"));
         return UsageError;
     }
-    printLine(i18n("Kobo %1 renamed from \"%2\" to \"%3\".", target.kobo.serial, target.kobo.name, name.trimmed()));
+    printLine(i18n("Kobo %1 renamed from \"%2\" to \"%3\".", target.kobo.serial, target.kobo.name, Text::trimmed(name)));
     return Success;
 }
 }
 
-int runDeviceCommand(Settings *settings, const QStringList &arguments, const QString &kobo, const QString &devicePath, bool all)
+int runDeviceCommand(Settings *settings, const StringList &arguments, const std::string &kobo, const std::string &devicePath, bool all)
 {
-    if (arguments.value(0) == QLatin1String("mount") && arguments.size() == 1) {
+    if (wordAt(arguments, 0) == "mount" && arguments.size() == 1) {
         return mount(settings, kobo);
     }
-    if (arguments.value(0) == QLatin1String("eject") && arguments.size() == 1) {
+    if (wordAt(arguments, 0) == "eject" && arguments.size() == 1) {
         return eject(settings, kobo, devicePath, all);
     }
-    const QString action = arguments.value(0);
-    if (action.isEmpty()) {
+    const std::string action = wordAt(arguments, 0);
+    if (action.empty()) {
         return showConnected(settings, kobo, devicePath);
     }
-    if (action == QLatin1String("list") && arguments.size() == 1) {
+    if (action == "list" && arguments.size() == 1) {
         return list(settings);
     }
-    if (action == QLatin1String("rename") && arguments.size() >= 2) {
-        return rename(settings, arguments.mid(1).join(QLatin1Char(' ')), kobo, devicePath);
+    if (action == "rename" && arguments.size() >= 2) {
+        return rename(settings, Text::join(wordsFrom(arguments, 1), " "), kobo, devicePath);
     }
     printError(i18n("usage: kobold device [list | rename <name> | mount | eject [--all]] [--kobo <kobo>] [--device <path>]"));
     return UsageError;

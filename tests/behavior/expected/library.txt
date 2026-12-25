@@ -1,0 +1,103 @@
+$ kobold library libraries
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0LMANGA        Manga                                   2 series
+  0LNOVEL        Romans                                  2 series
+exit code 0
+
+$ kobold library series
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0SVERNE        Jules Verne [Romans]                    2 books
+  0SMANUAL       Manual [Romans]                         1 book
+  0SNARUTO       Naruto [Manga]                          3 books
+  0SADULT        Secret [Manga]                          1 book
+exit code 0
+
+$ kobold library series naruto
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0NARUTO01      CBZ    Naruto — Naruto 1
+  0NARUTO02      CBZ    Naruto — Naruto 2
+  0NARUTO10      CBZ    Naruto — Naruto 10
+3 books, 0 selected.
+Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold library series 0SVERNE
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0VERNE001      EPUB   Jules Verne — Le Château des Carpathes
+  0VERNE002      EPUB   Jules Verne — L'Île à hélice: une/histoire
+2 books, 0 selected.
+Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold library series Nothing
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: no series named "Nothing"
+exit code 2
+
+$ kobold library series Secret
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0ADULT001      EPUB   Secret — Secret 1
+1 book, 0 selected.
+Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold library collections
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0CSHELF        Favourites                              2 series
+exit code 0
+
+$ kobold library collection Favourites
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+## Jules Verne [Romans]  [0SVERNE]
+     0VERNE001      EPUB   Jules Verne — Le Château des Carpathes
+     0VERNE002      EPUB   Jules Verne — L'Île à hélice: une/histoire
+## Naruto [Manga]  [0SNARUTO]
+     0NARUTO01      CBZ    Naruto — Naruto 1
+     0NARUTO02      CBZ    Naruto — Naruto 2
+     0NARUTO10      CBZ    Naruto — Naruto 10
+5 books, 0 selected.
+Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold library readlists
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0RSUMMER       Summer                                  2 books
+exit code 0
+
+$ kobold library readlist summer
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0VERNE002      EPUB   Jules Verne — L'Île à hélice: une/histoire
+  0NARUTO01      CBZ    Naruto — Naruto 1
+2 books, 0 selected.
+Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold library readlist none
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: no read list named "none"
+exit code 2
+
+$ kobold library
+stderr: kobold: error: usage: kobold library libraries | series [<series>] | collections | collection <collection> | readlists | readlist <readlist> [--library <library>]
+exit code 2
+
+$ kobold library bogus
+stderr: kobold: error: usage: kobold library libraries | series [<series>] | collections | collection <collection> | readlists | readlist <readlist> [--library <library>]
+exit code 2
+
+$ kobold library series --library Manga
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0SNARUTO       Naruto [Manga]                          3 books
+  0SADULT        Secret [Manga]                          1 book
+exit code 0
+
+$ kobold library series --library Nothing
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: no library named "Nothing"
+exit code 2
+
+$ kobold library series Naruto
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: several series named "Naruto": 0SNARUTO (Manga), 0SMANUAL (Romans); pass an id or --library
+exit code 2
+

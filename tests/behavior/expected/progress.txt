@@ -1,0 +1,29 @@
+$ kobold pull-progress --dry-run
+Kobo: Clara 2E at WORK/media/KOBOeReader
+  Jules Verne — Le Château des Carpathes: page 80
+  Naruto — Naruto 1: finished
+Dry run: 2 update(s) would be sent, 1 unchanged, 1 not placed by Kobold.
+exit code 0
+
+$ kobold pull-progress
+Kobo: Clara 2E at WORK/media/KOBOeReader
+  Jules Verne — Le Château des Carpathes: page 80
+  Naruto — Naruto 1: finished
+Updated 2, unchanged 1, unmatched 1, failed 0.
+exit code 0
+
+$ kobold pull-progress --all
+== Clara 2E (N00000A000386) at WORK/media/KOBOeReader
+Kobo: Clara 2E at WORK/media/KOBOeReader
+  Jules Verne — Le Château des Carpathes: page 80
+  Naruto — Naruto 1: finished
+Updated 2, unchanged 1, unmatched 1, failed 0.
+
+exit code 0
+
+requests that change Komga:
+  PATCH /api/v1/books/0NARUTO01/read-progress {"completed": true}
+  PATCH /api/v1/books/0NARUTO01/read-progress {"completed": true}
+  PATCH /api/v1/books/0VERNE001/read-progress {"page": 80}
+  PATCH /api/v1/books/0VERNE001/read-progress {"page": 80}
+

@@ -7,7 +7,7 @@ body:
       value: |
         Kobold follows spec-driven development: an idea is discussed here first; when it is
         chosen, its behaviour is written in a `SPEC-*.md` file of `docs/specs/`, then broken into tasks, then
-        built with tests. See [CONTRIBUTING.md](https://github.com/jstmichel/kobold/blob/main/CONTRIBUTING.md).
+        built with tests. See [CONTRIBUTING.md](https://github.com/Kodara-me/kobold/blob/main/CONTRIBUTING.md).
   - type: textarea
     id: idea
     attributes:

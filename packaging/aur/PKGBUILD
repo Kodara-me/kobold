@@ -1,47 +1,55 @@
 # Maintainer: Jonathan St-Michel <jstmichel at kodara dot me>
 
 pkgname=kobold
-pkgver=0.1.0
+pkgver=0.3.0
 pkgrel=1
-pkgdesc='Sync Komga books and local shelves with Kobo e-readers (KDE app and CLI)'
+pkgdesc='Sync Komga books and local shelves with Kobo e-readers (GNOME app and CLI)'
 arch=('x86_64')
-url='https://github.com/jstmichel/kobold'
+url='https://github.com/Kodara-me/kobold'
 license=('MIT')
 depends=(
-  'kconfig'
-  'kcoreaddons'
-  'kcrash'
+  'boost-libs'
+  'curl'
+  'glib2'
+  'gtk4'
+  'hicolor-icon-theme'
   'kepubify'
-  'karchive'
-  'ki18n'
-  'kiconthemes'
-  'kirigami'
-  'kirigami-addons'
-  'poppler-qt6'
-  'qt6-base'
-  'qt6-declarative'
-  'qtkeychain-qt6'
-  'solid'
+  'libadwaita'
+  'libarchive'
+  'libjpeg-turbo'
+  'libpng'
+  'libsecret'
+  'libwebp'
+  'libxml2'
+  'poppler'
+  'sqlite'
+  'udisks2'
 )
 makedepends=(
+  'boost'
   'cmake'
-  'extra-cmake-modules'
   'gettext'
+  'glib2-devel'
   'ninja'
+  'nlohmann-json'
 )
-# The shell tests of check() script a fake Kobo database and a local web server.
+# The tests open the window on a virtual display, and use a fake Komga server and a fake keyring.
 checkdepends=(
+  'dbus'
   'python'
-  'sqlite'
+  'python-dbus'
+  'python-gobject'
+  'xorg-server-xvfb'
 )
 optdepends=(
-  'kwallet: store the Komga API key on Plasma'
+  'org.freedesktop.secrets: store the Komga API key, for example with gnome-keyring'
   'kcc: convert CBZ and CBR comics (AUR)'
   '7zip: archive extraction for kcc'
   'python-cffi: needed by a kcc dependency'
 )
-source=("$pkgname-$pkgver.tar.gz::https://github.com/jstmichel/kobold/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
-sha256sums=('9b7854d1f680969497f9f00d664ec3025b1e8e95c37b39bc3b6ae1fbc78e3d1a')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/Kodara-me/kobold/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+# Set from the release's SHA256SUMS when it is published.
+sha256sums=('SKIP')
 
 build() {
   cmake -B build -S "$pkgname-$pkgver" -G Ninja \
@@ -52,7 +60,7 @@ build() {
 }
 
 check() {
-  QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+  ctest --test-dir build --output-on-failure
 }
 
 package() {

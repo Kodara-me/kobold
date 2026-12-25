@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: MIT
 
 #include "parentallock.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
 
 #include "apikeystore.h"
 #include "settings.h"
 
-#include <KLocalizedString>
-
+#include <algorithm>
 #include <chrono>
 
 namespace Kobold
 {
 
-ParentalLock::ParentalLock(Settings *settings, ApiKeyStore *pinStore, QObject *parent)
-    : QObject(parent)
-    , m_settings(settings)
+ParentalLock::ParentalLock(Settings *settings, ApiKeyStore *pinStore)
+    : m_settings(settings)
     , m_pinStore(pinStore)
-    , m_retryAfter(0)
 {
-    m_inactivity.setSingleShot(true);
-    connect(&m_inactivity, &QTimer::timeout, this, &ParentalLock::lock);
 }
 
 bool ParentalLock::enabled() const
@@ -44,13 +43,11 @@ bool ParentalLock::isAdult(const KomgaSeries &series) const
 
 int ParentalLock::secondsBeforeRetry() const
 {
-    if (m_retryAfter.hasExpired()) {
-        return 0;
-    }
-    return int(std::chrono::ceil<std::chrono::seconds>(m_retryAfter.remainingTimeAsDuration()).count());
+    const auto remaining = m_retryAfter - std::chrono::steady_clock::now();
+    return std::max(0, int(std::chrono::ceil<std::chrono::seconds>(remaining).count()));
 }
 
-void ParentalLock::checkPin(const QString &pin, std::function<void(bool ok, const QString &message)> callback)
+void ParentalLock::checkPin(const std::string &pin, std::function<void(bool ok, const std::string &message)> callback)
 {
     if (const int wait = secondsBeforeRetry(); wait > 0) {
         callback(false, i18np("Too many wrong PINs; try again in 1 second.", "Too many wrong PINs; try again in %1 seconds.", wait));
@@ -66,23 +63,23 @@ void ParentalLock::checkPin(const QString &pin, std::function<void(bool ok, cons
         if (!ParentalPin::verify(pin, result.apiKey)) {
             if (++m_wrongPins >= MaxWrongPins) {
                 m_wrongPins = 0;
-                m_retryAfter.setRemainingTime(std::chrono::seconds(WrongPinDelaySeconds));
+                m_retryAfter = std::chrono::steady_clock::now() + std::chrono::seconds(WrongPinDelaySeconds);
             }
             callback(false, i18n("Wrong PIN."));
             return;
         }
         m_wrongPins = 0;
-        callback(true, QString());
+        callback(true, std::string());
     });
 }
 
-void ParentalLock::unlock(const QString &pin, Callback callback)
+void ParentalLock::unlock(const std::string &pin, Callback callback)
 {
-    checkPin(pin, [this, callback = std::move(callback)](bool ok, const QString &message) {
+    checkPin(pin, [this, callback = std::move(callback)](bool ok, const std::string &message) {
         if (ok) {
             m_unlocked = true;
             restartInactivityTimer();
-            Q_EMIT changed();
+            changed();
         }
         callback(ok, message);
     });
@@ -93,7 +90,7 @@ void ParentalLock::lock()
     m_inactivity.stop();
     if (m_unlocked) {
         m_unlocked = false;
-        Q_EMIT changed();
+        changed();
     }
 }
 
@@ -108,13 +105,15 @@ void ParentalLock::restartInactivityTimer()
 {
     const int minutes = m_settings->parentalAutoLockMinutes();
     if (minutes > 0) {
-        m_inactivity.start(std::chrono::minutes(minutes));
+        m_inactivity.start(std::chrono::minutes(minutes), [this]() {
+            lock();
+        });
     } else {
         m_inactivity.stop();
     }
 }
 
-void ParentalLock::enable(const QString &newPin, Callback callback)
+void ParentalLock::enable(const std::string &newPin, Callback callback)
 {
     if (!ParentalPin::isValid(newPin)) {
         callback(false, i18n("The PIN must have 4 to 8 digits."));
@@ -130,14 +129,14 @@ void ParentalLock::enable(const QString &newPin, Callback callback)
         m_settings->setParentalRules(rules);
         m_settings->sync();
         m_unlocked = false;
-        Q_EMIT changed();
-        callback(true, QString());
+        changed();
+        callback(true, std::string());
     });
 }
 
-void ParentalLock::disable(const QString &pin, Callback callback)
+void ParentalLock::disable(const std::string &pin, Callback callback)
 {
-    checkPin(pin, [this, callback = std::move(callback)](bool ok, const QString &message) {
+    checkPin(pin, [this, callback = std::move(callback)](bool ok, const std::string &message) {
         if (!ok) {
             callback(false, message);
             return;
@@ -155,12 +154,12 @@ void ParentalLock::resetPin(Callback callback)
         m_settings->sync();
         m_unlocked = false;
         m_inactivity.stop();
-        Q_EMIT changed();
-        callback(true, QString());
+        changed();
+        callback(true, std::string());
     });
 }
 
-bool ParentalLock::setRules(int ageLimit, const QStringList &keywords, QString *errorString)
+bool ParentalLock::setRules(int ageLimit, const StringList &keywords, std::string *errorString)
 {
     if (hidesAdult()) {
         *errorString = i18n("Unlock with the PIN first.");
@@ -173,14 +172,18 @@ bool ParentalLock::setRules(int ageLimit, const QStringList &keywords, QString *
     ParentalRules rules = m_settings->parentalRules();
     rules.ageLimit = ageLimit;
     rules.keywords.clear();
-    for (const QString &keyword : keywords) {
-        if (!keyword.trimmed().isEmpty() && !rules.keywords.contains(keyword.trimmed(), Qt::CaseInsensitive)) {
-            rules.keywords.append(keyword.trimmed());
+    for (const std::string &keyword : keywords) {
+        const std::string added = Text::trimmed(keyword);
+        const bool known = std::any_of(rules.keywords.begin(), rules.keywords.end(), [&added](const std::string &other) {
+            return Text::equalsIgnoringCase(other, added);
+        });
+        if (!added.empty() && !known) {
+            rules.keywords.push_back(added);
         }
     }
     m_settings->setParentalRules(rules);
     m_settings->sync();
-    Q_EMIT changed();
+    changed();
     return true;
 }
 

@@ -54,7 +54,7 @@ Komga books, and keeps them up to date when the file on the computer changes.
 
 ## 6. Application
 
-- The Kobo pane lists **Local Files** under the selection, each with a remove button, and an
+- The page of the Kobo lists **Local Files** under the selection, each with a remove button, and an
   **Add Files…** button that opens a file chooser filtered on the supported formats
   (several files at once).
 - A missing file shows "Missing on the computer".

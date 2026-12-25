@@ -1,83 +1,91 @@
 // SPDX-License-Identifier: MIT
 
 #include "syncplanner.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+#include "deviceidentity.h"
 #include "filenaming.h"
 #include "localfiles.h"
 #include "shelflibrary.h"
-
-#include <KLocalizedString>
 
 namespace Kobold
 {
 
 namespace
 {
-QString foldCase(const QString &path)
+std::string foldCase(const std::string &path)
 {
-    return path.toCaseFolded();
+    return Text::caseFolded(path);
 }
 
 class PathRegistry
 {
 public:
-    void add(const QString &path)
+    void add(const std::string &path)
     {
         m_paths.insert(foldCase(path));
     }
 
-    void remove(const QString &path)
+    void remove(const std::string &path)
     {
-        m_paths.remove(foldCase(path));
+        m_paths.erase(foldCase(path));
     }
 
-    bool contains(const QString &path) const
+    bool contains(const std::string &path) const
     {
-        return m_paths.contains(foldCase(path));
+        return Kobold::contains(m_paths, foldCase(path));
     }
 
 private:
-    QSet<QString> m_paths;
+    std::set<std::string> m_paths;
 };
 
-QString joinPath(const QString &folder, const QString &fileName)
+std::string joinPath(const std::string &folder, const std::string &fileName)
 {
-    return folder.isEmpty() ? fileName : folder + QLatin1Char('/') + fileName;
+    return folder.empty() ? fileName : folder + '/' + fileName;
 }
 
 // Returns the first candidate path that is free or already owned, or an empty string.
-QString choosePath(const KomgaBook &book, const QString &folder, const PathRegistry &occupied, const QString &ownPath)
+std::string choosePath(const KomgaBook &book, const std::string &folder, const PathRegistry &occupied, const std::string &ownPath)
 {
-    const QStringList candidates = FileNaming::candidateFileNames(book);
-    for (const QString &fileName : candidates) {
-        const QString path = joinPath(folder, fileName);
-        if (!ownPath.isEmpty() && foldCase(path) == foldCase(ownPath)) {
+    const StringList candidates = FileNaming::candidateFileNames(book);
+    for (const std::string &fileName : candidates) {
+        const std::string path = joinPath(folder, fileName);
+        if (!ownPath.empty() && foldCase(path) == foldCase(ownPath)) {
             return ownPath;
         }
-        if (!occupied.contains(path)) {
+        if (!contains(occupied, path)) {
             return path;
         }
     }
     return {};
 }
 
-std::optional<QString> skipReason(const KomgaBook &book, const SyncPlanInput &input)
+std::optional<std::string> skipReason(const KomgaBook &book, const SyncPlanInput &input)
 {
     if (input.epubSyncedByKomga && book.mediaType == MediaTypeEpub && !LocalFiles::isLocalId(book.id)) {
         return i18n("synced by Komga");
     }
     if (!isSupportedMediaType(book.mediaType)) {
-        return i18n("unsupported format (%1)", book.mediaType.isEmpty() ? i18nc("@item unknown media type", "unknown") : book.mediaType);
+        return i18n("unsupported format (%1)", book.mediaType.empty() ? i18nc("@item unknown media type", "unknown") : book.mediaType);
     }
     if (book.mediaStatus != MediaStatusReady) {
-        return i18n("not ready in Komga (status %1)", book.mediaStatus.isEmpty() ? i18nc("@item unknown media status", "unknown") : book.mediaStatus);
+        return i18n("not ready in Komga (status %1)", book.mediaStatus.empty() ? i18nc("@item unknown media status", "unknown") : book.mediaStatus);
     }
-    if (isComicMediaType(book.mediaType) && input.comicProfile.isEmpty()) {
-        return input.comicUnavailableReason.isEmpty() ? i18n("comics cannot be converted for this device") : input.comicUnavailableReason;
+    if (isComicMediaType(book.mediaType) && input.comicProfile.empty()) {
+        return input.comicUnavailableReason.empty() ? i18n("comics cannot be converted for this device") : input.comicUnavailableReason;
     }
     return std::nullopt;
 }
 
-SyncAction makeSkip(const QString &bookId, const QString &reason, const std::optional<KomgaBook> &book = std::nullopt)
+SyncAction makeSkip(const std::string &bookId, const std::string &reason, const std::optional<KomgaBook> &book = std::nullopt)
 {
     SyncAction action;
     action.type = SyncAction::Type::Skip;
@@ -93,39 +101,39 @@ bool isKomgaFileChanged(const ManifestEntry &entry, const KomgaBook &book)
     if (entry.sourceMediaType != book.mediaType) {
         return true;
     }
-    if (!entry.komgaFileHash.isEmpty() && !book.fileHash.isEmpty()) {
+    if (!entry.komgaFileHash.empty() && !book.fileHash.empty()) {
         return entry.komgaFileHash != book.fileHash;
     }
     return entry.komgaFileLastModified != book.fileLastModified || entry.komgaSizeBytes != book.sizeBytes;
 }
 
-QList<SyncAction> planSync(const SyncPlanInput &input)
+std::vector<SyncAction> planSync(const SyncPlanInput &input)
 {
-    QString folder = input.booksFolder;
-    while (folder.startsWith(QLatin1Char('/'))) {
-        folder.remove(0, 1);
+    std::string folder = input.booksFolder;
+    while (folder.starts_with('/')) {
+        folder.erase(0, 1);
     }
-    while (folder.endsWith(QLatin1Char('/'))) {
-        folder.chop(1);
+    while (folder.ends_with('/')) {
+        folder.pop_back();
     }
 
-    QString localFolder = input.localFolder;
-    while (localFolder.endsWith(QLatin1Char('/'))) {
-        localFolder.chop(1);
+    std::string localFolder = input.localFolder;
+    while (localFolder.ends_with('/')) {
+        localFolder.pop_back();
     }
     const auto folderFor = [&folder, &localFolder](const KomgaBook &book) {
         return LocalFiles::isLocalId(book.id) ? localFolder : folder;
     };
 
-    const QSet<QString> selected(input.selection.cbegin(), input.selection.cend());
+    const std::set<std::string> selected(input.selection.cbegin(), input.selection.cend());
 
-    QHash<QString, ManifestEntry> managed;
+    std::map<std::string, ManifestEntry> managed;
     for (const ManifestEntry &entry : input.manifestEntries) {
-        managed.insert(entry.komgaBookId, entry);
+        managed.insert_or_assign(entry.komgaBookId, entry);
     }
 
     PathRegistry existing;
-    for (const QString &path : input.existingPaths) {
+    for (const std::string &path : input.existingPaths) {
         existing.add(path);
     }
 
@@ -134,14 +142,14 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
         occupied.add(entry.path);
     }
 
-    QList<SyncAction> removals;
-    QSet<QString> takenByKomga;
-    QSet<QString> adopted;
+    std::vector<SyncAction> removals;
+    std::set<std::string> takenByKomga;
+    std::set<std::string> adopted;
     for (const ManifestEntry &entry : input.manifestEntries) {
         const bool toKomga = input.epubSyncedByKomga && entry.sourceMediaType == MediaTypeEpub && !LocalFiles::isLocalId(entry.komgaBookId);
-        const bool isSelected = selected.contains(entry.komgaBookId);
-        const bool missing = input.missingFromKomga.contains(entry.komgaBookId);
-        const bool forced = input.removeNow.contains(entry.komgaBookId);
+        const bool isSelected = contains(selected, entry.komgaBookId);
+        const bool missing = contains(input.missingFromKomga, entry.komgaBookId);
+        const bool forced = contains(input.removeNow, entry.komgaBookId);
         // Kept books stay until selected again or removed on request (SPEC-UNSYNC.md §4).
         if (entry.kept && !forced) {
             continue;
@@ -162,29 +170,29 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
             action.reason = i18n("now synced by Komga");
             takenByKomga.insert(entry.komgaBookId);
         }
-        removals.append(action);
+        removals.push_back(action);
         // Removals run first, so their paths are free for this run.
         occupied.remove(entry.path);
     }
 
-    QHash<QString, SyncAction> actions;
+    std::map<std::string, SyncAction> actions;
 
     // Managed books first, so they keep their names when new books collide with them.
-    for (const QString &bookId : input.selection) {
-        const auto entryIt = managed.constFind(bookId);
-        const auto bookIt = input.books.constFind(bookId);
-        if (entryIt == managed.cend() || bookIt == input.books.cend() || skipReason(*bookIt, input)) {
+    for (const std::string &bookId : input.selection) {
+        const auto entryIt = managed.find(bookId);
+        const auto bookIt = input.books.find(bookId);
+        if (entryIt == managed.cend() || bookIt == input.books.cend() || skipReason(bookIt->second, input)) {
             continue;
         }
-        const ManifestEntry &entry = *entryIt;
-        const KomgaBook &book = *bookIt;
-        if (input.removeNow.contains(bookId)) {
+        const ManifestEntry &entry = entryIt->second;
+        const KomgaBook &book = bookIt->second;
+        if (contains(input.removeNow, bookId)) {
             continue;
         }
 
-        const QString targetPath = choosePath(book, folderFor(book), occupied, entry.path);
-        if (targetPath.isEmpty()) {
-            actions.insert(bookId, makeSkip(bookId, i18n("no free file name on the device"), book));
+        const std::string targetPath = choosePath(book, folderFor(book), occupied, entry.path);
+        if (targetPath.empty()) {
+            actions.insert_or_assign(bookId, makeSkip(bookId, i18n("no free file name on the device"), book));
             continue;
         }
         occupied.add(targetPath);
@@ -195,7 +203,7 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
         action.targetPath = targetPath;
         action.currentPath = entry.path;
         action.book = book;
-        const QString expectedProfile = isComicMediaType(book.mediaType) ? input.comicProfile : QString();
+        const std::string expectedProfile = isComicMediaType(book.mediaType) ? comicConversionKey(input.comicProfile) : std::string();
         if (isKomgaFileChanged(entry, book)) {
             action.needsTransfer = true;
             action.reason = i18n("file changed in Komga");
@@ -203,11 +211,11 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
             action.needsTransfer = true;
             action.reason = i18n("profile changed");
         } else if (isComicMediaType(book.mediaType)
-                   && (entry.readingDirection.isEmpty() ? QString(DirectionLeftToRight) : entry.readingDirection)
-                       != input.comicDirections.value(bookId, DirectionLeftToRight)) {
+                   && (entry.readingDirection.empty() ? std::string(DirectionLeftToRight) : entry.readingDirection)
+                       != valueOf(input.comicDirections, bookId, std::string(DirectionLeftToRight))) {
             action.needsTransfer = true;
             action.reason = i18n("reading direction changed");
-        } else if (!existing.contains(entry.path)) {
+        } else if (!contains(existing, entry.path)) {
             action.needsTransfer = true;
             action.reason = i18n("file missing on the device");
         } else if (targetPath != entry.path) {
@@ -218,34 +226,34 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
             continue;
         }
         action.clearsKept = entry.kept;
-        actions.insert(bookId, action);
+        actions.insert_or_assign(bookId, action);
     }
 
-    for (const QString &bookId : input.selection) {
-        if (actions.contains(bookId) || takenByKomga.contains(bookId)) {
+    for (const std::string &bookId : input.selection) {
+        if (contains(actions, bookId) || contains(takenByKomga, bookId)) {
             continue; // Already planned, or reported by its removal.
         }
-        const auto unavailableIt = input.unavailable.constFind(bookId);
+        const auto unavailableIt = input.unavailable.find(bookId);
         if (unavailableIt != input.unavailable.cend()) {
-            actions.insert(bookId, makeSkip(bookId, *unavailableIt));
+            actions.insert_or_assign(bookId, makeSkip(bookId, unavailableIt->second));
             continue;
         }
-        const auto bookIt = input.books.constFind(bookId);
+        const auto bookIt = input.books.find(bookId);
         if (bookIt == input.books.cend()) {
-            actions.insert(bookId, makeSkip(bookId, i18n("metadata not available")));
+            actions.insert_or_assign(bookId, makeSkip(bookId, i18n("metadata not available")));
             continue;
         }
-        if (const auto reason = skipReason(*bookIt, input)) {
-            actions.insert(bookId, makeSkip(bookId, *reason, *bookIt));
+        if (const auto reason = skipReason(bookIt->second, input)) {
+            actions.insert_or_assign(bookId, makeSkip(bookId, *reason, bookIt->second));
             continue;
         }
-        if (managed.contains(bookId)) {
+        if (contains(managed, bookId)) {
             continue; // Up to date.
         }
 
         if (input.adoptExisting) {
-            const QString first = joinPath(folderFor(*bookIt), FileNaming::candidateFileNames(*bookIt).value(0));
-            if (existing.contains(first) && !adopted.contains(foldCase(first))) {
+            const std::string first = joinPath(folderFor(bookIt->second), FileNaming::candidateFileNames(bookIt->second).front());
+            if (contains(existing, first) && !contains(adopted, foldCase(first))) {
                 adopted.insert(foldCase(first));
                 SyncAction action;
                 action.type = SyncAction::Type::Update;
@@ -253,15 +261,15 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
                 action.currentPath = first;
                 action.targetPath = first;
                 action.needsTransfer = true;
-                action.book = *bookIt;
-                actions.insert(bookId, action);
+                action.book = bookIt->second;
+                actions.insert_or_assign(bookId, action);
                 continue;
             }
         }
 
-        const QString targetPath = choosePath(*bookIt, folderFor(*bookIt), occupied, QString());
-        if (targetPath.isEmpty()) {
-            actions.insert(bookId, makeSkip(bookId, i18n("no free file name on the device"), *bookIt));
+        const std::string targetPath = choosePath(bookIt->second, folderFor(bookIt->second), occupied, std::string());
+        if (targetPath.empty()) {
+            actions.insert_or_assign(bookId, makeSkip(bookId, i18n("no free file name on the device"), bookIt->second));
             continue;
         }
         occupied.add(targetPath);
@@ -271,15 +279,15 @@ QList<SyncAction> planSync(const SyncPlanInput &input)
         action.bookId = bookId;
         action.targetPath = targetPath;
         action.needsTransfer = true;
-        action.book = *bookIt;
-        actions.insert(bookId, action);
+        action.book = bookIt->second;
+        actions.insert_or_assign(bookId, action);
     }
 
-    QList<SyncAction> plan = removals;
-    for (const QString &bookId : input.selection) {
-        const auto it = actions.constFind(bookId);
+    std::vector<SyncAction> plan = removals;
+    for (const std::string &bookId : input.selection) {
+        const auto it = actions.find(bookId);
         if (it != actions.cend()) {
-            plan.append(*it);
+            plan.push_back(it->second);
         }
     }
     return plan;

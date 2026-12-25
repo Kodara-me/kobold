@@ -77,6 +77,24 @@ empty for them; store series have one and are grouped.
 - Like every change of this specification: a verified backup first, one history batch, undo.
 - Firmware without `SeriesID`: nothing is changed.
 
+### 3.3 Books replaced since the Kobo imported them
+
+Found on 2026-11-01 with the user: when a sync replaces the file of a book the Kobo already
+imported (a new conversion, a changed file in Komga), the firmware keeps the record it made from
+the old file (size, cover, chapters) and does not import the new one.
+
+- At the end of every sync, for each book of the manifest that the Kobo imported, Kobold compares
+  `content.___FileSize` with the size of the file on the Kobo. Nothing differs: nothing is done.
+- A book nobody started (`ReadStatus` 0, no percent read, no bookmark, no shelf): its rows are
+  removed from the database (`content` by `ContentID` and `BookID`, as the deletion of §3.1 does,
+  but the file stays), so that the firmware imports it again from the new file at the next eject,
+  with its new cover and chapters. The history entry is `reimport`.
+- A book with progress, a bookmark or a shelf keeps its record: only `___FileSize` is updated
+  (history entry `fileSize`), so that nothing the user did is lost.
+- A book the Kobo has not imported yet is left alone.
+- Like every change of this specification: a verified backup first, one history batch, undo. Not
+  done by a preview.
+
 ## 4. Backups and history
 
 - Before every change, `KoboReader.sqlite` (and its `-wal` / `-shm` files) is copied to
@@ -98,6 +116,26 @@ empty for them; store series have one and are grouped.
 - Changes are applied in one transaction, after a preview ("12 books will be hidden");
   integrity is checked after writing; on any error the backup is put back.
 - The user is told to eject the Kobo afterwards so that it reloads its library.
+
+### 5.1 A library that is not shown as it is
+
+Found on 2026-12-25 with the user, on a Libra Colour: a Kobo can keep in memory the parts of its
+storage that the computer read, and show them again at the next connection although its firmware
+changed the file since. The computer then sees old pages and new ones mixed in `KoboReader.sqlite`.
+Reading 1.3 GB of other files made the same database whole, without the Kobo doing anything.
+
+- When the size or the date of the database is not the one Kobold last saw on this Kobo (kept in
+  `~/.local/share/kobold/kobo-views/<serial>.json`), Kobold first reads other files of the
+  storage, up to 1.5 GB or 90 seconds, then drops what the computer kept of the database.
+- The database is then used only when its number of pages is the file's, its integrity is right,
+  and its content is not the old one under a new date. Otherwise nothing is read or written, a
+  sync stops before any change, and the message asks to turn the Kobo off, turn it on, and
+  connect it again.
+- When it lasts more than two seconds, the application and the sync say so.
+- The database on the Kobo is opened only to write it: reading is done on a copy, which leaves
+  no `-wal` or `-shm` file on the Kobo.
+- Limit: on a Kobo with little to read, an old view with whole pages, the right size and a
+  valid structure cannot be told from the real one.
 
 ## 6. Application
 

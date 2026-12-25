@@ -1,5 +1,5 @@
 {
-  // CMakePresets.json decides compiler and build folder (GCC: Kirigami needs OpenMP).
+  // CMakePresets.json decides compiler and build folder (GCC).
   "cmake.useCMakePresets": "always",
   "cmake.configureOnOpen": true,
   // clangd reads build/compile_commands.json; the C++ extension's IntelliSense is not used.

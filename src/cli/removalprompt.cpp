@@ -1,27 +1,31 @@
 // SPDX-License-Identifier: MIT
 
 #include "removalprompt.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "console.h"
 
-#include <KLocalizedString>
-
-#include <QLocale>
 
 namespace Kobold::Cli
 {
 
-QHash<QString, bool> askRemovals(const QList<RemovalQuestion> &questions, const HiddenContent &hidden, bool *cancelled)
+std::map<std::string, bool> askRemovals(const std::vector<RemovalQuestion> &questions, const HiddenContent &hidden, bool *cancelled)
 {
     *cancelled = false;
     // One letter per answer, translated with the prompt.
-    const QString removeKey = i18nc("@info answer letter for remove", "r");
-    const QString keepKey = i18nc("@info answer letter for keep", "k");
-    const QString removeAllKey = i18nc("@info answer letter for remove all", "a");
-    const QString keepAllKey = i18nc("@info answer letter for keep all", "l");
-    const QString cancelKey = i18nc("@info answer letter for cancel", "c");
+    const std::string removeKey = i18nc("@info answer letter for remove", "r");
+    const std::string keepKey = i18nc("@info answer letter for keep", "k");
+    const std::string removeAllKey = i18nc("@info answer letter for remove all", "a");
+    const std::string keepAllKey = i18nc("@info answer letter for keep all", "l");
+    const std::string cancelKey = i18nc("@info answer letter for cancel", "c");
 
-    QHash<QString, bool> answers;
+    std::map<std::string, bool> answers;
     std::optional<RemovalQuestion::Case> currentCase;
     std::optional<bool> answerForAll;
     for (const RemovalQuestion &question : questions) {
@@ -44,29 +48,29 @@ QHash<QString, bool> askRemovals(const QList<RemovalQuestion> &questions, const 
             }
         }
         if (answerForAll) {
-            answers.insert(question.bookId, *answerForAll);
+            answers.insert_or_assign(question.bookId, *answerForAll);
             continue;
         }
-        const QString name = hidden.book(question.bookId, question.seriesId, question.label);
-        const QString size = QLocale().formattedDataSize(question.sizeBytes);
-        const QString prompt = question.removeByDefault()
+        const std::string name = hidden.book(question.bookId, question.seriesId, question.label);
+        const std::string size = Text::dataSize(question.sizeBytes);
+        const std::string prompt = question.removeByDefault()
             ? i18n("  %1 (%2) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel? ", name, size)
             : i18n("  %1 (%2) — [r]emove, [K]eep, remove [a]ll, keep a[l]l, [c]ancel? ", name, size);
         for (;;) {
-            const QString answer = readLine(prompt).toLower();
-            if (answer.isEmpty()) {
-                answers.insert(question.bookId, question.removeByDefault());
-            } else if (answer.startsWith(removeKey)) {
-                answers.insert(question.bookId, true);
-            } else if (answer.startsWith(keepKey)) {
-                answers.insert(question.bookId, false);
-            } else if (answer.startsWith(removeAllKey)) {
+            const std::string answer = Text::toLower(readLine(prompt));
+            if (answer.empty()) {
+                answers.insert_or_assign(question.bookId, question.removeByDefault());
+            } else if (answer.starts_with(removeKey)) {
+                answers.insert_or_assign(question.bookId, true);
+            } else if (answer.starts_with(keepKey)) {
+                answers.insert_or_assign(question.bookId, false);
+            } else if (answer.starts_with(removeAllKey)) {
                 answerForAll = true;
-                answers.insert(question.bookId, true);
-            } else if (answer.startsWith(keepAllKey)) {
+                answers.insert_or_assign(question.bookId, true);
+            } else if (answer.starts_with(keepAllKey)) {
                 answerForAll = false;
-                answers.insert(question.bookId, false);
-            } else if (answer.startsWith(cancelKey)) {
+                answers.insert_or_assign(question.bookId, false);
+            } else if (answer.starts_with(cancelKey)) {
                 *cancelled = true;
                 return {};
             } else {

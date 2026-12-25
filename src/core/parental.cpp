@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 
 #include "parental.h"
+#include "base/checksum.h"
+#include "base/containers.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
+#include <regex>
+#include <string>
 
-#include <QCryptographicHash>
-#include <QPasswordDigestor>
-#include <QRandomGenerator>
-#include <QRegularExpression>
+#include <glib.h>
 
 namespace Kobold
 {
@@ -16,48 +18,48 @@ namespace
 {
 constexpr int SaltBytes = 16;
 constexpr int HashBytes = 32;
-const QString Scheme = QStringLiteral("pbkdf2-sha256");
+// Refuses a stored value that would take for ever to check.
+constexpr std::int64_t MaxIterations = 100'000'000;
+const std::string Scheme = "pbkdf2-sha256";
 
-QByteArray derive(const QString &pin, const QByteArray &salt, int iterations)
+std::string derive(const std::string &pin, const std::string &salt, int iterations)
 {
-    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, pin.toUtf8(), salt, iterations, HashBytes);
+    return Checksum::pbkdf2Sha256(pin, salt, iterations, HashBytes);
 }
 }
 
-QString HiddenContent::book(const QString &bookId, const QString &seriesId, const QString &text) const
+std::string HiddenContent::book(const std::string &bookId, const std::string &seriesId, const std::string &text) const
 {
     return hidesBook(bookId, seriesId) ? i18n("a hidden book") : text;
 }
 
-QString HiddenContent::series(const QString &seriesId, const QString &text) const
+std::string HiddenContent::series(const std::string &seriesId, const std::string &text) const
 {
-    return seriesIds.contains(seriesId) ? i18n("a hidden series") : text;
+    return contains(seriesIds, seriesId) ? i18n("a hidden series") : text;
 }
 
-QString foldForComparison(const QString &text)
+std::string foldForComparison(const std::string &text)
 {
-    const QString decomposed = text.normalized(QString::NormalizationForm_KD);
-    QString folded;
-    folded.reserve(decomposed.size());
-    for (const QChar c : decomposed) {
-        if (!c.isMark()) {
-            folded.append(c);
+    std::u32string letters;
+    for (const char32_t character : Text::toCharacters(Text::decomposed(text))) {
+        if (!g_unichar_ismark(character)) {
+            letters += character;
         }
     }
-    return folded.toCaseFolded();
+    return Text::caseFolded(Text::fromCharacters(letters));
 }
 
-QStringList ParentalRules::defaultKeywords()
+StringList ParentalRules::defaultKeywords()
 {
-    return {QStringLiteral("hentai"), QStringLiteral("erotica"), QStringLiteral("erotic"), QStringLiteral("érotique")};
+    return {"hentai", "erotica", "erotic", "érotique"};
 }
 
-bool ParentalRules::genreMatches(const QString &genre) const
+bool ParentalRules::genreMatches(const std::string &genre) const
 {
-    const QString folded = foldForComparison(genre);
-    for (const QString &keyword : keywords) {
-        const QString foldedKeyword = foldForComparison(keyword.trimmed());
-        if (!foldedKeyword.isEmpty() && folded.contains(foldedKeyword)) {
+    const std::string folded = foldForComparison(genre);
+    for (const std::string &keyword : keywords) {
+        const std::string foldedKeyword = foldForComparison(Text::trimmed(keyword));
+        if (!foldedKeyword.empty() && contains(folded, foldedKeyword)) {
             return true;
         }
     }
@@ -72,7 +74,7 @@ bool ParentalRules::isAdult(const KomgaSeries &series) const
     if (ageLimit > 0 && series.ageRating >= ageLimit) {
         return true;
     }
-    for (const QString &genre : series.genres) {
+    for (const std::string &genre : series.genres) {
         if (genreMatches(genre)) {
             return true;
         }
@@ -83,43 +85,40 @@ bool ParentalRules::isAdult(const KomgaSeries &series) const
 namespace ParentalPin
 {
 
-bool isValid(const QString &pin)
+bool isValid(const std::string &pin)
 {
-    static const QRegularExpression pattern(QStringLiteral("^[0-9]{4,8}$"));
-    return pattern.match(pin).hasMatch();
+    return pin.size() >= 4 && pin.size() <= 8 && pin.find_first_not_of("0123456789") == std::string::npos;
 }
 
-QString hash(const QString &pin, const QByteArray &salt, int iterations)
+std::string hash(const std::string &pin, const std::string &salt, int iterations)
 {
-    QByteArray actualSalt = salt;
-    if (actualSalt.isEmpty()) {
-        actualSalt.resize(SaltBytes);
-        QRandomGenerator::system()->generate(actualSalt.begin(), actualSalt.end());
+    std::string actualSalt = salt;
+    if (actualSalt.empty()) {
+        actualSalt = Checksum::randomBytes(SaltBytes);
     }
-    return Scheme + QLatin1Char('$') + QString::number(iterations) + QLatin1Char('$') + QString::fromLatin1(actualSalt.toBase64()) + QLatin1Char('$')
-        + QString::fromLatin1(derive(pin, actualSalt, iterations).toBase64());
+    return Scheme + '$' + std::to_string(iterations) + '$' + Text::base64(actualSalt) + '$'
+        + Text::base64(derive(pin, actualSalt, iterations));
 }
 
-bool verify(const QString &pin, const QString &stored)
+bool verify(const std::string &pin, const std::string &stored)
 {
-    const QStringList parts = stored.split(QLatin1Char('$'));
+    const StringList parts = Text::split(stored, '$');
     if (parts.size() != 4 || parts.at(0) != Scheme) {
         return false;
     }
-    bool ok = false;
-    const int iterations = parts.at(1).toInt(&ok);
-    if (!ok || iterations < 1) {
+    const std::int64_t iterations = Text::toInteger(parts.at(1)).value_or(0);
+    if (iterations < 1 || iterations > MaxIterations) {
         return false;
     }
-    const QByteArray salt = QByteArray::fromBase64(parts.at(2).toLatin1());
-    const QByteArray expected = QByteArray::fromBase64(parts.at(3).toLatin1());
-    const QByteArray actual = derive(pin, salt, iterations);
+    const std::string salt = Text::fromBase64(parts.at(2)).value_or(std::string());
+    const std::string expected = Text::fromBase64(parts.at(3)).value_or(std::string());
+    const std::string actual = derive(pin, salt, int(iterations));
     // Constant-time comparison.
-    if (actual.size() != expected.size()) {
+    if (expected.empty() || actual.size() != expected.size()) {
         return false;
     }
     unsigned char difference = 0;
-    for (qsizetype i = 0; i < actual.size(); ++i) {
+    for (std::size_t i = 0; i < actual.size(); ++i) {
         difference |= static_cast<unsigned char>(actual.at(i) ^ expected.at(i));
     }
     return difference == 0;

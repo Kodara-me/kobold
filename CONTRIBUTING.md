@@ -1,7 +1,7 @@
 # Contributing to Kobold
 
 Thanks for your interest. Kobold is a small project: discussion happens in
-[issues](https://github.com/jstmichel/kobold/issues) before code.
+[issues](https://github.com/Kodara-me/kobold/issues) before code.
 
 ## How work flows: spec-driven development
 
@@ -26,12 +26,13 @@ scripts/check-deps.sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 ```
 
-Every test must pass, offscreen (`QT_QPA_PLATFORM=offscreen`), as in CI.
+Every test must pass, as in CI, which also runs them with the address and undefined behavior
+sanitizers. The tests of the window open it on a virtual display (`xvfb-run`).
 
 Tests never touch real things:
 
 - **Keychain**: every test runs with `KOBOLD_KEYCHAIN=memory` (set by CMake), which keeps API
-  keys in the process.
+  keys in the process; the behavior test uses a fake keyring on a private bus.
 - **Kobos**: tests build fake devices in temporary folders; `KOBOLD_MEDIA_ROOT` limits the
   search for Kobos to such a folder.
 - **Komga and online services**: tests use local fake servers (`KOBOLD_LOOKUP_URL`,
@@ -46,10 +47,11 @@ Tests never touch real things:
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org)
   (`feat:`, `fix:`, `docs:`, `build:`, `ci:`, `test:`, `refactor:`, `chore:`), with a scope
   when it helps (`fix(sync): …`, `feat(app): …`). The body says why.
-- **Style**: C++20 with Qt 6 and KDE Frameworks 6; format with the repository's
-  `.clang-format`. QML follows the surrounding files (Kirigami components, `i18nc` contexts
-  on user-visible strings).
-- **User-visible strings**: wrapped in `i18n`/`i18nc` (C++ and QML). After changing them,
+- **Style**: C++20 without Qt in `src/core/`, `src/services/`, `src/cli/` and `src/app/`,
+  formatted with the repository's `.clang-format`; C17 with GTK 4 and libadwaita in
+  `src/gui/`, in the GNU style of the surrounding files. Rules belong in C++; the C code
+  displays and asks.
+- **User-visible strings**: wrapped in `i18n`/`i18nc` (C++) or `_`/`C_` (C). After changing them,
   run `scripts/update-translations.sh` and complete `po/fr/kobold.po` (no `fuzzy` entries);
   `scripts/update-translations.sh --check` must pass. The test suite checks it too.
 - **Personal data**: no real serial numbers, account ids, server addresses or library titles
@@ -58,4 +60,4 @@ Tests never touch real things:
 ## Pull requests
 
 Keep a pull request to one topic, link its issue, and say which acceptance criteria it
-covers. CI builds and tests every pull request on Arch Linux.
+covers. CI builds and tests every pull request on Fedora and Arch Linux.

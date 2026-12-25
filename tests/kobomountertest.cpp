@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 
 #include "kobomounter.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
+
+#include <string>
+#include <vector>
 #include "settings.h"
 
-#include <QDir>
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
-
 using namespace Kobold;
+using namespace Kobold::Testing;
 
 namespace
 {
@@ -16,34 +19,34 @@ namespace
 class FakeBackend : public VolumeBackend
 {
 public:
-    QList<KoboVolume> list;
-    QString mountRoot;
+    std::vector<KoboVolume> list;
+    std::string mountRoot;
     bool busy = false;
     bool powerOffWorks = true;
-    QStringList calls;
+    StringList calls;
 
-    QList<KoboVolume> volumes() const override
+    std::vector<KoboVolume> volumes() const override
     {
         return list;
     }
 
-    void mount(const QString &udi, Done done) override
+    void mount(const std::string &udi, Done done) override
     {
-        calls.append(QStringLiteral("mount ") + udi);
+        calls.push_back("mount " + udi);
         for (KoboVolume &volume : list) {
             if (volume.udi == udi) {
                 volume.mounted = true;
                 volume.mountPoint = mountRoot;
             }
         }
-        done(true, QString());
+        done(true, std::string());
     }
 
-    void unmount(const QString &udi, Done done) override
+    void unmount(const std::string &udi, Done done) override
     {
-        calls.append(QStringLiteral("unmount ") + udi);
+        calls.push_back("unmount " + udi);
         if (busy) {
-            done(false, QStringLiteral("busy"));
+            done(false, "busy");
             return;
         }
         for (KoboVolume &volume : list) {
@@ -51,127 +54,115 @@ public:
                 volume.mounted = false;
             }
         }
-        done(true, QString());
+        done(true, std::string());
     }
 
-    void powerOff(const QString &udi, Done done) override
+    void powerOff(const std::string &udi, Done done) override
     {
-        calls.append(QStringLiteral("power off ") + udi);
-        done(powerOffWorks, powerOffWorks ? QString() : QStringLiteral("cannot power off"));
+        calls.push_back("power off " + udi);
+        done(powerOffWorks, powerOffWorks ? std::string() : "cannot power off");
     }
 };
 }
 
-class KoboMounterTest : public QObject
+Files::TemporaryFolder m_dir;
+std::unique_ptr<Settings> m_settings;
+FakeBackend m_backend;
+std::string m_kobo;
+
+std::pair<bool, std::string> run(const std::function<void(KoboMounter::Done)> &call)
 {
-    Q_OBJECT
+    std::pair<bool, std::string> result;
+    call([&result](bool ok, const std::string &message) {
+        result = {ok, message};
+    });
+    return result;
+}
 
-private:
-    QTemporaryDir m_dir;
-    std::unique_ptr<Settings> m_settings;
-    FakeBackend m_backend;
-    QString m_kobo;
+SETUP
+{
+    m_kobo = m_dir.filePath("KOBOeReader");
+    Files::createFolders(m_kobo + "/.kobo");
+    writeFile(m_kobo + "/.kobo/version", "N1,1,2,3,4,00000000-0000-0000-0000-000000000386\n");
+    Files::remove(m_dir.filePath("koboldrc"));
+    m_settings = std::make_unique<Settings>(m_dir.filePath("koboldrc"));
+    m_backend = FakeBackend();
+    m_backend.mountRoot = m_kobo;
+    m_backend.list = {KoboVolume{"/org/freedesktop/UDisks2/block_devices/sdb", "AAAA-1111", false, std::string()}};
+}
 
-    std::pair<bool, QString> run(const std::function<void(KoboMounter::Done)> &call)
-    {
-        std::pair<bool, QString> result;
-        call([&result](bool ok, const QString &message) {
-            result = {ok, message};
-        });
-        return result;
-    }
+// MAC 1: a plugged Kobo shows as not mounted; mounting registers it and its UUID.
+TEST(mountsAndRecognizes)
+{
+    KoboMounter mounter(m_settings.get(), &m_backend);
+    EQUAL(mounter.unmounted().size(), 1);
+    CHECK(!mounter.unmounted().front().kobo);
 
-private Q_SLOTS:
-    void init()
-    {
-        m_kobo = m_dir.filePath(QStringLiteral("KOBOeReader"));
-        QDir().mkpath(m_kobo + QStringLiteral("/.kobo"));
-        QFile version(m_kobo + QStringLiteral("/.kobo/version"));
-        QVERIFY(version.open(QIODevice::WriteOnly));
-        version.write("N1,1,2,3,4,00000000-0000-0000-0000-000000000386\n");
-        version.close();
-        QFile::remove(m_dir.filePath(QStringLiteral("koboldrc")));
-        m_settings = std::make_unique<Settings>(KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig));
-        m_backend = FakeBackend();
-        m_backend.mountRoot = m_kobo;
-        m_backend.list = {KoboVolume{QStringLiteral("/org/freedesktop/UDisks2/block_devices/sdb"), QStringLiteral("AAAA-1111"), false, QString()}};
-    }
+    const auto [ok, mountPoint] = run([&](KoboMounter::Done done) {
+        mounter.mount(m_backend.list.front().udi, done);
+    });
+    CHECK(ok);
+    EQUAL(mountPoint, m_kobo);
+    EQUAL(m_settings->koboVolumeUuid("N1"), "AAAA-1111");
+    CHECK(mounter.unmounted().empty());
 
-    // MAC 1: a plugged Kobo shows as not mounted; mounting registers it and its UUID.
-    void mountsAndRecognizes()
-    {
-        KoboMounter mounter(m_settings.get(), &m_backend);
-        QCOMPARE(mounter.unmounted().size(), 1);
-        QVERIFY(!mounter.unmounted().first().kobo);
+    // Unmounted again: recognized by its UUID, under its name.
+    m_backend.list.front().mounted = false;
+    EQUAL(mounter.unmounted().front().kobo->serial, "N1");
+    EQUAL(mounter.unmounted().front().displayName(), "Clara 2E");
+}
 
-        const auto [ok, mountPoint] = run([&](KoboMounter::Done done) {
-            mounter.mount(m_backend.list.first().udi, done);
-        });
-        QVERIFY(ok);
-        QCOMPARE(mountPoint, m_kobo);
-        QCOMPARE(m_settings->koboVolumeUuid(QStringLiteral("N1")), QStringLiteral("AAAA-1111"));
-        QVERIFY(mounter.unmounted().isEmpty());
+// MAC 2: eject unmounts then powers off.
+TEST(ejectUnmountsThenPowersOff)
+{
+    m_backend.list.front().mounted = true;
+    m_backend.list.front().mountPoint = m_kobo;
+    KoboMounter mounter(m_settings.get(), &m_backend);
+    const auto [ok, message] = run([&](KoboMounter::Done done) {
+        mounter.eject(m_kobo, done);
+    });
+    CHECK(ok);
+    CHECK(contains(message, "unplugged"));
+    EQUAL(m_backend.calls, (StringList{"unmount /org/freedesktop/UDisks2/block_devices/sdb",
+                                           "power off /org/freedesktop/UDisks2/block_devices/sdb"}));
+    EQUAL(m_settings->koboVolumeUuid("N1"), "AAAA-1111");
+}
 
-        // Unmounted again: recognized by its UUID, under its name.
-        m_backend.list.first().mounted = false;
-        QCOMPARE(mounter.unmounted().first().kobo->serial, QStringLiteral("N1"));
-        QCOMPARE(mounter.unmounted().first().displayName(), QStringLiteral("Clara 2E"));
-    }
+// MAC 3: a busy Kobo is not forced.
+TEST(busyKoboIsNotForced)
+{
+    m_backend.list.front().mounted = true;
+    m_backend.list.front().mountPoint = m_kobo;
+    m_backend.busy = true;
+    KoboMounter mounter(m_settings.get(), &m_backend);
+    const auto [ok, message] = run([&](KoboMounter::Done done) {
+        mounter.eject(m_kobo, done);
+    });
+    CHECK(!ok);
+    EQUAL(message, "busy");
+    CHECK(!contains(m_backend.calls, "power off /org/freedesktop/UDisks2/block_devices/sdb"));
+}
 
-    // MAC 2: eject unmounts then powers off.
-    void ejectUnmountsThenPowersOff()
-    {
-        m_backend.list.first().mounted = true;
-        m_backend.list.first().mountPoint = m_kobo;
-        KoboMounter mounter(m_settings.get(), &m_backend);
-        const auto [ok, message] = run([&](KoboMounter::Done done) {
-            mounter.eject(m_kobo, done);
-        });
-        QVERIFY(ok);
-        QVERIFY(message.contains(QLatin1String("unplugged")));
-        QCOMPARE(m_backend.calls, (QStringList{QStringLiteral("unmount /org/freedesktop/UDisks2/block_devices/sdb"),
-                                               QStringLiteral("power off /org/freedesktop/UDisks2/block_devices/sdb")}));
-        QCOMPARE(m_settings->koboVolumeUuid(QStringLiteral("N1")), QStringLiteral("AAAA-1111"));
-    }
+TEST(powerOffRefusedStillUnmounts)
+{
+    m_backend.list.front().mounted = true;
+    m_backend.list.front().mountPoint = m_kobo;
+    m_backend.powerOffWorks = false;
+    KoboMounter mounter(m_settings.get(), &m_backend);
+    const auto [ok, message] = run([&](KoboMounter::Done done) {
+        mounter.eject(m_kobo, done);
+    });
+    CHECK(ok);
+    EQUAL(message, "cannot power off");
+}
 
-    // MAC 3: a busy Kobo is not forced.
-    void busyKoboIsNotForced()
-    {
-        m_backend.list.first().mounted = true;
-        m_backend.list.first().mountPoint = m_kobo;
-        m_backend.busy = true;
-        KoboMounter mounter(m_settings.get(), &m_backend);
-        const auto [ok, message] = run([&](KoboMounter::Done done) {
-            mounter.eject(m_kobo, done);
-        });
-        QVERIFY(!ok);
-        QCOMPARE(message, QStringLiteral("busy"));
-        QVERIFY(!m_backend.calls.contains(QStringLiteral("power off /org/freedesktop/UDisks2/block_devices/sdb")));
-    }
+TEST(ejectWithoutKobo)
+{
+    KoboMounter mounter(m_settings.get(), &m_backend);
+    const auto [ok, message] = run([&](KoboMounter::Done done) {
+        mounter.eject(m_dir.filePath("elsewhere"), done);
+    });
+    CHECK(!ok);
+}
 
-    void powerOffRefusedStillUnmounts()
-    {
-        m_backend.list.first().mounted = true;
-        m_backend.list.first().mountPoint = m_kobo;
-        m_backend.powerOffWorks = false;
-        KoboMounter mounter(m_settings.get(), &m_backend);
-        const auto [ok, message] = run([&](KoboMounter::Done done) {
-            mounter.eject(m_kobo, done);
-        });
-        QVERIFY(ok);
-        QCOMPARE(message, QStringLiteral("cannot power off"));
-    }
-
-    void ejectWithoutKobo()
-    {
-        KoboMounter mounter(m_settings.get(), &m_backend);
-        const auto [ok, message] = run([&](KoboMounter::Done done) {
-            mounter.eject(m_dir.filePath(QStringLiteral("elsewhere")), done);
-        });
-        QVERIFY(!ok);
-    }
-};
-
-QTEST_GUILESS_MAIN(KoboMounterTest)
-
-#include "kobomountertest.moc"
+TEST_MAIN

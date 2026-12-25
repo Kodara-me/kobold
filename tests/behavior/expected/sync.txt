@@ -1,0 +1,274 @@
+$ kobold sync --dry-run
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+Planned changes (dry run, nothing modified):
+  + kobold/Manual - Manual.pdf
+  + kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+  + kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub
+  + kobold/Masashi Kishimoto - Naruto 1.kepub.epub
+  + kobold/Masashi Kishimoto - Naruto 2.kepub.epub
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+  Downloading Manual
+  Copying kobold/Manual - Manual.pdf
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Copying kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+  Downloading Jules Verne — L'Île à hélice: une/histoire
+  Converting Jules Verne — L'Île à hélice: une/histoire
+  Copying kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub
+  Downloading Naruto — Naruto 1
+  Converting Naruto — Naruto 1 with KCC (KoC, right to left)
+  Copying kobold/Masashi Kishimoto - Naruto 1.kepub.epub
+  Downloading Naruto — Naruto 2
+  Converting Naruto — Naruto 2 with KCC (KoC, right to left)
+  Copying kobold/Masashi Kishimoto - Naruto 2.kepub.epub
+Added 5, updated 0, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+Added 0, updated 0, removed 0, kept 0, skipped 0, failed 0.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8
+  kobold/Manual - Manual.pdf: 15 bytes, 75e04f18dadd
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt ea15711c5ce6
+  kobold/Masashi Kishimoto - Naruto 2.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf f8c2dd667571, options.txt 75bcdf005d72
+manifest:
+{
+ "books": [
+  {
+   "komgaBookId": "0MANUAL01",
+   "komgaFileHash": "hash-0MANUAL01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 15,
+   "outputSizeBytes": 15,
+   "path": "kobold/Manual - Manual.pdf",
+   "series": "Manual",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/pdf",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE001",
+   "komgaFileHash": "hash-0VERNE001",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1366,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1390,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 362,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO02",
+   "komgaFileHash": "hash-0NARUTO02",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 362,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 2.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 2,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+
+# the Kobo imports a book, which gets its series
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+  Series set for 1 book in the Kobo's library.
+Added 0, updated 0, removed 0, kept 0, skipped 0, failed 0.
+exit code 0
+
+# Komga changes a file and a title
+
+$ kobold sync --dry-run
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+Planned changes (dry run, nothing modified):
+  ~ kobold/Jules Verne - Le Château des Carpathes.kepub.epub (file changed in Komga)
+  > kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub -> kobold/Jules Verne - L'Île à hélice.kepub.epub
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (5 selected book(s))
+  from the followed series Naruto: 2 books
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 5 books from Komga…
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Copying kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+  Renaming kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub to kobold/Jules Verne - L'Île à hélice.kepub.epub
+Added 0, updated 2, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold status
+[ok]      kepubify 4.0.4
+[ok]      SQLite VERSION
+[ok]      Komga URL http://KOMGA
+[ok]      API key stored in the system keychain
+[ok]      Komga reachable, signed in as reader@example.org
+[ok]      Kobo Clara 2E (N00000A000386) at WORK/media/KOBOeReader
+[ok]      kcc-c2e 10.2.0
+[ok]      comic profile KoC (model) for Clara 2E (386)
+Selection of Clara 2E:
+Selection: 5 books
+  from the followed series Naruto: 2 books
+On the Kobo: 5 books placed by Kobold
+Pending sync: none, the Kobo is up to date
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/hidden.json: JSON {"entries": [], "version": 1}
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8
+  kobold/Manual - Manual.pdf: 15 bytes, 75e04f18dadd
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt ea15711c5ce6
+  kobold/Masashi Kishimoto - Naruto 2.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf f8c2dd667571, options.txt 75bcdf005d72
+manifest:
+{
+ "books": [
+  {
+   "komgaBookId": "0MANUAL01",
+   "komgaFileHash": "hash-0MANUAL01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 15,
+   "outputSizeBytes": 15,
+   "path": "kobold/Manual - Manual.pdf",
+   "series": "Manual",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/pdf",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE001",
+   "komgaFileHash": "changed",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1366,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1390,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 362,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO02",
+   "komgaFileHash": "hash-0NARUTO02",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 362,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 2.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 2,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+  file:///mnt/onboard/kobold/Jules Verne - Le Château des Carpathes.kepub.epub | Le Château des Carpathes | Jules Verne | 1 | Jules Verne | 1.0 | true | 0 | 0 | None | 0 | 
+

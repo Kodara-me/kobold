@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "deviceidentity.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+
+#include <string>
 #include "selectionstore.h"
 #include "settings.h"
 
-#include <QDir>
-#include <QFile>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QTest>
-
 using namespace Kobold;
+using namespace Kobold::Testing;
 
 namespace
 {
-DeviceIdentity identity(const QString &serial, int productId)
+DeviceIdentity identity(const std::string &serial, int productId)
 {
     DeviceIdentity result;
     result.ok = true;
@@ -24,125 +24,114 @@ DeviceIdentity identity(const QString &serial, int productId)
 }
 }
 
-class KoboRegistryTest : public QObject
+Files::TemporaryFolder m_dir;
+
+Settings settings()
 {
-    Q_OBJECT
+    return Settings(m_dir.filePath("koboldrc"));
+}
 
-private:
-    QTemporaryDir m_dir;
+SETUP
+{
+    Files::remove(m_dir.filePath("koboldrc"));
+}
 
-    Settings settings()
+// DAC 1
+TEST(registersWithModelNames)
+{
+    Settings config = settings();
+    const KnownKobo clara = config.registerKobo(identity("N00000A000386", 386));
+    const KnownKobo elipsa = config.registerKobo(identity("N00000A000389", 389));
+    const KnownKobo unknown = config.registerKobo(identity("N999", 999));
+    EQUAL(clara.name, "Clara 2E");
+    EQUAL(elipsa.name, "Elipsa 2E");
+    EQUAL(unknown.name, "Kobo N999");
+    EQUAL(elipsa.productId, 389);
+    CHECK(elipsa.lastSeen.isValid());
+
+    EQUAL(config.knownKobos().size(), 3);
+    EQUAL(config.knownKobos().front().name, "Clara 2E");
+}
+
+TEST(sameModelGetsASuffix)
+{
+    Settings config = settings();
+    config.registerKobo(identity("A", 386));
+    EQUAL(config.registerKobo(identity("B", 386)).name, "Clara 2E (2)");
+    EQUAL(config.registerKobo(identity("C", 386)).name, "Clara 2E (3)");
+}
+
+TEST(registeringAgainKeepsTheName)
+{
+    Settings config = settings();
+    config.registerKobo(identity("A", 386));
+    std::string error;
+    CHECK(config.renameKobo("A", "Bedside", &error));
+    const DateTime later = DateTime::now().plusDays(1);
+    const KnownKobo again = config.registerKobo(identity("A", 386), later);
+    EQUAL(again.name, "Bedside");
+    EQUAL(again.lastSeen.toIso(), later.toIso());
+}
+
+// DAC 2
+TEST(renameRules)
+{
+    Settings config = settings();
+    config.registerKobo(identity("CLARA", 386));
+    config.registerKobo(identity("ELIPSA", 389));
+    std::string error;
+    CHECK(config.renameKobo("ELIPSA", "Liseuse", &error));
+    EQUAL(config.findKobo("liseuse")->serial, "ELIPSA");
+    EQUAL(config.findKobo("CLARA")->name, "Clara 2E");
+
+    CHECK(!config.renameKobo("CLARA", "LISEUSE", &error));
+    CHECK(contains(error, "already used"));
+    CHECK(!config.renameKobo("CLARA", "  ", &error));
+    CHECK(!config.renameKobo("CLARA", "a/b", &error));
+    CHECK(!config.renameKobo("NOPE", "x", &error));
+    CHECK(config.renameKobo("ELIPSA", "liseuse", &error));
+    CHECK(!config.findKobo("unknown"));
+}
+
+TEST(comicOverrideAloneIsNotAKnownKobo)
+{
+    Settings config = settings();
+    config.setComicProfileOverride("X", "KoL");
+    CHECK(config.knownKobos().empty());
+}
+
+// DAC 5
+TEST(sharedSelectionSeedsNewKobos)
+{
+    const std::string data = (Files::dataFolder() + "/kobold");
+    Files::removeAll(data);
+    CHECK(Files::createFolders(data));
     {
-        return Settings(KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig));
-    }
-
-private Q_SLOTS:
-    void init()
-    {
-        QFile::remove(m_dir.filePath(QStringLiteral("koboldrc")));
-        KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig)->reparseConfiguration();
-    }
-
-    // DAC 1
-    void registersWithModelNames()
-    {
-        Settings config = settings();
-        const KnownKobo clara = config.registerKobo(identity(QStringLiteral("N00000A000386"), 386));
-        const KnownKobo elipsa = config.registerKobo(identity(QStringLiteral("N00000A000389"), 389));
-        const KnownKobo unknown = config.registerKobo(identity(QStringLiteral("N999"), 999));
-        QCOMPARE(clara.name, QStringLiteral("Clara 2E"));
-        QCOMPARE(elipsa.name, QStringLiteral("Elipsa 2E"));
-        QCOMPARE(unknown.name, QStringLiteral("Kobo N999"));
-        QCOMPARE(elipsa.productId, 389);
-        QVERIFY(elipsa.lastSeen.isValid());
-
-        QCOMPARE(config.knownKobos().size(), 3);
-        QCOMPARE(config.knownKobos().first().name, QStringLiteral("Clara 2E"));
-    }
-
-    void sameModelGetsASuffix()
-    {
-        Settings config = settings();
-        config.registerKobo(identity(QStringLiteral("A"), 386));
-        QCOMPARE(config.registerKobo(identity(QStringLiteral("B"), 386)).name, QStringLiteral("Clara 2E (2)"));
-        QCOMPARE(config.registerKobo(identity(QStringLiteral("C"), 386)).name, QStringLiteral("Clara 2E (3)"));
-    }
-
-    void registeringAgainKeepsTheName()
-    {
-        Settings config = settings();
-        config.registerKobo(identity(QStringLiteral("A"), 386));
-        QString error;
-        QVERIFY(config.renameKobo(QStringLiteral("A"), QStringLiteral("Bedside"), &error));
-        const QDateTime later = QDateTime::currentDateTimeUtc().addDays(1);
-        const KnownKobo again = config.registerKobo(identity(QStringLiteral("A"), 386), later);
-        QCOMPARE(again.name, QStringLiteral("Bedside"));
-        QCOMPARE(again.lastSeen.date(), later.date());
-    }
-
-    // DAC 2
-    void renameRules()
-    {
-        Settings config = settings();
-        config.registerKobo(identity(QStringLiteral("CLARA"), 386));
-        config.registerKobo(identity(QStringLiteral("ELIPSA"), 389));
-        QString error;
-        QVERIFY(config.renameKobo(QStringLiteral("ELIPSA"), QStringLiteral("Liseuse"), &error));
-        QCOMPARE(config.findKobo(QStringLiteral("liseuse"))->serial, QStringLiteral("ELIPSA"));
-        QCOMPARE(config.findKobo(QStringLiteral("CLARA"))->name, QStringLiteral("Clara 2E"));
-
-        QVERIFY(!config.renameKobo(QStringLiteral("CLARA"), QStringLiteral("LISEUSE"), &error));
-        QVERIFY(error.contains(QLatin1String("already used")));
-        QVERIFY(!config.renameKobo(QStringLiteral("CLARA"), QStringLiteral("  "), &error));
-        QVERIFY(!config.renameKobo(QStringLiteral("CLARA"), QStringLiteral("a/b"), &error));
-        QVERIFY(!config.renameKobo(QStringLiteral("NOPE"), QStringLiteral("x"), &error));
-        QVERIFY(config.renameKobo(QStringLiteral("ELIPSA"), QStringLiteral("liseuse"), &error));
-        QVERIFY(!config.findKobo(QStringLiteral("unknown")));
-    }
-
-    void comicOverrideAloneIsNotAKnownKobo()
-    {
-        Settings config = settings();
-        config.setComicProfileOverride(QStringLiteral("X"), QStringLiteral("KoL"));
-        QVERIFY(config.knownKobos().isEmpty());
-    }
-
-    // DAC 5
-    void sharedSelectionSeedsNewKobos()
-    {
-        QStandardPaths::setTestModeEnabled(true);
-        const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        QDir(data).removeRecursively();
-        QVERIFY(QDir().mkpath(data));
-        {
-            SelectionStore shared(SelectionStore::defaultFilePath());
-            QVERIFY(shared.load());
-            shared.add(QStringLiteral("BOOK"));
-            QVERIFY(shared.save());
-        }
-
-        const QString clara = SelectionStore::koboFilePath(QStringLiteral("CLARA"));
-        SelectionStore claraSelection(clara);
-        QVERIFY(claraSelection.load());
-        QCOMPARE(claraSelection.bookIds(), QStringList({QStringLiteral("BOOK")}));
-        claraSelection.add(QStringLiteral("OTHER"));
-        QVERIFY(claraSelection.save());
-
-        // Later changes are per Kobo; the shared file stays as it was.
-        SelectionStore elipsa(SelectionStore::koboFilePath(QStringLiteral("ELIPSA")));
-        QVERIFY(elipsa.load());
-        QCOMPARE(elipsa.bookIds(), QStringList({QStringLiteral("BOOK")}));
         SelectionStore shared(SelectionStore::defaultFilePath());
-        QVERIFY(shared.load());
-        QCOMPARE(shared.bookIds(), QStringList({QStringLiteral("BOOK")}));
-        SelectionStore claraAgain(SelectionStore::koboFilePath(QStringLiteral("CLARA")));
-        QVERIFY(claraAgain.load());
-        QCOMPARE(claraAgain.bookIds().size(), 2);
-
-        QDir(data).removeRecursively();
+        CHECK(shared.load());
+        shared.add("BOOK");
+        CHECK(shared.save());
     }
-};
 
-QTEST_GUILESS_MAIN(KoboRegistryTest)
+    const std::string clara = SelectionStore::koboFilePath("CLARA");
+    SelectionStore claraSelection(clara);
+    CHECK(claraSelection.load());
+    EQUAL(claraSelection.bookIds(), StringList({"BOOK"}));
+    claraSelection.add("OTHER");
+    CHECK(claraSelection.save());
 
-#include "koboregistrytest.moc"
+    // Later changes are per Kobo; the shared file stays as it was.
+    SelectionStore elipsa(SelectionStore::koboFilePath("ELIPSA"));
+    CHECK(elipsa.load());
+    EQUAL(elipsa.bookIds(), StringList({"BOOK"}));
+    SelectionStore shared(SelectionStore::defaultFilePath());
+    CHECK(shared.load());
+    EQUAL(shared.bookIds(), StringList({"BOOK"}));
+    SelectionStore claraAgain(SelectionStore::koboFilePath("CLARA"));
+    CHECK(claraAgain.load());
+    EQUAL(claraAgain.bookIds().size(), 2);
+
+    Files::removeAll(data);
+}
+
+TEST_MAIN

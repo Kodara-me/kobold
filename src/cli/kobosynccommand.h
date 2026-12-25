@@ -2,14 +2,15 @@
 
 #pragma once
 
-#include <QString>
-#include <QStringList>
+#include "base/text.h"
 
-class QNetworkAccessManager;
+#include <string>
+
 
 namespace Kobold
 {
 class ApiKeyStore;
+class HttpClient;
 class Settings;
 }
 
@@ -23,16 +24,16 @@ struct KoboSyncCommandOptions {
     bool deleteOld = false;
     bool deleteKey = false;
     bool yes = false;
-    QString kobo;
-    QString devicePath;
+    std::string kobo;
+    std::string devicePath;
 };
 
 // `kobold kobo-sync status|install|uninstall|reinstall|set-key|reset`
 // (SPEC-KOBO-SYNC.md §7). Returns the exit code.
 int runKoboSyncCommand(Settings *settings,
                        ApiKeyStore *apiKeyStore,
-                       QNetworkAccessManager *network,
-                       const QStringList &arguments,
+                       HttpClient *httpClient,
+                       const StringList &arguments,
                        const KoboSyncCommandOptions &options);
 
 } // namespace Kobold::Cli

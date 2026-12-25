@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelflibrary.h"
+#include "base/checksum.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/json.h"
+#include "base/text.h"
+
+#include <map>
+#include <string>
+#include <vector>
 #include "parental.h"
 #include "shelfcovers.h"
 
-#include <QBuffer>
-#include <QCollator>
-#include <QCryptographicHash>
-#include <QDir>
-#include <QFileInfo>
-#include <QHash>
-#include <QJsonDocument>
 
 #include <algorithm>
 
@@ -19,34 +21,35 @@ namespace Kobold
 
 namespace
 {
-QString metadataHash(const BookMetadata &metadata, const QString &seriesName, const QString &direction)
+std::string metadataHash(const BookMetadata &metadata, const std::string &seriesName, const std::string &direction)
 {
     // Changing what the Kobo shows copies the book again (SPEC-SHELF.md §6).
-    const QString text = metadata.title + QLatin1Char('|') + metadata.authors.join(QLatin1Char(',')) + QLatin1Char('|') + seriesName
-        + QLatin1Char('|') + QString::number(metadata.number.value_or(-1)) + QLatin1Char('|') + direction;
-    return QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha1).toHex().left(8));
+    const std::string text = metadata.title + '|' + Text::join(metadata.authors, ",") + '|' + seriesName
+        + '|' + Text::fromDouble(metadata.number.value_or(-1)) + '|' + direction;
+    return Checksum::sha1(text).substr(0, 8);
 }
 }
 
-QString ShelfLibrary::seriesKey(const QString &name)
+std::string ShelfLibrary::seriesKey(const std::string &name)
 {
-    return QString::fromLatin1(QCryptographicHash::hash(foldForComparison(name.trimmed()).toUtf8(), QCryptographicHash::Sha1).toHex().left(12));
+    return Checksum::sha1(foldForComparison(Text::trimmed(name))).substr(0, 12);
 }
 
-std::optional<std::pair<qint64, qint64>> ShelfLibrary::parseBookId(const QString &id)
+std::optional<std::pair<std::int64_t, std::int64_t>> ShelfLibrary::parseBookId(const std::string &id)
 {
     if (!isShelfId(id)) {
         return std::nullopt;
     }
-    const QStringList parts = id.mid(Prefix.size()).split(QLatin1Char(':'));
-    bool shelfOk = false;
-    bool bookOk = false;
-    const qint64 shelfId = parts.value(0).toLongLong(&shelfOk);
-    const qint64 bookId = parts.value(1).toLongLong(&bookOk);
-    if (parts.size() != 2 || !shelfOk || !bookOk) {
+    const StringList parts = Text::split(id.substr(Prefix.size()), ':');
+    if (parts.size() != 2) {
         return std::nullopt;
     }
-    return std::make_pair(shelfId, bookId);
+    const auto shelfId = Text::toInteger(parts[0]);
+    const auto bookId = Text::toInteger(parts[1]);
+    if (!shelfId || !bookId) {
+        return std::nullopt;
+    }
+    return std::make_pair(*shelfId, *bookId);
 }
 
 ShelfLibrary::ShelfLibrary(ShelfDatabase *database)
@@ -54,17 +57,17 @@ ShelfLibrary::ShelfLibrary(ShelfDatabase *database)
 {
 }
 
-bool ShelfLibrary::isShelfId(const QString &id)
+bool ShelfLibrary::isShelfId(const std::string &id)
 {
-    return id.startsWith(Prefix);
+    return id.starts_with(Prefix);
 }
 
-QString ShelfLibrary::bookId(qint64 shelfId, qint64 bookId)
+std::string ShelfLibrary::bookId(std::int64_t shelfId, std::int64_t bookId)
 {
-    return Prefix + QString::number(shelfId) + QLatin1Char(':') + QString::number(bookId);
+    return std::string(Prefix) + std::to_string(shelfId) + ':' + std::to_string(bookId);
 }
 
-const ShelfLibrary::Cache &ShelfLibrary::cached(qint64 shelfId) const
+const ShelfLibrary::Cache &ShelfLibrary::cached(std::int64_t shelfId) const
 {
     Cache &cache = m_cache[shelfId];
     if (!cache.valid || cache.generation != m_database->generation()) {
@@ -73,54 +76,55 @@ const ShelfLibrary::Cache &ShelfLibrary::cached(qint64 shelfId) const
         cache.series = series(shelfId);
         cache.seriesIndex.clear();
         cache.bookIndex.clear();
-        for (qsizetype i = 0; i < cache.series.size(); ++i) {
-            cache.seriesIndex.insert(cache.series.at(i).id, i);
-            for (qsizetype j = 0; j < cache.series.at(i).books.size(); ++j) {
+        for (std::size_t i = 0; i < cache.series.size(); ++i) {
+            cache.seriesIndex.insert_or_assign(cache.series.at(i).id, i);
+            for (std::size_t j = 0; j < cache.series.at(i).books.size(); ++j) {
                 const ShelfBook &book = cache.series.at(i).books.at(j);
-                cache.bookIndex.insert(bookId(book.shelfId, book.id), {i, j});
+                cache.bookIndex.insert_or_assign(bookId(book.shelfId, book.id), std::pair(i, j));
             }
         }
     }
     return cache;
 }
 
-QList<ShelfSeries> ShelfLibrary::series(qint64 shelfId) const
+std::vector<ShelfSeries> ShelfLibrary::series(std::int64_t shelfId) const
 {
-    QHash<QString, ShelfSeries> byKey;
-    QList<ShelfSeries> oneShots;
-    const QString prefix = Prefix + QString::number(shelfId) + QLatin1Char(':');
+    std::map<std::string, ShelfSeries> byKey;
+    std::vector<ShelfSeries> oneShots;
+    const std::string prefix = std::string(Prefix) + std::to_string(shelfId) + ':';
     for (const ShelfBook &book : m_database->books(shelfId)) {
         if (book.missingSince.isValid()) {
             continue;
         }
         const BookMetadata metadata = book.effective();
-        if (metadata.series.trimmed().isEmpty()) {
-            oneShots.append(ShelfSeries{prefix + QLatin1Char('o') + QString::number(book.id), shelfId, metadata.title, {}, {}, {book}});
+        if (Text::trimmed(metadata.series).empty()) {
+            oneShots.push_back(ShelfSeries{prefix + 'o' + std::to_string(book.id), shelfId, metadata.title, {}, {}, {book}});
             continue;
         }
-        const QString key = seriesKey(metadata.series);
+        const std::string key = seriesKey(metadata.series);
         auto it = byKey.find(key);
         if (it == byKey.end()) {
-            it = byKey.insert(key, ShelfSeries{prefix + QLatin1Char('s') + key, shelfId, metadata.series.trimmed(), key, {}, {}});
+            it = byKey.insert_or_assign(key, ShelfSeries{prefix + 's' + key, shelfId, Text::trimmed(metadata.series), key, {}, {}}).first;
         }
-        it->books.append(book);
+        it->second.books.push_back(book);
     }
     for (const SeriesEdit &edit : m_database->seriesEdits(shelfId)) {
         const auto it = byKey.find(edit.key);
         if (it != byKey.end()) {
-            it->edits = edit.effective();
-            if (!it->edits.name.isEmpty()) {
-                it->name = it->edits.name;
+            it->second.edits = edit.effective();
+            if (!it->second.edits.name.empty()) {
+                it->second.name = it->second.edits.name;
             }
         }
     }
 
-    QCollator collator;
-    collator.setNumericMode(true);
-    collator.setCaseSensitivity(Qt::CaseInsensitive);
-    QList<ShelfSeries> all = byKey.values() + oneShots;
+    std::vector<ShelfSeries> all;
+    for (auto &[key, item] : byKey) {
+        all.push_back(std::move(item));
+    }
+    all.insert(all.end(), oneShots.begin(), oneShots.end());
     for (ShelfSeries &series : all) {
-        std::sort(series.books.begin(), series.books.end(), [&collator](const ShelfBook &a, const ShelfBook &b) {
+        std::sort(series.books.begin(), series.books.end(), [](const ShelfBook &a, const ShelfBook &b) {
             const BookMetadata ma = a.effective();
             const BookMetadata mb = b.effective();
             const double na = ma.number.value_or(1e9);
@@ -128,17 +132,17 @@ QList<ShelfSeries> ShelfLibrary::series(qint64 shelfId) const
             if (na != nb) {
                 return na < nb;
             }
-            return collator.compare(ma.sortTitle.isEmpty() ? ma.title : ma.sortTitle, mb.sortTitle.isEmpty() ? mb.title : mb.sortTitle) < 0;
+            return Text::compareNaturally(ma.sortTitle.empty() ? ma.title : ma.sortTitle, mb.sortTitle.empty() ? mb.title : mb.sortTitle) < 0;
         });
     }
-    std::sort(all.begin(), all.end(), [&collator](const ShelfSeries &a, const ShelfSeries &b) {
-        const QString left = !a.edits.sortName.isEmpty() ? a.edits.sortName
-            : a.key.isEmpty() && !a.books.isEmpty() && !a.books.first().effective().sortTitle.isEmpty() ? a.books.first().effective().sortTitle
+    std::sort(all.begin(), all.end(), [](const ShelfSeries &a, const ShelfSeries &b) {
+        const std::string left = !a.edits.sortName.empty() ? a.edits.sortName
+            : a.key.empty() && !a.books.empty() && !a.books.front().effective().sortTitle.empty() ? a.books.front().effective().sortTitle
                                                                                                          : a.name;
-        const QString right = !b.edits.sortName.isEmpty() ? b.edits.sortName
-            : b.key.isEmpty() && !b.books.isEmpty() && !b.books.first().effective().sortTitle.isEmpty() ? b.books.first().effective().sortTitle
+        const std::string right = !b.edits.sortName.empty() ? b.edits.sortName
+            : b.key.empty() && !b.books.empty() && !b.books.front().effective().sortTitle.empty() ? b.books.front().effective().sortTitle
                                                                                                          : b.name;
-        return collator.compare(left, right) < 0;
+        return Text::compareNaturally(left, right) < 0;
     });
     return all;
 }
@@ -152,16 +156,16 @@ KomgaBook ShelfLibrary::toKomgaBook(const ShelfBook &book, const ShelfSeries &se
     komga.title = metadata.title;
     komga.seriesId = series.id;
     komga.seriesTitle = series.name;
-    komga.libraryId = Prefix + QString::number(book.shelfId);
+    komga.libraryId = std::string(Prefix) + std::to_string(book.shelfId);
     komga.numberSort = metadata.number.value_or(0);
-    for (const QString &author : metadata.authors) {
-        komga.authors.append(KomgaAuthor{author, QStringLiteral("writer")});
+    for (const std::string &author : metadata.authors) {
+        komga.authors.push_back(KomgaAuthor{author, "writer"});
     }
     komga.mediaType = book.mediaType;
     komga.mediaStatus = MediaStatusReady;
-    komga.epubIsKepub = book.path.endsWith(QLatin1String(".kepub.epub"), Qt::CaseInsensitive);
-    const QString direction = !series.edits.readingDirection.isEmpty() ? series.edits.readingDirection : metadata.readingDirection;
-    komga.fileHash = book.fingerprint + QLatin1Char('-') + metadataHash(metadata, series.name, direction);
+    komga.epubIsKepub = Text::endsWithIgnoringCase(book.path, ".kepub.epub");
+    const std::string direction = !series.edits.readingDirection.empty() ? series.edits.readingDirection : metadata.readingDirection;
+    komga.fileHash = book.fingerprint + '-' + metadataHash(metadata, series.name, direction);
     komga.fileLastModified = book.modified;
     komga.sizeBytes = book.size;
     return komga;
@@ -171,79 +175,81 @@ KomgaSeries ShelfLibrary::toKomgaSeries(const ShelfSeries &series) const
 {
     KomgaSeries komga;
     komga.id = series.id;
-    komga.libraryId = Prefix + QString::number(series.shelfId);
+    komga.libraryId = std::string(Prefix) + std::to_string(series.shelfId);
     komga.title = series.name;
     komga.booksCount = int(series.books.size());
     for (const ShelfBook &book : series.books) {
         const BookMetadata metadata = book.effective();
-        if (metadata.readingDirection == QLatin1String("rtl")) {
-            komga.readingDirection = QStringLiteral("RIGHT_TO_LEFT");
+        if (metadata.readingDirection == "rtl") {
+            komga.readingDirection = "RIGHT_TO_LEFT";
         }
         komga.ageRating = std::max(komga.ageRating, metadata.ageRating);
-        for (const QString &genre : metadata.genres) {
-            if (!komga.genres.contains(genre, Qt::CaseInsensitive)) {
-                komga.genres.append(genre);
+        for (const std::string &genre : metadata.genres) {
+            const bool known = std::any_of(komga.genres.begin(), komga.genres.end(), [&genre](const std::string &other) {
+                return Text::equalsIgnoringCase(other, genre);
+            });
+            if (!known) {
+                komga.genres.push_back(genre);
             }
         }
     }
     // What the series editor says wins over what its books say.
-    if (!series.edits.readingDirection.isEmpty()) {
-        komga.readingDirection = series.edits.readingDirection == QLatin1String("rtl") ? QStringLiteral("RIGHT_TO_LEFT") : QStringLiteral("LEFT_TO_RIGHT");
+    if (!series.edits.readingDirection.empty()) {
+        komga.readingDirection = series.edits.readingDirection == "rtl" ? "RIGHT_TO_LEFT" : "LEFT_TO_RIGHT";
     }
     if (series.edits.ageRating >= 0) {
         komga.ageRating = series.edits.ageRating;
     }
-    if (!series.edits.genres.isEmpty()) {
+    if (!series.edits.genres.empty()) {
         komga.genres = series.edits.genres;
     }
     return komga;
 }
 
-std::optional<qint64> ShelfLibrary::shelfOf(const QString &id)
+std::optional<std::int64_t> ShelfLibrary::shelfOf(const std::string &id)
 {
     if (!isShelfId(id)) {
         return std::nullopt;
     }
-    bool ok = false;
-    const qint64 shelfId = id.mid(Prefix.size()).section(QLatin1Char(':'), 0, 0).toLongLong(&ok);
-    return ok ? std::optional<qint64>(shelfId) : std::nullopt;
+    const std::string rest = id.substr(Prefix.size());
+    return Text::toInteger(rest.substr(0, rest.find(':')));
 }
 
-std::optional<ShelfSeries> ShelfLibrary::findSeries(const QString &seriesId) const
+std::optional<ShelfSeries> ShelfLibrary::findSeries(const std::string &seriesId) const
 {
     const auto shelfId = shelfOf(seriesId);
     if (!shelfId) {
         return std::nullopt;
     }
     const Cache &cache = cached(*shelfId);
-    const auto it = cache.seriesIndex.constFind(seriesId);
+    const auto it = cache.seriesIndex.find(seriesId);
     if (it == cache.seriesIndex.cend()) {
         return std::nullopt;
     }
-    return cache.series.at(*it);
+    return cache.series.at(it->second);
 }
 
-std::optional<std::pair<ShelfSeries, ShelfBook>> ShelfLibrary::findBook(const QString &id) const
+std::optional<std::pair<ShelfSeries, ShelfBook>> ShelfLibrary::findBook(const std::string &id) const
 {
     const auto shelfId = shelfOf(id);
     if (!shelfId) {
         return std::nullopt;
     }
     const Cache &cache = cached(*shelfId);
-    const auto it = cache.bookIndex.constFind(id);
+    const auto it = cache.bookIndex.find(id);
     if (it == cache.bookIndex.cend()) {
         return std::nullopt;
     }
-    const ShelfSeries &item = cache.series.at(it->first);
-    return std::make_pair(item, item.books.at(it->second));
+    const ShelfSeries &item = cache.series.at(it->second.first);
+    return std::make_pair(item, item.books.at(it->second.second));
 }
 
-bool ShelfLibrary::handles(const QString &id) const
+bool ShelfLibrary::handles(const std::string &id) const
 {
     return isShelfId(id);
 }
 
-std::optional<KomgaBook> ShelfLibrary::book(const QString &id) const
+std::optional<KomgaBook> ShelfLibrary::book(const std::string &id) const
 {
     const auto found = findBook(id);
     if (!found) {
@@ -252,7 +258,7 @@ std::optional<KomgaBook> ShelfLibrary::book(const QString &id) const
     return toKomgaBook(found->second, found->first);
 }
 
-std::optional<KomgaSeries> ShelfLibrary::series(const QString &seriesId) const
+std::optional<KomgaSeries> ShelfLibrary::series(const std::string &seriesId) const
 {
     const auto found = findSeries(seriesId);
     if (!found) {
@@ -261,34 +267,34 @@ std::optional<KomgaSeries> ShelfLibrary::series(const QString &seriesId) const
     return toKomgaSeries(*found);
 }
 
-QList<KomgaBook> ShelfLibrary::seriesBooks(const QString &seriesId) const
+std::vector<KomgaBook> ShelfLibrary::seriesBooks(const std::string &seriesId) const
 {
-    QList<KomgaBook> books;
+    std::vector<KomgaBook> books;
     if (const auto found = findSeries(seriesId)) {
         for (const ShelfBook &book : found->books) {
-            books.append(toKomgaBook(book, *found));
+            books.push_back(toKomgaBook(book, *found));
         }
     }
     return books;
 }
 
-QString ShelfLibrary::filePath(const QString &id) const
+std::string ShelfLibrary::filePath(const std::string &id) const
 {
     const auto found = findBook(id);
     const auto shelf = found ? m_database->shelf(found->second.shelfId) : std::nullopt;
     if (!shelf) {
         return {};
     }
-    return QDir(shelf->path).filePath(found->second.path);
+    return Files::joined(shelf->path, found->second.path);
 }
 
-QByteArray ShelfLibrary::cover(const QString &id, bool isSeries) const
+std::string ShelfLibrary::cover(const std::string &id, bool isSeries) const
 {
     std::optional<ShelfBook> book;
-    QImage image;
+    Image image;
     if (isSeries) {
-        if (const auto found = findSeries(id); found && !found->books.isEmpty()) {
-            book = found->books.first();
+        if (const auto found = findSeries(id); found && !found->books.empty()) {
+            book = found->books.front();
             image = ShelfCovers::seriesCover(found->edits);
         }
     } else if (const auto found = findBook(id)) {
@@ -298,17 +304,13 @@ QByteArray ShelfLibrary::cover(const QString &id, bool isSeries) const
     if (!shelf) {
         return {};
     }
-    if (image.isNull()) {
+    if (image.isEmpty()) {
         image = ShelfCovers::cover(*book, *shelf);
     }
-    if (image.isNull()) {
+    if (image.isEmpty()) {
         return {};
     }
-    QByteArray bytes;
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    image.save(&buffer, "JPG", 85);
-    return bytes;
+    return image.toJpeg(85);
 }
 
 } // namespace Kobold

@@ -1,0 +1,296 @@
+$ kobold --help
+Utilisation : kobold [options] <commande> [arguments]
+Synchroniser les livres de Komga avec une liseuse Kobo
+
+Commandes :
+  config set-url <url>   Définir l'URL du serveur Komga
+  config set-api-key     Lire la clé d'API Komga sur l'entrée standard et l'enregistrer
+  config show            Afficher la configuration (jamais la clé d'API)
+  config set-profile <p> Définir le profil BD KCC du Kobo connecté (--clear le retire)
+  device                 Afficher le Kobo connecté (nom, modèle, profil, sélection)
+  device list            Lister les Kobo connus
+  device rename <nom>    Renommer un Kobo (--kobo pour choisir lequel)
+  device mount           Monter un Kobo branché mais non monté
+  device eject           Éjecter le Kobo pour qu'il indexe ses livres (--all pour tous)
+  device books           Lister tous les livres du Kobo (--hidden, --visible, --origin, --search)
+  device hide <id>... | show <id>...
+                         Masquer des livres de la bibliothèque du Kobo, ou les réafficher
+  device mark-read <id>... | mark-unread <id>...
+                         Changer l'état de lecture de livres du Kobo
+  device delete <id>...  Supprimer du Kobo des livres Komga et des fichiers (annulable ; pas les livres de la boutique)
+  device history | undo [<lot>]
+                         Lister ou annuler les changements faits aux livres du Kobo
+  device backups | restore <sauvegarde>
+                         Lister ou restaurer les sauvegardes de la base du Kobo
+  select search <texte>  Chercher des livres dans Komga
+  select add <id>...     Ajouter des livres à la sélection
+  select add --series <s> [--volumes <plage>] | --collection <c> | --readlist <l>
+                         Suivre une série, une collection ou une liste de lecture
+  select remove <id>...  Retirer des livres de la sélection
+  select add-file <chemin>...  Ajouter des fichiers de l'ordinateur (EPUB, PDF, CBZ, CBR)
+  select remove-file <chemin>...
+                         Retirer de la sélection des fichiers de l'ordinateur
+  select list            Lister les livres sélectionnés
+  library libraries      Lister les bibliothèques Komga
+  library series [<série>]             Lister les séries, ou les livres de l'une d'elles
+  library collections | collection <c> Lister les collections, ou les livres de l'une d'elles
+  library readlists | readlist <l>     Lister les listes de lecture, ou les livres de l'une d'elles
+  sync                   Copier les livres sélectionnés sur le Kobo et retirer les autres
+  pull-progress          Envoyer la progression de lecture du Kobo à Komga
+  status                 Afficher la configuration, le Kobo et les changements en attente
+  doctor                 Vérifier les dépendances et la configuration
+  kobo-sync status       Afficher le point d'accès de synchronisation Komga d'un Kobo
+  kobo-sync install      Faire pointer le Kobo vers la synchronisation Kobo de Komga (crée sa clé)
+  kobo-sync uninstall    Faire pointer de nouveau le Kobo vers la boutique Kobo
+  kobo-sync reinstall    Réécrire le point d'accès, après une mise à jour du micrologiciel
+  kobo-sync set-key      Changer la clé Komga du Kobo (entrée standard, ou --create)
+  kobo-sync reset        Faire retélécharger tous les livres de Komga au Kobo
+  parental status        Afficher le contrôle parental (enable, disable, set-age, add-keyword, remove-keyword)
+  shelf add <nom> <dossier>  Ajouter une étagère : un dossier de livres hors de Komga, scanné par Kobold
+  shelf scan [<étagère>] Scanner les étagères (livres nouveaux, modifiés, absents)
+  shelf list | series [<étagère>] | books <série> | show <livre ou série>
+                         Parcourir les étagères (aussi : remove, rename)
+  shelf edit <livre ou série>... --set <champ>=<valeur> --unset <champ>
+                         Modifier les métadonnées ; plusieurs livres partagent série, auteurs, genres, âge...
+  shelf lookup <livre ou série>  Chercher les métadonnées en ligne (Open Library, Google Books, ComicVine)
+  shelf export <fichier> | import <fichier>  Déplacer les modifications vers un autre ordinateur
+  shelf create-library [<dossier>]  Créer un dossier Bibliothèque Kobold (dans Documents) comme étagère
+  shelf set-comicvine-key  Lire la clé d'API ComicVine sur l'entrée standard et l'enregistrer
+
+Options :
+  -h, --help                 Afficher cette aide.
+  -v, --version              Afficher la version.
+  --author                   Afficher qui a écrit Kobold.
+  --license                  Afficher la licence.
+  --no-check                 config set-api-key : enregistrer la clé sans la
+                             vérifier auprès de Komga.
+  --clear                    config set-profile : retirer le profil BD imposé
+                             au Kobo.
+  --device <path>            Utiliser le Kobo monté à <path> au lieu de le
+                             détecter.
+  --verbose                  Afficher les messages de débogage.
+  --dry-run                  sync, pull-progress, kobo-sync : afficher les
+                             changements prévus sans rien modifier.
+  --force-url-change         sync : accepter un Kobo synchronisé auparavant
+                             depuis un autre serveur Komga.
+  --library <library>        library, select search : ne considérer que la
+                             bibliothèque Komga <library> (identifiant ou nom).
+  --series <series>          select add/remove : suivre ou ne plus suivre la
+                             série <series> (identifiant ou nom).
+  --collection <collection>  select add/remove : suivre ou ne plus suivre la
+                             collection <collection>.
+  --readlist <readlist>      select add/remove : suivre ou ne plus suivre la
+                             liste de lecture <readlist>.
+  --volumes <range>          select add --series : seulement les tomes de
+                             <range>, par exemple 1-10 ou 1-3,7,10-.
+  --kobo <kobo>              Le Kobo à utiliser, par nom ou numéro de série
+                             (voir kobold device list).
+  --key-from-stdin           kobo-sync install : lire la clé Komga du Kobo sur
+                             l'entrée standard.
+  --create                   kobo-sync set-key : créer une nouvelle clé Komga
+                             au lieu d'en lire une.
+  --delete-old               kobo-sync set-key : supprimer l'ancienne clé dans
+                             Komga.
+  --delete-key               kobo-sync uninstall : supprimer aussi la clé du
+                             Kobo dans Komga.
+  --yes                      sync, kobo-sync reset, device
+                             hide/show/undo/restore : répondre à chaque
+                             question par défaut.
+  --remove-deselected        sync : retirer sans demander les livres sortis de
+                             la sélection.
+  --remove-missing           sync : retirer sans demander les livres que leur
+                             bibliothèque (Komga ou une étagère) n'a plus.
+  --eject                    sync : éjecter ensuite le Kobo si la
+                             synchronisation l'a modifié.
+  --unlock                   Demander le NIP parental et afficher le contenu
+                             adulte.
+  --reset-pin                parental disable : oublier un NIP perdu.
+  --hidden                   device books : seulement les livres masqués.
+  --visible                  device books : seulement les livres affichés sur
+                             le Kobo.
+  --origin <origin>          device books : seulement les livres de <origine> :
+                             store, komga, kobold ou other.
+  --search <text>            device books : seulement les livres dont le titre,
+                             l'auteur ou la série contient <texte>.
+  --set <field=value>        shelf edit : définir <champ>=<valeur> (à répéter
+                             pour plusieurs champs).
+  --unset <field>            shelf edit : effacer la valeur manuelle de
+                             <champ>, pour revenir à la source suivante.
+  --pick <n>                 shelf lookup : utiliser le résultat <n> (1 est le
+                             premier).
+  --fields <fields>          shelf lookup : appliquer ces champs (séparés par
+                             des virgules, ou all).
+  --all                      sync, pull-progress : exécuter pour chaque Kobo
+                             connecté.
+
+Arguments :
+  command                    Commande à exécuter, voir ci-dessus.
+exit code 0
+
+$ kobold config show
+URL de Komga :          http://localhost:25600
+Dossier des livres :    kobold
+Délai de conversion :   300 s
+Clé d'API :             non définie (kobold config set-api-key)
+exit code 0
+
+$ kobold config set-url ftp://komga
+stderr: kobold: error: URL de Komga « ftp://komga » non valable : attendu http(s)://hôte[:port][/chemin]
+exit code 2
+
+$ kobold config set-url http://user:secret@komga
+stderr: kobold: error: URL de Komga « http://user:secret@komga » non valable : identifiants, requête et fragment ne sont pas permis
+exit code 2
+
+$ kobold config set-url HTTP://KOMGA/
+URL de Komga définie à http://KOMGA
+exit code 0
+
+$ kobold config set-api-key <<< 'wrong\n'
+stderr: kobold: error: la clé d'API a été refusée par http://KOMGA ; elle n'a pas été enregistrée
+exit code 4
+
+$ kobold config set-api-key <<< '\n'
+stderr: kobold: error: aucune clé d'API lue sur l'entrée standard
+exit code 2
+
+$ kobold config set-api-key <<< ' test-api-key \n'
+Clé d'API enregistrée dans le trousseau du système.
+Connecté à http://KOMGA en tant que reader@example.org.
+exit code 0
+
+$ kobold config show
+URL de Komga :          http://KOMGA
+Dossier des livres :    kobold
+Délai de conversion :   300 s
+Clé d'API :             enregistrée dans le trousseau du système
+exit code 0
+
+$ kobold config
+stderr: kobold: error: action manquante, attendu : set-url, set-api-key, show ou set-profile
+exit code 2
+
+$ kobold config bogus
+stderr: kobold: error: action « bogus » inconnue, attendu : set-url, set-api-key, show ou set-profile
+exit code 2
+
+$ kobold bogus
+stderr: kobold: error: commande « bogus » inconnue ; voir kobold --help
+exit code 2
+
+$ kobold --bogus
+stderr: kobold: Option « bogus » inconnue.
+exit code 1
+
+$ kobold --all status
+stderr: kobold: error: --all ne s'applique qu'à sync, pull-progress et device eject
+exit code 2
+
+koboldrc:
+[Komga]
+  Url=http://KOMGA
+
+keyring:
+  {"server": "kobold", "type": "plaintext", "user": "komga-api-key", "xdg:schema": "org.qt.keychain"}: test-api-key
+
+$ kobold library series
+Remarque : pas de marques de sélection (aucun Kobo connu pour l'instant ; branchez-en un, ou indiquez --device <chemin>)
+  0SVERNE        Jules Verne [Romans]                    2 livres
+  0SMANUAL       Manual [Romans]                         1 livre
+  0SNARUTO       Naruto [Manga]                          3 livres
+  0SADULT        Secret [Manga]                          1 livre
+exit code 0
+
+$ kobold select add --series Naruto --volumes 1-2
+Sélection de Clara 2E :
+Suivi de série Naruto : 2 livres (tomes 1-2).
+Sélection effective : 2 livres.
+exit code 0
+
+$ kobold select add 0VERNE001
+Sélection de Clara 2E :
+Ajouté : Jules Verne — Le Château des Carpathes (EPUB)
+exit code 0
+
+$ kobold select list
+Sélection de Clara 2E :
+Séries :
+  0SNARUTO       Naruto                        tomes 1-2       2 livres
+Collections :
+  (aucun)
+Listes de lecture :
+  (aucun)
+Livres :
+  0VERNE001      EPUB   Jules Verne — Le Château des Carpathes
+Sélection effective : 3 livres.
+exit code 0
+
+$ kobold sync
+Kobo : Clara 2E (N00000A000386)
+Point de montage : WORK/media/KOBOeReader
+Komga : http://KOMGA (3 livre(s) sélectionné(s))
+  par le suivi de série Naruto : 2 livres
+BD : KCC 10.2.0, profil KoC pour Clara 2E (386)
+  Récupération des métadonnées de 3 livres depuis Komga…
+  Téléchargement de Jules Verne — Le Château des Carpathes
+  Conversion de Jules Verne — Le Château des Carpathes
+  Copie de kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+  Téléchargement de Naruto — Naruto 1
+  Conversion de Naruto — Naruto 1 avec KCC (KoC, de droite à gauche)
+  Copie de kobold/Masashi Kishimoto - Naruto 1.kepub.epub
+  Téléchargement de Naruto — Naruto 2
+  Conversion de Naruto — Naruto 2 avec KCC (KoC, de droite à gauche)
+  Copie de kobold/Masashi Kishimoto - Naruto 2.kepub.epub
+Ajoutés : 3, mis à jour : 0, retirés : 0, gardés : 0, ignorés : 0, échecs : 0.
+Éjectez le Kobo pour qu'il indexe les changements.
+exit code 0
+
+$ kobold select remove 0VERNE001
+Sélection de Clara 2E :
+1 livre retiré de la sélection.
+exit code 0
+
+$ kobold sync
+Kobo : Clara 2E (N00000A000386)
+Point de montage : WORK/media/KOBOeReader
+Komga : http://KOMGA (2 livre(s) sélectionné(s))
+  par le suivi de série Naruto : 2 livres
+BD : KCC 10.2.0, profil KoC pour Clara 2E (386)
+  Récupération des métadonnées de 3 livres depuis Komga…
+  Ignoré Jules Verne — Le Château des Carpathes : laissé sur le Kobo pour l'instant
+Laissés sur le Kobo pour l'instant (indiquez --remove-deselected ou --remove-missing pour les retirer) :
+  Jules Verne — Le Château des Carpathes
+Ajoutés : 0, mis à jour : 0, retirés : 0, gardés : 0, ignorés : 0, échecs : 0.
+exit code 0
+
+$ kobold doctor
+[ok]      kepubify 4.0.4
+[ok]      SQLite VERSION
+[ok]      URL de Komga : http://KOMGA
+[ok]      Clé d'API enregistrée dans le trousseau du système
+[ok]      Komga accessible, connecté en tant que reader@example.org
+[ok]      Kobo Clara 2E (N00000A000386) à WORK/media/KOBOeReader
+[ok]      kcc-c2e 10.2.0
+[ok]      profil BD KoC (model) pour Clara 2E (386)
+exit code 0
+
+$ kobold status
+[ok]      kepubify 4.0.4
+[ok]      SQLite VERSION
+[ok]      URL de Komga : http://KOMGA
+[ok]      Clé d'API enregistrée dans le trousseau du système
+[ok]      Komga accessible, connecté en tant que reader@example.org
+[ok]      Kobo Clara 2E (N00000A000386) à WORK/media/KOBOeReader
+[ok]      kcc-c2e 10.2.0
+[ok]      profil BD KoC (model) pour Clara 2E (386)
+Sélection de Clara 2E :
+Sélection : 2 livres
+  par le suivi de série Naruto : 2 livres
+Sur le Kobo : 3 livres placés par Kobold
+Synchronisation en attente : 0 à ajouter, 0 à mettre à jour, 1 à retirer (kobold sync --dry-run pour le détail)
+exit code 0
+
+$ kobold device books
+0 livre, 0 masqué(s)
+exit code 0
+

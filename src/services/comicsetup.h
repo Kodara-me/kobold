@@ -3,12 +3,13 @@
 #pragma once
 
 #include "deviceidentity.h"
+#include "base/eventloop.h"
 
-#include <QString>
+#include <string>
 
 #include <functional>
+#include <memory>
 
-class QObject;
 
 namespace Kobold
 {
@@ -24,18 +25,20 @@ struct ComicSetup {
     DeviceIdentity identity;
     ComicProfileChoice choice;
     // Set when kcc-c2e was found and works; child of the parent given to prepareComics.
-    ComicConverter *converter = nullptr;
-    QString kccVersion;
+    // Null when comics cannot be converted.
+    std::shared_ptr<ComicConverter> converter;
+    std::string kccVersion;
     // Profile to convert with; empty when comics are skipped.
-    QString profile;
+    std::string profile;
     // Why comics are skipped, when profile is empty.
-    QString unavailableReason;
+    std::string unavailableReason;
 };
 
-// Reads the device identity, resolves the profile and probes kcc-c2e.
-void prepareComics(Settings *settings, const QString &deviceRoot, QObject *parent, std::function<void(const ComicSetup &)> done);
+// Reads the device identity, resolves the profile and probes kcc-c2e; done is called once, unless
+// owner is destroyed before.
+void prepareComics(const Lifetime &owner, Settings *settings, const std::string &deviceRoot, std::function<void(const ComicSetup &)> done);
 
 // "Clara 2E (386)", "unknown model (999)" or "unknown model".
-QString modelDescription(const DeviceIdentity &identity);
+std::string modelDescription(const DeviceIdentity &identity);
 
 } // namespace Kobold

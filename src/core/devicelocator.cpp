@@ -1,33 +1,29 @@
 // SPDX-License-Identifier: MIT
 
 #include "devicelocator.h"
-#include "logging.h"
+#include "udisks.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
-#ifdef KOBOLD_HAVE_SOLID
-#include <Solid/Device>
-#include <Solid/StorageAccess>
-#include <Solid/StorageVolume>
-#endif
+#include <string>
+#include <vector>
+#include "base/logging.h"
 
-#include <QDir>
-#include <QFileInfo>
-#include <QStorageInfo>
 
-#ifdef Q_OS_UNIX
 #include <pwd.h>
 #include <unistd.h>
-#endif
 
 namespace Kobold::DeviceLocator
 {
 
-bool isKoboRoot(const QString &path)
+bool isKoboRoot(const std::string &path)
 {
-    return !path.isEmpty() && QFileInfo(QDir(path).filePath(QStringLiteral(".kobo/KoboReader.sqlite"))).isFile();
+    return !path.empty() && Files::isFile(Files::joined(path, ".kobo/KoboReader.sqlite"));
 }
 
-Result fromPath(const QString &path)
+Result fromPath(const std::string &path)
 {
     Result result;
     if (!isKoboRoot(path)) {
@@ -35,102 +31,84 @@ Result fromPath(const QString &path)
         return result;
     }
     result.status = Result::Status::Found;
-    result.mountPoint = QFileInfo(path).canonicalFilePath();
+    result.mountPoint = Files::canonical(path);
     result.candidates = {result.mountPoint};
     return result;
 }
 
-Result fromCandidates(const QStringList &mountPoints)
+Result fromCandidates(const StringList &mountPoints)
 {
     Result result;
-    for (const QString &mountPoint : mountPoints) {
+    for (const std::string &mountPoint : mountPoints) {
         if (!isKoboRoot(mountPoint)) {
             continue;
         }
-        const QString canonical = QFileInfo(mountPoint).canonicalFilePath();
-        if (!result.candidates.contains(canonical)) {
-            result.candidates.append(canonical);
+        const std::string canonical = Files::canonical(mountPoint);
+        if (!contains(result.candidates, canonical)) {
+            result.candidates.push_back(canonical);
         }
     }
 
-    if (result.candidates.isEmpty()) {
+    if (result.candidates.empty()) {
         result.errorString = i18n("no Kobo found; plug it in and unlock it, or pass --device <path>");
     } else if (result.candidates.size() > 1) {
         result.status = Result::Status::Ambiguous;
-        result.errorString = i18n("several Kobo devices found (%1); pass --device <path>", result.candidates.join(QLatin1String(", ")));
+        result.errorString = i18n("several Kobo devices found (%1); pass --device <path>", Text::join(result.candidates, ", "));
     } else {
         result.status = Result::Status::Found;
-        result.mountPoint = result.candidates.first();
+        result.mountPoint = result.candidates.front();
     }
     return result;
 }
 
-QStringList solidCandidates()
+StringList mountedCandidates()
 {
-    QStringList mountPoints;
-#ifdef KOBOLD_HAVE_SOLID
-    const QList<Solid::Device> devices = Solid::Device::listFromType(Solid::DeviceInterface::StorageAccess);
-    for (const Solid::Device &device : devices) {
-        const auto *access = device.as<Solid::StorageAccess>();
-        const auto *volume = device.as<Solid::StorageVolume>();
-        if (access && volume && access->isAccessible() && volume->label() == VolumeLabel) {
-            qCDebug(KOBOLD_DEVICE) << "Solid volume" << device.udi() << "mounted at" << access->filePath();
-            mountPoints.append(access->filePath());
+    StringList mountPoints;
+    for (const UDisks::Volume &volume : UDisks::volumesLabelled(VolumeLabel)) {
+        if (!volume.mountPoint.empty()) {
+            Log::debug(Log::Category::Device, "volume %1 mounted at %2", volume.objectPath, volume.mountPoint);
+            mountPoints.push_back(volume.mountPoint);
         }
-    }
-#else
-    // Without Solid every volume is already mounted (a drive letter on Windows).
-    const QList<QStorageInfo> volumes = QStorageInfo::mountedVolumes();
-    for (const QStorageInfo &volume : volumes) {
-        if (volume.isValid() && volume.isReady() && volume.name() == VolumeLabel) {
-            qCDebug(KOBOLD_DEVICE) << "Volume" << volume.device() << "mounted at" << volume.rootPath();
-            mountPoints.append(volume.rootPath());
-        }
-    }
-#endif
-    return mountPoints;
-}
-
-QStringList directoryCandidates(const QString &mediaRoot)
-{
-    QStringList mountPoints;
-    const QDir root(mediaRoot);
-    const QStringList entries = root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-    for (const QString &entry : entries) {
-        mountPoints.append(root.filePath(entry));
     }
     return mountPoints;
 }
 
-QString defaultMediaRoot()
+StringList directoryCandidates(const std::string &mediaRoot)
 {
-    if (qEnvironmentVariableIsSet("KOBOLD_MEDIA_ROOT")) {
-        return qEnvironmentVariable("KOBOLD_MEDIA_ROOT");
+    StringList mountPoints;
+    for (const std::string &entry : Files::entries(mediaRoot, {.files = false, .folders = true, .hidden = false})) {
+        mountPoints.push_back(Files::joined(mediaRoot, entry));
     }
-#ifdef Q_OS_UNIX
+    return mountPoints;
+}
+
+std::string defaultMediaRoot()
+{
+    if (Files::environmentIsSet("KOBOLD_MEDIA_ROOT")) {
+        return Files::environment("KOBOLD_MEDIA_ROOT");
+    }
     const passwd *user = getpwuid(getuid());
-    return user ? QStringLiteral("/run/media/") + QString::fromLocal8Bit(user->pw_name) : QString();
-#else
-    return {};
-#endif
+    return user ? "/run/media/" + std::string(user->pw_name) : std::string();
 }
 
-QStringList connected()
+StringList connected()
 {
-    QStringList candidates = qEnvironmentVariableIsSet("KOBOLD_MEDIA_ROOT") ? QStringList() : solidCandidates();
-    const QString mediaRoot = defaultMediaRoot();
-    if (!mediaRoot.isEmpty()) {
-        candidates += directoryCandidates(mediaRoot);
+    StringList candidates = Files::environmentIsSet("KOBOLD_MEDIA_ROOT") ? StringList() : mountedCandidates();
+    const std::string mediaRoot = defaultMediaRoot();
+    if (!mediaRoot.empty()) {
+        const StringList folders = directoryCandidates(mediaRoot);
+        candidates.insert(candidates.end(), folders.begin(), folders.end());
     }
     return fromCandidates(candidates).candidates;
 }
 
 Result locate()
 {
-    QStringList candidates = qEnvironmentVariableIsSet("KOBOLD_MEDIA_ROOT") ? QStringList() : solidCandidates();
-    const QString mediaRoot = defaultMediaRoot();
-    if (!mediaRoot.isEmpty()) {
-        candidates += directoryCandidates(mediaRoot);
+    StringList candidates = Files::environmentIsSet("KOBOLD_MEDIA_ROOT") ? StringList() : mountedCandidates();
+    const std::string mediaRoot = defaultMediaRoot();
+    if (!mediaRoot.empty()) {
+        const StringList folders = directoryCandidates(mediaRoot);
+        candidates.insert(candidates.end(), folders.begin(), folders.end());
     }
     return fromCandidates(candidates);
 }

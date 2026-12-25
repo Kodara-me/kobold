@@ -2,10 +2,10 @@
 
 #pragma once
 
-#include <QJsonObject>
-#include <QString>
-#include <QStringList>
+#include "base/json.h"
+#include "base/text.h"
 
+#include <string>
 #include <optional>
 
 namespace Kobold
@@ -15,47 +15,47 @@ namespace Kobold
 // Each fromJson returns std::nullopt when the object has no "id".
 
 struct KomgaLibrary {
-    QString id;
-    QString name;
+    std::string id;
+    std::string name;
 
-    static std::optional<KomgaLibrary> fromJson(const QJsonObject &object);
+    static std::optional<KomgaLibrary> fromJson(const Json &object);
 };
 
 struct KomgaSeries {
-    QString id;
-    QString libraryId;
-    QString title;
+    std::string id;
+    std::string libraryId;
+    std::string title;
     int booksCount = 0;
     // metadata.readingDirection: LEFT_TO_RIGHT, RIGHT_TO_LEFT, VERTICAL, WEBTOON or empty.
-    QString readingDirection;
+    std::string readingDirection;
     // metadata.ageRating, -1 when not set; metadata.genres (SPEC-PARENTAL.md §2).
     int ageRating = -1;
-    QStringList genres;
+    StringList genres;
 
     bool isRightToLeft() const
     {
-        return readingDirection == QLatin1String("RIGHT_TO_LEFT");
+        return readingDirection == "RIGHT_TO_LEFT";
     }
 
-    static std::optional<KomgaSeries> fromJson(const QJsonObject &object);
+    static std::optional<KomgaSeries> fromJson(const Json &object);
 };
 
 struct KomgaCollection {
-    QString id;
-    QString name;
+    std::string id;
+    std::string name;
     bool ordered = false;
-    QStringList seriesIds;
+    StringList seriesIds;
 
-    static std::optional<KomgaCollection> fromJson(const QJsonObject &object);
+    static std::optional<KomgaCollection> fromJson(const Json &object);
 };
 
 struct KomgaReadList {
-    QString id;
-    QString name;
+    std::string id;
+    std::string name;
     bool ordered = false;
-    QStringList bookIds;
+    StringList bookIds;
 
-    static std::optional<KomgaReadList> fromJson(const QJsonObject &object);
+    static std::optional<KomgaReadList> fromJson(const Json &object);
 };
 
 } // namespace Kobold

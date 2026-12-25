@@ -1,192 +1,171 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfdatabase.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
+
+#include <string>
 #include "shelfscanner.h"
 
-#include <KZip>
-
-#include <QDir>
-#include <QFile>
-#include <QSignalSpy>
-#include <QTemporaryDir>
-#include <QTest>
-
 using namespace Kobold;
+using namespace Kobold::Testing;
 
 namespace
 {
-void writeCbz(const QString &path, const QByteArray &comicInfo = QByteArray())
+void writeCbz(const std::string &path, const std::string &comicInfo = std::string())
 {
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    KZip zip(path);
-    if (!zip.open(QIODevice::WriteOnly)) {
-        qFatal("cannot write the fixture");
+    Files::createFolders(Files::parentOf(path));
+    ZipWriter zip(path);
+    if (!comicInfo.empty()) {
+        zip.add("ComicInfo.xml", comicInfo);
     }
-    if (!comicInfo.isEmpty()) {
-        zip.writeFile(QStringLiteral("ComicInfo.xml"), comicInfo);
-    }
-    zip.writeFile(QStringLiteral("page1.txt"), path.toUtf8());
+    zip.add("page1.txt", path);
     zip.close();
 }
 
-void writePlain(const QString &path, const QByteArray &content)
+void writePlain(const std::string &path, const std::string &content)
 {
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile file(path);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(content);
-    }
+    Files::createFolders(Files::parentOf(path));
+    writeFile(path, content);
 }
 }
 
-class ShelfScannerTest : public QObject
+std::unique_ptr<Files::TemporaryFolder> m_dir;
+std::unique_ptr<ShelfDatabase> m_database;
+std::int64_t m_shelf = 0;
+
+std::string folder()
 {
-    Q_OBJECT
+    return m_dir->filePath("share");
+}
 
-private:
-    std::unique_ptr<QTemporaryDir> m_dir;
-    std::unique_ptr<ShelfDatabase> m_database;
-    qint64 m_shelf = 0;
+ShelfScanReport scan(int forgetAfterDays = ShelfScanner::DefaultForgetAfterDays)
+{
+    ShelfScanner scanner(m_database.get());
+    std::optional<ShelfScanReport> finished;
+    scanner.finished.connect([&finished](const ShelfScanReport &report) {
+        finished = report;
+    });
+    scanner.scan(m_shelf, forgetAfterDays);
+    WAIT_FOR(finished);
+    return *finished;
+}
 
-    QString folder() const
-    {
-        return m_dir->filePath(QStringLiteral("share"));
-    }
-
-    ShelfScanReport scan(int forgetAfterDays = ShelfScanner::DefaultForgetAfterDays)
-    {
-        ShelfScanner scanner(m_database.get());
-        QSignalSpy finished(&scanner, &ShelfScanner::finished);
-        scanner.scan(m_shelf, forgetAfterDays);
-        if (!finished.wait(20000)) {
-            return {};
+std::optional<ShelfBook> bookAt(const std::string &path)
+{
+    for (const ShelfBook &book : m_database->books(m_shelf)) {
+        if (book.path == path) {
+            return book;
         }
-        return finished.first().first().value<ShelfScanReport>();
     }
+    return std::nullopt;
+}
 
-    std::optional<ShelfBook> bookAt(const QString &path) const
-    {
-        for (const ShelfBook &book : m_database->books(m_shelf)) {
-            if (book.path == path) {
-                return book;
-            }
-        }
-        return std::nullopt;
-    }
+SETUP
+{
+    m_dir = std::make_unique<Files::TemporaryFolder>();
+    Files::createFolders(folder());
+    writeCbz(folder() + "/Naruto/Naruto - Tome 03.cbz");
+    writeCbz(folder() + "/Naruto/Naruto - Tome 04.cbz");
+    writeCbz(folder() + "/Divers/Bonus.cbz", "<ComicInfo><Series>Extras</Series><Number>2</Number></ComicInfo>");
+    writeCbz(folder() + "/Divers/Croquis.cbz");
+    writePlain(folder() + "/notes.txt", "not a book");
+    m_database = std::make_unique<ShelfDatabase>(m_dir->filePath("shelves.sqlite"));
+    std::string error;
+    CHECK_WITH(m_database->open(&error), error);
+    const auto shelf = m_database->addShelf("Share", folder(), &error);
+    CHECK_WITH(shelf, error);
+    m_shelf = shelf->id;
+}
 
-private Q_SLOTS:
-    void initTestCase()
-    {
-        qRegisterMetaType<ShelfScanReport>();
-    }
+CLEANUP
+{
+    m_database.reset();
+    m_dir.reset();
+}
 
-    void init()
-    {
-        m_dir = std::make_unique<QTemporaryDir>();
-        QDir().mkpath(folder());
-        writeCbz(folder() + QStringLiteral("/Naruto/Naruto - Tome 03.cbz"));
-        writeCbz(folder() + QStringLiteral("/Naruto/Naruto - Tome 04.cbz"));
-        writeCbz(folder() + QStringLiteral("/Divers/Bonus.cbz"), "<ComicInfo><Series>Extras</Series><Number>2</Number></ComicInfo>");
-        writeCbz(folder() + QStringLiteral("/Divers/Croquis.cbz"));
-        writePlain(folder() + QStringLiteral("/notes.txt"), "not a book");
-        m_database = std::make_unique<ShelfDatabase>(m_dir->filePath(QStringLiteral("shelves.sqlite")));
-        QString error;
-        QVERIFY2(m_database->open(&error), qPrintable(error));
-        const auto shelf = m_database->addShelf(QStringLiteral("Share"), folder(), &error);
-        QVERIFY2(shelf, qPrintable(error));
-        m_shelf = shelf->id;
-    }
+// SHAC 1, 2: books and metadata from the folder; the folder is never written.
+TEST(scansTheFolder)
+{
+    const DateTime before = Files::modified(folder() + "/Naruto");
+    const ShelfScanReport report = scan();
+    CHECK(report.ok);
+    EQUAL(report.added, 4);
+    EQUAL(m_database->books(m_shelf).size(), 4);
 
-    void cleanup()
-    {
-        m_database.reset();
-        m_dir.reset();
-    }
+    const auto naruto = bookAt("Naruto/Naruto - Tome 03.cbz");
+    CHECK(naruto);
+    EQUAL(naruto->metadata.series, "Naruto");
+    EQUAL(naruto->metadata.number, 3.0);
+    EQUAL(naruto->mediaType, "application/zip");
 
-    // SHAC 1, 2: books and metadata from the folder; the folder is never written.
-    void scansTheFolder()
-    {
-        const QDateTime before = QFileInfo(folder() + QStringLiteral("/Naruto")).lastModified();
-        const ShelfScanReport report = scan();
-        QVERIFY(report.ok);
-        QCOMPARE(report.added, 4);
-        QCOMPARE(m_database->books(m_shelf).size(), 4);
+    // Embedded metadata wins; a file in a folder with numbers keeps the folder series.
+    EQUAL(bookAt("Divers/Bonus.cbz")->metadata.series, "Extras");
+    EQUAL(bookAt("Divers/Croquis.cbz")->metadata.series, "Divers");
+    EQUAL(Files::modified(folder() + "/Naruto"), before);
+    CHECK(!Files::exists(folder() + "/.kobold"));
+}
 
-        const auto naruto = bookAt(QStringLiteral("Naruto/Naruto - Tome 03.cbz"));
-        QVERIFY(naruto);
-        QCOMPARE(naruto->metadata.series, QStringLiteral("Naruto"));
-        QCOMPARE(naruto->metadata.number, 3.0);
-        QCOMPARE(naruto->mediaType, QStringLiteral("application/zip"));
+TEST(folderWithoutNumbersHoldsOneShots)
+{
+    writeCbz(folder() + "/Gifts/A Present.cbz");
+    writeCbz(folder() + "/Gifts/Another One.cbz");
+    scan();
+    CHECK(bookAt("Gifts/A Present.cbz")->metadata.series.empty());
+}
 
-        // Embedded metadata wins; a file in a folder with numbers keeps the folder series.
-        QCOMPARE(bookAt(QStringLiteral("Divers/Bonus.cbz"))->metadata.series, QStringLiteral("Extras"));
-        QCOMPARE(bookAt(QStringLiteral("Divers/Croquis.cbz"))->metadata.series, QStringLiteral("Divers"));
-        QCOMPARE(QFileInfo(folder() + QStringLiteral("/Naruto")).lastModified(), before);
-        QVERIFY(!QFile::exists(folder() + QStringLiteral("/.kobold")));
-    }
+// SHAC 4: a rescan reads only what changed; a renamed file keeps its id.
+TEST(rescanIsIncremental)
+{
+    scan();
+    const std::int64_t id = bookAt("Naruto/Naruto - Tome 04.cbz")->id;
+    writeCbz(folder() + "/Naruto/Naruto - Tome 05.cbz");
+    CHECK(Files::rename(folder() + "/Naruto/Naruto - Tome 04.cbz", folder() + "/Naruto/Naruto T04.cbz"));
 
-    void folderWithoutNumbersHoldsOneShots()
-    {
-        writeCbz(folder() + QStringLiteral("/Gifts/A Present.cbz"));
-        writeCbz(folder() + QStringLiteral("/Gifts/Another One.cbz"));
-        scan();
-        QVERIFY(bookAt(QStringLiteral("Gifts/A Present.cbz"))->metadata.series.isEmpty());
-    }
+    const ShelfScanReport report = scan();
+    EQUAL(report.added, 1);
+    EQUAL(report.moved, 1);
+    EQUAL(report.updated, 0);
+    EQUAL(report.unchanged, 3);
+    EQUAL(bookAt("Naruto/Naruto T04.cbz")->id, id);
+}
 
-    // SHAC 4: a rescan reads only what changed; a renamed file keeps its id.
-    void rescanIsIncremental()
-    {
-        scan();
-        const qint64 id = bookAt(QStringLiteral("Naruto/Naruto - Tome 04.cbz"))->id;
-        writeCbz(folder() + QStringLiteral("/Naruto/Naruto - Tome 05.cbz"));
-        QVERIFY(QFile::rename(folder() + QStringLiteral("/Naruto/Naruto - Tome 04.cbz"), folder() + QStringLiteral("/Naruto/Naruto T04.cbz")));
+TEST(missingFilesAreMarkedThenForgotten)
+{
+    scan();
+    CHECK(Files::remove(folder() + "/Divers/Croquis.cbz"));
+    ShelfScanReport report = scan();
+    EQUAL(report.missing, 1);
+    CHECK(bookAt("Divers/Croquis.cbz")->missingSince.isValid());
 
-        const ShelfScanReport report = scan();
-        QCOMPARE(report.added, 1);
-        QCOMPARE(report.moved, 1);
-        QCOMPARE(report.updated, 0);
-        QCOMPARE(report.unchanged, 3);
-        QCOMPARE(bookAt(QStringLiteral("Naruto/Naruto T04.cbz"))->id, id);
-    }
+    report = scan(0);
+    EQUAL(report.forgotten, 1);
+    CHECK(!bookAt("Divers/Croquis.cbz"));
+}
 
-    void missingFilesAreMarkedThenForgotten()
-    {
-        scan();
-        QVERIFY(QFile::remove(folder() + QStringLiteral("/Divers/Croquis.cbz")));
-        ShelfScanReport report = scan();
-        QCOMPARE(report.missing, 1);
-        QVERIFY(bookAt(QStringLiteral("Divers/Croquis.cbz"))->missingSince.isValid());
+// SHAC 8: an unmounted share changes nothing.
+TEST(unavailableFolderChangesNothing)
+{
+    scan();
+    CHECK(Files::rename(folder(), folder() + "-away"));
+    const ShelfScanReport report = scan(0);
+    CHECK(!report.ok);
+    CHECK(report.unavailable);
+    EQUAL(m_database->books(m_shelf).size(), 4);
+}
 
-        report = scan(0);
-        QCOMPARE(report.forgotten, 1);
-        QVERIFY(!bookAt(QStringLiteral("Divers/Croquis.cbz")));
-    }
+TEST(shelvesAreManaged)
+{
+    std::string error;
+    CHECK(!m_database->addShelf("Share", folder(), &error));
+    CHECK(!m_database->addShelf("Other", m_dir->filePath("none"), &error));
+    CHECK(m_database->renameShelf(m_shelf, "Network", &error));
+    EQUAL(m_database->shelf(m_shelf)->name, "Network");
+    scan();
+    CHECK(m_database->removeShelf(m_shelf));
+    CHECK(m_database->books(m_shelf).empty());
+    CHECK(Files::exists(folder() + "/Naruto/Naruto - Tome 03.cbz"));
+}
 
-    // SHAC 8: an unmounted share changes nothing.
-    void unavailableFolderChangesNothing()
-    {
-        scan();
-        QVERIFY(QDir(folder()).rename(folder(), folder() + QStringLiteral("-away")));
-        const ShelfScanReport report = scan(0);
-        QVERIFY(!report.ok);
-        QVERIFY(report.unavailable);
-        QCOMPARE(m_database->books(m_shelf).size(), 4);
-    }
-
-    void shelvesAreManaged()
-    {
-        QString error;
-        QVERIFY(!m_database->addShelf(QStringLiteral("Share"), folder(), &error));
-        QVERIFY(!m_database->addShelf(QStringLiteral("Other"), m_dir->filePath(QStringLiteral("none")), &error));
-        QVERIFY(m_database->renameShelf(m_shelf, QStringLiteral("Network"), &error));
-        QCOMPARE(m_database->shelf(m_shelf)->name, QStringLiteral("Network"));
-        scan();
-        QVERIFY(m_database->removeShelf(m_shelf));
-        QVERIFY(m_database->books(m_shelf).isEmpty());
-        QVERIFY(QFile::exists(folder() + QStringLiteral("/Naruto/Naruto - Tome 03.cbz")));
-    }
-};
-
-QTEST_GUILESS_MAIN(ShelfScannerTest)
-
-#include "shelfscannertest.moc"
+TEST_MAIN

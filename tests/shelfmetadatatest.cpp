@@ -1,34 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfcovers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/png.h"
+#include "support/testfiles.h"
+
+#include <string>
 #include "shelfmetadata.h"
 
-#include <KZip>
-
-#include <QBuffer>
-#include <QImage>
-#include <QPainter>
-#include <QPdfWriter>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QTest>
-
 using namespace Kobold;
+using namespace Kobold::Testing;
 
 namespace
 {
-QByteArray png(const QColor &color)
-{
-    QImage image(8, 12, QImage::Format_RGB32);
-    image.fill(color);
-    QByteArray bytes;
-    QBuffer buffer(&bytes);
-    buffer.open(QIODevice::WriteOnly);
-    image.save(&buffer, "PNG");
-    return bytes;
-}
-
-const QByteArray Opf = "<?xml version=\"1.0\"?>\n"
+const std::string Opf = "<?xml version=\"1.0\"?>\n"
     "<package xmlns=\"http://www.idpf.org/2007/opf\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:opf=\"http://www.idpf.org/2007/opf\" version=\"2.0\">\n"
     "  <metadata>\n"
     "    <dc:title>Le Griffon Noir</dc:title>\n"
@@ -50,7 +36,7 @@ const QByteArray Opf = "<?xml version=\"1.0\"?>\n"
     "  </manifest>\n"
     "</package>";
 
-const QByteArray ComicInfo = "<?xml version=\"1.0\"?>\n"
+const std::string ComicInfo = "<?xml version=\"1.0\"?>\n"
     "<ComicInfo>\n"
     "  <Series>Naruto</Series>\n"
     "  <Number>3</Number>\n"
@@ -64,179 +50,170 @@ const QByteArray ComicInfo = "<?xml version=\"1.0\"?>\n"
     "</ComicInfo>";
 }
 
-class ShelfMetadataTest : public QObject
+// One page with a black square; readers rebuild the missing table of its objects.
+const std::string Pdf = "%PDF-1.4\n"
+    "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 4 0 R >>\nendobj\n"
+    "4 0 obj\n<< /Length 18 >>\nstream\n50 50 100 100 re f\nendstream\nendobj\n"
+    "5 0 obj\n<< /Title (Meeting Notes) >>\nendobj\n"
+    "trailer\n<< /Root 1 0 R /Info 5 0 R /Size 6 >>\n%%EOF\n";
+
+Files::TemporaryFolder m_dir;
+
+// SHAC 3.
+TEST(readsEpub)
 {
-    Q_OBJECT
+    const std::string path = m_dir.filePath("griffon.epub");
+    ZipWriter zip(path);
+    zip.add("mimetype", "application/epub+zip");
+    zip.add("META-INF/container.xml",
+                  "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>");
+    zip.add("OEBPS/content.opf", Opf);
+    zip.add("OEBPS/images/cover.png", png(Red));
+    zip.close();
 
-private:
-    QTemporaryDir m_dir;
+    const BookMetadata metadata = ShelfMetadata::readEmbedded(path);
+    EQUAL(metadata.title, "Le Griffon Noir");
+    EQUAL(metadata.authors, StringList{"Jane Author"});
+    EQUAL(metadata.series, "Les Griffons");
+    EQUAL(metadata.number, 2.0);
+    EQUAL(metadata.publisher, "Pygmalion");
+    EQUAL(metadata.genres, (StringList{"Fantasy", "Adventure"}));
+    EQUAL(metadata.summary, "A story.");
+    EQUAL(metadata.releaseDate, Date(2021, 1, 13));
+    EQUAL(metadata.isbn, "9782756434308");
 
-private Q_SLOTS:
-    // SHAC 3.
-    void readsEpub()
-    {
-        const QString path = m_dir.filePath(QStringLiteral("griffon.epub"));
-        KZip zip(path);
-        QVERIFY(zip.open(QIODevice::WriteOnly));
-        zip.writeFile(QStringLiteral("mimetype"), "application/epub+zip");
-        zip.writeFile(QStringLiteral("META-INF/container.xml"),
-                      "<container><rootfiles><rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/></rootfiles></container>");
-        zip.writeFile(QStringLiteral("OEBPS/content.opf"), Opf);
-        zip.writeFile(QStringLiteral("OEBPS/images/cover.png"), png(Qt::red));
-        zip.close();
+    const Image cover = ShelfMetadata::readCover(path);
+    CHECK(!cover.isEmpty());
+    CHECK(shows(cover, Red));
+}
 
-        const BookMetadata metadata = ShelfMetadata::readEmbedded(path);
-        QCOMPARE(metadata.title, QStringLiteral("Le Griffon Noir"));
-        QCOMPARE(metadata.authors, QStringList{QStringLiteral("Jane Author")});
-        QCOMPARE(metadata.series, QStringLiteral("Les Griffons"));
-        QCOMPARE(metadata.number, 2.0);
-        QCOMPARE(metadata.publisher, QStringLiteral("Pygmalion"));
-        QCOMPARE(metadata.genres, (QStringList{QStringLiteral("Fantasy"), QStringLiteral("Adventure")}));
-        QCOMPARE(metadata.summary, QStringLiteral("A story."));
-        QCOMPARE(metadata.releaseDate, QDate(2021, 1, 13));
-        QCOMPARE(metadata.isbn, QStringLiteral("9782756434308"));
+// Covers are cached and survive the file going away.
+TEST(coversAreCached)
+{
+    const std::string folder = m_dir.filePath("shelf");
+    Files::createFolders(folder);
+    ZipWriter zip(folder + "/comic.cbz");
+    zip.add("01.png", png(Yellow));
+    zip.close();
 
-        const QImage cover = ShelfMetadata::readCover(path);
-        QVERIFY(!cover.isNull());
-        QCOMPARE(cover.pixelColor(0, 0), QColor(Qt::red));
+    Shelf shelf{1, "S", folder, {}};
+    ShelfBook book;
+    book.id = 42;
+    book.path = "comic.cbz";
+    book.modified = Files::modified(folder + "/comic.cbz");
+    ShelfCovers::forget(42);
+    CHECK(!ShelfCovers::cover(book, shelf).isEmpty());
+    CHECK(Files::exists(ShelfCovers::cachePath(42)));
+    CHECK(Files::remove(folder + "/comic.cbz"));
+    CHECK(!ShelfCovers::cover(book, shelf).isEmpty());
+    ShelfCovers::forget(42);
+}
+
+TEST(readsEpub3Collections)
+{
+    const BookMetadata metadata = ShelfMetadata::parseOpf("<package><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n"
+"            <dc:title>Book</dc:title><dc:creator id=\"c1\">A</dc:creator><meta refines=\"#c1\" property=\"role\">aut</meta>\n"
+"            <dc:creator id=\"c2\">B</dc:creator><meta refines=\"#c2\" property=\"role\">trl</meta>\n"
+"            <meta property=\"belongs-to-collection\" id=\"s1\">Saga</meta><meta refines=\"#s1\" property=\"group-position\">4</meta>\n"
+"            </metadata></package>");
+    EQUAL(metadata.series, "Saga");
+    EQUAL(metadata.number, 4.0);
+    EQUAL(metadata.authors, StringList{"A"});
+}
+
+// SHAC 2.
+TEST(readsComicInfo)
+{
+    const std::string path = m_dir.filePath("naruto.cbz");
+    ZipWriter zip(path);
+    zip.add("ComicInfo.xml", ComicInfo);
+    zip.add("page10.png", png(Blue));
+    zip.add("page2.png", png(Green));
+    zip.close();
+
+    const BookMetadata metadata = ShelfMetadata::readEmbedded(path);
+    EQUAL(metadata.series, "Naruto");
+    EQUAL(metadata.number, 3.0);
+    EQUAL(metadata.authors, StringList{"Masashi Kishimoto"});
+    EQUAL(metadata.genres, (StringList{"Action", "Shonen"}));
+    EQUAL(metadata.ageRating, 13);
+    EQUAL(metadata.readingDirection, "rtl");
+    EQUAL(metadata.releaseDate, Date(2002, 1, 1));
+    // Natural order: page2 before page10.
+    CHECK(shows(ShelfMetadata::readCover(path), Green));
+}
+
+TEST(ageRatings)
+{
+    const struct {
+        const char *label;
+        std::string rating;
+        int age;
+    } rows[] = {
+        {"adults", "Adults Only 18+", 18},
+        {"r18", "R18+", 18},
+        {"mature", "Mature 17+", 17},
+        {"ma15", "MA15+", 15},
+        {"teen", "Teen", 13},
+        {"everyone10", "Everyone 10+", 10},
+        {"everyone", "Everyone", 0},
+        {"unknown", "Unknown", -1},
+    };
+    for (const auto &[label, rating, age] : rows) {
+        currentCase() = label;
+        EQUAL(ShelfMetadata::ageFromRating(rating), age);
     }
+}
 
-    // Covers are cached and survive the file going away.
-    void coversAreCached()
-    {
-        QStandardPaths::setTestModeEnabled(true);
-        const QString folder = m_dir.filePath(QStringLiteral("shelf"));
-        QDir().mkpath(folder);
-        KZip zip(folder + QStringLiteral("/comic.cbz"));
-        QVERIFY(zip.open(QIODevice::WriteOnly));
-        zip.writeFile(QStringLiteral("01.png"), png(Qt::yellow));
-        zip.close();
+TEST(readsPdf)
+{
+    const std::string path = m_dir.filePath("notes.pdf");
+    writeFile(path, Pdf);
+    EQUAL(ShelfMetadata::readEmbedded(path).title, "Meeting Notes");
+    CHECK(!ShelfMetadata::readCover(path).isEmpty());
+}
 
-        Shelf shelf{1, QStringLiteral("S"), folder, {}};
-        ShelfBook book;
-        book.id = 42;
-        book.path = QStringLiteral("comic.cbz");
-        book.modified = QFileInfo(folder + QStringLiteral("/comic.cbz")).lastModified().toUTC();
-        ShelfCovers::forget(42);
-        QVERIFY(!ShelfCovers::cover(book, shelf).isNull());
-        QVERIFY(QFile::exists(ShelfCovers::cachePath(42)));
-        QVERIFY(QFile::remove(folder + QStringLiteral("/comic.cbz")));
-        QVERIFY(!ShelfCovers::cover(book, shelf).isNull());
-        ShelfCovers::forget(42);
-    }
-
-    void readsEpub3Collections()
-    {
-        const BookMetadata metadata = ShelfMetadata::parseOpf("<package><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n"
-    "            <dc:title>Book</dc:title><dc:creator id=\"c1\">A</dc:creator><meta refines=\"#c1\" property=\"role\">aut</meta>\n"
-    "            <dc:creator id=\"c2\">B</dc:creator><meta refines=\"#c2\" property=\"role\">trl</meta>\n"
-    "            <meta property=\"belongs-to-collection\" id=\"s1\">Saga</meta><meta refines=\"#s1\" property=\"group-position\">4</meta>\n"
-    "            </metadata></package>");
-        QCOMPARE(metadata.series, QStringLiteral("Saga"));
-        QCOMPARE(metadata.number, 4.0);
-        QCOMPARE(metadata.authors, QStringList{QStringLiteral("A")});
-    }
-
-    // SHAC 2.
-    void readsComicInfo()
-    {
-        const QString path = m_dir.filePath(QStringLiteral("naruto.cbz"));
-        KZip zip(path);
-        QVERIFY(zip.open(QIODevice::WriteOnly));
-        zip.writeFile(QStringLiteral("ComicInfo.xml"), ComicInfo);
-        zip.writeFile(QStringLiteral("page10.png"), png(Qt::blue));
-        zip.writeFile(QStringLiteral("page2.png"), png(Qt::green));
-        zip.close();
-
-        const BookMetadata metadata = ShelfMetadata::readEmbedded(path);
-        QCOMPARE(metadata.series, QStringLiteral("Naruto"));
-        QCOMPARE(metadata.number, 3.0);
-        QCOMPARE(metadata.authors, QStringList{QStringLiteral("Masashi Kishimoto")});
-        QCOMPARE(metadata.genres, (QStringList{QStringLiteral("Action"), QStringLiteral("Shonen")}));
-        QCOMPARE(metadata.ageRating, 13);
-        QCOMPARE(metadata.readingDirection, QStringLiteral("rtl"));
-        QCOMPARE(metadata.releaseDate, QDate(2002, 1, 1));
-        // Natural order: page2 before page10.
-        QCOMPARE(ShelfMetadata::readCover(path).pixelColor(0, 0), QColor(Qt::green));
-    }
-
-    void ageRatings_data()
-    {
-        QTest::addColumn<QString>("rating");
-        QTest::addColumn<int>("age");
-        QTest::newRow("adults") << QStringLiteral("Adults Only 18+") << 18;
-        QTest::newRow("r18") << QStringLiteral("R18+") << 18;
-        QTest::newRow("mature") << QStringLiteral("Mature 17+") << 17;
-        QTest::newRow("ma15") << QStringLiteral("MA15+") << 15;
-        QTest::newRow("teen") << QStringLiteral("Teen") << 13;
-        QTest::newRow("everyone10") << QStringLiteral("Everyone 10+") << 10;
-        QTest::newRow("everyone") << QStringLiteral("Everyone") << 0;
-        QTest::newRow("unknown") << QStringLiteral("Unknown") << -1;
-    }
-
-    void ageRatings()
-    {
-        QFETCH(QString, rating);
-        QFETCH(int, age);
-        QCOMPARE(ShelfMetadata::ageFromRating(rating), age);
-    }
-
-    void readsPdf()
-    {
-        const QString path = m_dir.filePath(QStringLiteral("notes.pdf"));
-        {
-            QPdfWriter writer(path);
-            writer.setTitle(QStringLiteral("Meeting Notes"));
-            QPainter painter(&writer);
-            painter.fillRect(QRect(0, 0, 200, 200), Qt::black);
-        }
-        QCOMPARE(ShelfMetadata::readEmbedded(path).title, QStringLiteral("Meeting Notes"));
-        QVERIFY(!ShelfMetadata::readCover(path).isNull());
-    }
-
-    // SHAC 2: names when the file carries nothing.
-    void names_data()
-    {
-        QTest::addColumn<QString>("path");
-        QTest::addColumn<QString>("series");
-        QTest::addColumn<double>("number");
-        QTest::addColumn<QString>("title");
-        QTest::newRow("folder and tome") << QStringLiteral("Naruto/Naruto - Tome 03.cbz") << QStringLiteral("Naruto") << 3.0 << QStringLiteral("Naruto - Tome 03");
-        QTest::newRow("vol") << QStringLiteral("Akira/Akira Vol. 2.cbr") << QStringLiteral("Akira") << 2.0 << QStringLiteral("Akira Vol. 2");
-        QTest::newRow("hash") << QStringLiteral("Batman/Batman #12.cbz") << QStringLiteral("Batman") << 12.0 << QStringLiteral("Batman #12");
-        QTest::newRow("t") << QStringLiteral("Asterix/Asterix_T05.cbz") << QStringLiteral("Asterix") << 5.0 << QStringLiteral("Asterix T05");
-        QTest::newRow("root with volume") << QStringLiteral("Kaamelott - Tome 4.cbz") << QStringLiteral("Kaamelott") << 4.0 << QStringLiteral("Kaamelott - Tome 4");
-        QTest::newRow("root one-shot") << QStringLiteral("A Gift.epub") << QString() << -1.0 << QStringLiteral("A Gift");
-        QTest::newRow("dots") << QStringLiteral("Some.Book.Title.epub") << QString() << -1.0 << QStringLiteral("Some Book Title");
-    }
-
-    void names()
-    {
-        QFETCH(QString, path);
-        QFETCH(QString, series);
-        QFETCH(double, number);
-        QFETCH(QString, title);
+// SHAC 2: names when the file carries nothing.
+TEST(names)
+{
+    const struct {
+        const char *label;
+        std::string path;
+        std::string series;
+        double number;
+        std::string title;
+    } rows[] = {
+        {"folder and tome", "Naruto/Naruto - Tome 03.cbz", "Naruto", 3.0, "Naruto - Tome 03"},
+        {"vol", "Akira/Akira Vol. 2.cbr", "Akira", 2.0, "Akira Vol. 2"},
+        {"hash", "Batman/Batman #12.cbz", "Batman", 12.0, "Batman #12"},
+        {"t", "Asterix/Asterix_T05.cbz", "Asterix", 5.0, "Asterix T05"},
+        {"root with volume", "Kaamelott - Tome 4.cbz", "Kaamelott", 4.0, "Kaamelott - Tome 4"},
+        {"root one-shot", "A Gift.epub", std::string(), -1.0, "A Gift"},
+        {"dots", "Some.Book.Title.epub", std::string(), -1.0, "Some Book Title"},
+    };
+    for (const auto &[label, path, series, number, title] : rows) {
+        currentCase() = label;
         const BookMetadata metadata = ShelfMetadata::fromNames(path);
-        QCOMPARE(metadata.series, series);
-        QCOMPARE(metadata.title, title);
-        QCOMPARE(metadata.number.value_or(-1.0), number);
+        EQUAL(metadata.series, series);
+        EQUAL(metadata.title, title);
+        EQUAL(metadata.number.value_or(-1.0), number);
     }
+}
 
-    void mergePrefersPrimary()
-    {
-        BookMetadata embedded;
-        embedded.title = QStringLiteral("Embedded");
-        BookMetadata names;
-        names.title = QStringLiteral("Name");
-        names.series = QStringLiteral("Series");
-        names.number = 3;
-        const BookMetadata merged = ShelfMetadata::merge(embedded, names);
-        QCOMPARE(merged.title, QStringLiteral("Embedded"));
-        QCOMPARE(merged.series, QStringLiteral("Series"));
-        QCOMPARE(merged.number, 3.0);
-    }
-};
+TEST(mergePrefersPrimary)
+{
+    BookMetadata embedded;
+    embedded.title = "Embedded";
+    BookMetadata names;
+    names.title = "Name";
+    names.series = "Series";
+    names.number = 3;
+    const BookMetadata merged = ShelfMetadata::merge(embedded, names);
+    EQUAL(merged.title, "Embedded");
+    EQUAL(merged.series, "Series");
+    EQUAL(merged.number, 3.0);
+}
 
-QTEST_MAIN(ShelfMetadataTest)
-
-#include "shelfmetadatatest.moc"
+TEST_MAIN

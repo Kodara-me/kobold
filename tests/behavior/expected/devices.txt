@@ -1,0 +1,136 @@
+$ kobold device
+stderr: kobold: error: no Kobo found; plug it in and unlock it, or pass --device <path>
+exit code 3
+
+$ kobold device
+WORK/media/KOBOeReader
+  Name:      Clara 2E
+  Serial:    N00000A000386
+  Model:     Clara 2E (386)
+  Comics:    KoC (model)
+  Selection: 0 book(s), 0 followed group(s)
+exit code 0
+
+$ kobold device
+stderr: kobold: error: several Kobo devices connected; pass --kobo <name> or --all (known Kobos: "Clara 2E")
+exit code 3
+
+$ kobold device list
+Clara 2E          N00000A000386
+    model Clara 2E (386), comics KoC (model)
+    WORK/media/KOBOeReader; selection: 0 book(s), 0 followed group(s)
+Libra Colour      N00000B000390
+    model Libra Colour (390), comics KoLC (model)
+    WORK/media/Second; selection: 0 book(s), 0 followed group(s)
+exit code 0
+
+$ kobold device rename Bedside --kobo clara 2e
+Kobo N00000A000386 renamed from "Clara 2E" to "Bedside".
+exit code 0
+
+$ kobold device rename bedside --kobo N00000B000390
+stderr: kobold: error: the name "bedside" is already used by the Kobo N00000A000386
+exit code 2
+
+$ kobold device rename a/b --kobo Bedside
+stderr: kobold: error: invalid Kobo name "a/b"
+exit code 2
+
+$ kobold select add 0VERNE001 --kobo Bedside
+Selection of Bedside:
+Added: Jules Verne — Le Château des Carpathes (EPUB)
+exit code 0
+
+$ kobold select add 0NARUTO01 --kobo Libra Colour
+Selection of Libra Colour:
+Added: Naruto — Naruto 1 (CBZ)
+exit code 0
+
+$ kobold select add 0NARUTO01
+stderr: kobold: error: several Kobo devices; pass --kobo <name> (known Kobos: "Bedside", "Libra Colour")
+exit code 3
+
+$ kobold config set-profile KoL --kobo Bedside
+Kobo Clara 2E (386) (N00000A000386): comic profile KoL (override)
+exit code 0
+
+$ kobold config set-profile bogus --kobo Bedside
+stderr: kobold: error: unknown KCC profile "bogus"; Kobo profiles: KoMT, KoG, KoGHD, KoA, KoAHD, KoAH2O, KoAO, KoN, KoC, KoCC, KoL, KoLC, KoF, KoS, KoE
+exit code 2
+
+$ kobold sync --all
+== Bedside (N00000A000386) at WORK/media/KOBOeReader
+Kobo: Bedside (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoL for Clara 2E (386)
+  Fetching metadata of 1 book from Komga…
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Copying kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+Added 1, updated 0, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+
+== Libra Colour (N00000B000390) at WORK/media/Second
+Kobo: Libra Colour (N00000B000390)
+Mount point: WORK/media/Second
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoLC for Libra Colour (390)
+  Fetching metadata of 1 book from Komga…
+  Downloading Naruto — Naruto 1
+  Converting Naruto — Naruto 1 with KCC (KoLC, right to left)
+  Copying kobold/Masashi Kishimoto - Naruto 1.kepub.epub
+Added 1, updated 0, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+
+exit code 0
+
+$ kobold sync --all --kobo Bedside
+stderr: kobold: error: --all cannot be combined with --kobo or --device
+exit code 2
+
+$ kobold device eject
+stderr: kobold: error: several Kobo devices connected; pass --kobo <name> or --all (known Kobos: "Bedside", "Libra Colour")
+exit code 3
+
+files on Second:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, fb6fea7b5412
+  .kobold/manifest.json: JSON
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt 7563a5c945b6
+manifest:
+{
+ "books": [
+  {
+   "conversionProfile": "KoLC+color",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 362,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+
+koboldrc:
+[Device N00000A000386]
+  ComicProfile=KoL
+  LastSeen=NOW
+  Name=Bedside
+  ProductId=386
+[Device N00000B000390]
+  LastSeen=NOW
+  Name=Libra Colour
+  ProductId=390
+[Komga]
+  Url=http://KOMGA
+

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "progressrunner.h"
+#include "base/i18n.h"
+
+#include <string>
+#include <vector>
 
 #include "exitcode.h"
 #include "kobotarget.h"
@@ -8,55 +12,53 @@
 #include "parentalfilter.h"
 
 #include "devicelocator.h"
+#include "komgaclient.h"
 #include "progresssync.h"
 
-#include <KLocalizedString>
-
-#include <QSqlDatabase>
 
 namespace Kobold
 {
 
-ProgressRunner::ProgressRunner(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent)
-    : Runner(parent)
-    , m_settings(settings)
+ProgressRunner::ProgressRunner(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient)
+    : m_settings(settings)
     , m_apiKeyStore(apiKeyStore)
-    , m_network(network)
+    , m_httpClient(httpClient)
 {
 }
+
+ProgressRunner::~ProgressRunner() = default;
 
 void ProgressRunner::run(const Options &options)
 {
     m_options = options;
 
-    if (!QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"))) {
-        fail(ToolMissing, i18n("the Qt SQLite driver is missing; install it with: sudo pacman -S qt6-base"));
-        return;
-    }
 
     const KoboTarget target = resolveConnectedTarget(m_settings, options.kobo, options.devicePath);
     if (!target.ok) {
         fail(target.exitCode, target.errorString);
         return;
     }
-    const QString deviceRoot = target.mountPoint;
+    const std::string deviceRoot = target.mountPoint;
     m_kobo = target.kobo.name;
 
     openKomgaSession(
+        m_lifetime,
         m_settings,
         m_apiKeyStore,
-        m_network,
-        this,
-        [this, deviceRoot](KomgaClient *client) {
+        m_httpClient,
+        [this, deviceRoot](const std::shared_ptr<KomgaClient> &client) {
+            m_client = client;
             emitLine(i18n("Kobo: %1 at %2", m_kobo, deviceRoot));
-            loadHiddenSeries(m_settings, client, !m_options.hideAdult, [this, client, deviceRoot](const QList<KomgaSeries> &adult) {
-                m_options.hidden.seriesIds += seriesIds(adult);
-                auto *sync = new ProgressSync(client, this);
-                connect(sync, &ProgressSync::finished, this, &ProgressRunner::report);
-                sync->run(ProgressSync::Options{deviceRoot, m_options.dryRun, std::nullopt, m_options.hidden});
+            loadHiddenSeries(m_lifetime, m_settings, m_client.get(), !m_options.hideAdult, [this, deviceRoot](const std::vector<KomgaSeries> &adult) {
+                m_options.hidden.seriesIds.merge(seriesIds(adult));
+                m_sync = std::make_unique<ProgressSync>(m_client.get());
+                m_sync->finished.connect([this](const ProgressReport &result) {
+                    report(result);
+                });
+                m_sync->run(ProgressSync::Options{deviceRoot, m_options.dryRun, std::nullopt, m_options.hidden});
             });
         },
-        [this](int exitCode, const QString &message) {
+        [this](int exitCode, const std::string &message) {
             fail(exitCode, message);
         });
 }
@@ -69,10 +71,10 @@ void ProgressRunner::report(const ProgressReport &report)
     }
 
     for (const ProgressReport::Change &change : report.changes) {
-        const QString what = change.update.completed ? i18n("finished") : i18n("page %1", change.update.page.value_or(0));
-        emitLine(QStringLiteral("  %1: %2").arg(change.label, what));
+        const std::string what = change.update.completed ? i18n("finished") : i18n("page %1", change.update.page.value_or(0));
+        emitLine(formatted("  %1: %2", change.label, what));
     }
-    for (const QString &failure : report.failures) {
+    for (const std::string &failure : report.failures) {
         emitError(failure);
     }
 
@@ -87,13 +89,13 @@ void ProgressRunner::report(const ProgressReport &report)
                        "%1 books from shelves or the computer keep their progress on the Kobo.",
                        report.withoutServer));
     }
-    Q_EMIT finished(report.failed > 0 ? PartialFailure : Success);
+    finished(report.failed > 0 ? PartialFailure : Success);
 }
 
-void ProgressRunner::fail(int exitCode, const QString &message)
+void ProgressRunner::fail(int exitCode, const std::string &message)
 {
     emitError(message);
-    Q_EMIT finished(exitCode);
+    finished(exitCode);
 }
 
 } // namespace Kobold

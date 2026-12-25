@@ -3,88 +3,59 @@
 #pragma once
 
 #include "metadatalookup.h"
+#include "base/eventloop.h"
+
+#include <string>
+#include <vector>
 #include "shelfdatabase.h"
 #include "shelflibrary.h"
-#include "variantlistmodel.h"
-
-#include <QObject>
-#include <qqmlregistration.h>
+#include "rowlist.h"
 
 #include <functional>
-
-class QNetworkAccessManager;
 
 namespace Kobold
 {
 
 class ApiKeyStore;
+class HttpClient;
 
 // The metadata editors of shelf books and series (SPEC-SHELF.md §4.3, §4.4): one book, several
 // books (shared fields), or a series, with the source of each value, the cover choice and the
 // online lookup.
-class ShelfEditController : public QObject
+class ShelfEditController
 {
-    Q_OBJECT
-    QML_ELEMENT
-    QML_UNCREATABLE("Provided by the application controller")
-
-    // "book", "books" or "series"; empty when nothing is open.
-    Q_PROPERTY(QString kind READ kind NOTIFY targetChanged)
-    Q_PROPERTY(QString title READ title NOTIFY targetChanged)
-    // The edited ids (one book id, several book ids, or one series id).
-    Q_PROPERTY(QStringList ids READ ids NOTIFY targetChanged)
-    // Rows: field, label, value, source, sourceLabel, manual, mixed, multiline.
-    Q_PROPERTY(Kobold::VariantListModel *fields READ fields CONSTANT)
-    // Book: pages the cover can come from (comics and PDF); 0 otherwise.
-    Q_PROPERTY(int pageCount READ pageCount NOTIFY targetChanged)
-    // "file", "page", "image": where the cover comes from now.
-    Q_PROPERTY(QString coverChoice READ coverChoice NOTIFY targetChanged)
-    Q_PROPERTY(int coverPage READ coverPage NOTIFY targetChanged)
-    Q_PROPERTY(QString coverUrl READ coverUrl NOTIFY targetChanged)
-
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(QString errorString READ errorString NOTIFY resultChanged)
-    Q_PROPERTY(QString message READ message NOTIFY resultChanged)
-    // What the lookup searches for by default.
-    Q_PROPERTY(QString lookupText READ lookupText NOTIFY targetChanged)
-    // Rows: label, coverUrl, source.
-    Q_PROPERTY(Kobold::VariantListModel *results READ results CONSTANT)
-    // Rows: field, label, current, found, checked.
-    Q_PROPERTY(Kobold::VariantListModel *comparison READ comparison CONSTANT)
-    Q_PROPERTY(bool hasComicVineKey READ hasComicVineKey NOTIFY comicVineKeyChanged)
-
 public:
     struct Context {
         std::function<ShelfDatabase *()> database;
         std::function<ShelfLibrary *()> library;
-        QNetworkAccessManager *network = nullptr;
+        HttpClient *httpClient = nullptr;
         // The keychain entry of the ComicVine key; a real one when null.
         ApiKeyStore *comicVineKeys = nullptr;
         // Called after every change: the application reloads what it shows.
-        std::function<void(const QStringList &bookIds, const QStringList &seriesIds)> changed;
+        std::function<void(const StringList &bookIds, const StringList &seriesIds)> changed;
         // Tests: the address of every lookup source.
-        QUrl lookupBaseUrl;
+        Url lookupBaseUrl;
     };
 
-    explicit ShelfEditController(const Context &context, QObject *parent = nullptr);
+    explicit ShelfEditController(const Context &context);
 
     // Tests: an in-memory key store, and a local server for every lookup source.
     void setComicVineKeyStore(ApiKeyStore *store)
     {
         m_context.comicVineKeys = store;
     }
-    void setLookupBaseUrl(const QUrl &url);
+    void setLookupBaseUrl(const Url &url);
 
-    QString kind() const
+    std::string kind() const
     {
         return m_kind;
     }
-    QString title() const;
-    QStringList ids() const
+    std::string title() const;
+    StringList ids() const
     {
         return m_ids;
     }
-    VariantListModel *fields() const
+    const RowList &fields() const
     {
         return m_fields;
     }
@@ -92,97 +63,99 @@ public:
     {
         return m_pageCount;
     }
-    QString coverChoice() const;
+    std::string coverChoice() const;
     int coverPage() const;
-    QString coverUrl() const;
+    std::string coverUrl() const;
     bool busy() const
     {
         return m_busy;
     }
-    QString errorString() const
+    std::string errorString() const
     {
         return m_errorString;
     }
-    QString message() const
+    std::string message() const
     {
         return m_message;
     }
-    QString lookupText() const;
-    VariantListModel *results() const
+    std::string lookupText() const;
+    const RowList &results() const
     {
         return m_results;
     }
-    VariantListModel *comparison() const
+    const RowList &comparison() const
     {
         return m_comparison;
     }
     bool hasComicVineKey() const
     {
-        return !m_comicVineKey.isEmpty();
+        return !m_comicVineKey.empty();
     }
 
     // Opens one book, several books of a shelf, or a series; returns an error message.
-    Q_INVOKABLE QString openBooks(const QStringList &bookIds);
-    Q_INVOKABLE QString openSeries(const QString &seriesId);
+    std::string openBooks(const StringList &bookIds);
+    std::string openSeries(const std::string &seriesId);
     // Sets manual values from text (field → text); returns an error message.
-    Q_INVOKABLE QString save(const QVariantMap &values);
+    std::string save(const std::map<std::string, std::string> &values);
     // Clears the manual value: the next source shows again.
-    Q_INVOKABLE QString clear(const QString &field);
+    std::string clear(const std::string &field);
     // Cover from a page (0 is the first), an image file, or back to the file's.
-    Q_INVOKABLE QString setCoverPage(int page);
-    Q_INVOKABLE QString setCoverImage(const QUrl &file);
-    Q_INVOKABLE QString resetCover();
+    std::string setCoverPage(int page);
+    std::string setCoverImage(const std::string &file);
+    std::string resetCover();
 
     // Online lookup (§4.3): results, then the comparison of one, then the chosen fields.
-    Q_INVOKABLE void search(const QString &text);
-    Q_INVOKABLE void choose(int index);
-    Q_INVOKABLE void setCompared(const QString &field, bool checked);
+    void search(const std::string &text);
+    void choose(int index);
+    void setCompared(const std::string &field, bool checked);
     // copyToVolumes: a series' genres and age also go to its books.
-    Q_INVOKABLE void applyLookup(bool copyToVolumes);
+    void applyLookup(bool copyToVolumes);
 
     // Settings → Shelves (§5, §4.3).
-    Q_INVOKABLE QString exportEdits(const QUrl &file);
-    Q_INVOKABLE QString importEdits(const QUrl &file);
-    Q_INVOKABLE void setComicVineKey(const QString &key);
-    Q_INVOKABLE void loadComicVineKey();
+    std::string exportEdits(const std::string &file);
+    std::string importEdits(const std::string &file);
+    void setComicVineKey(const std::string &key);
+    void loadComicVineKey();
 
-Q_SIGNALS:
-    void targetChanged();
-    void busyChanged();
-    void resultChanged();
-    void comicVineKeyChanged();
+    // Signals.
+    Signal<> targetChanged;
+    Signal<> busyChanged;
+    Signal<> resultChanged;
+    Signal<> comicVineKeyChanged;
     // After applyLookup() or a failed search.
-    void lookupFinished(bool ok);
+    Signal<bool> lookupFinished;
 
 private:
     struct Target {
-        QList<ShelfBook> books;
+        std::vector<ShelfBook> books;
         std::optional<ShelfSeries> series;
     };
     Target target() const;
     void rebuild();
     void notify();
     void setBusy(bool busy);
-    void setResult(const QString &error, const QString &message = QString());
+    void setResult(const std::string &error, const std::string &message = std::string());
     ApiKeyStore *keyStore();
-    QString saveCover(const BookMetadata &values, const SeriesMetadata &seriesValues, bool clearing);
+    std::string saveCover(const BookMetadata &values, const SeriesMetadata &seriesValues, bool clearing);
 
     Context m_context;
-    QString m_kind;
-    QStringList m_ids;
+    std::string m_kind;
+    StringList m_ids;
     int m_pageCount = 0;
     bool m_busy = false;
-    QString m_errorString;
-    QString m_message;
-    QString m_comicVineKey;
-    ApiKeyStore *m_ownKeyStore = nullptr;
-    MetadataLookup *m_lookup;
-    QList<LookupResult> m_found;
+    std::string m_errorString;
+    std::string m_message;
+    std::string m_comicVineKey;
+    std::unique_ptr<ApiKeyStore> m_ownKeyStore;
+    std::unique_ptr<MetadataLookup> m_lookup;
+    std::vector<LookupResult> m_found;
     int m_chosen = -1;
-    VariantListModel *m_fields;
-    VariantListModel *m_results;
-    VariantListModel *m_comparison;
+    RowList m_fields;
+    RowList m_results;
+    RowList m_comparison;
     int m_coverStamp = 0;
+    // Last: the callbacks stop first.
+    Lifetime m_lifetime;
 };
 
 } // namespace Kobold

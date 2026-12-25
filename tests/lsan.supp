@@ -1,0 +1,7 @@
+# What libsecret 0.21 keeps when a search finds a locked entry: a few bytes, once per search.
+leak:async_initable_init_first
+# What the libraries under GTK keep until the end of the program.
+leak:libfontconfig.so
+leak:libEGL
+leak:libgallium
+leak:libGLX

@@ -55,7 +55,7 @@ Kobo:
 
 ### 4.1 Storage
 
-- The key: keychain (QtKeychain, service `kobold`), entry `kobo-sync-key/<serial>`. Same
+- The key: keychain (service `kobold`), entry `kobo-sync-key/<serial>`. Same
   rules as the main key (SPEC.md §3): no plaintext fallback.
 - In `koboldrc`, group `Device <serial>`:
   - `KoboSyncKeyId`: the Komga id of the key (needed to delete it or its sync points);
@@ -96,12 +96,12 @@ without a trailing slash, in section `[OneStoreServices]`.
 
 ### 5.2 Editing `Kobo eReader.conf`
 
-- The file is not parsed with `QSettings` (it would rewrite and escape the whole file). It
+- The file is not parsed and written again as a whole (that would escape and reorder it). It
   is edited line by line: only the `api_endpoint` line of `[OneStoreServices]` changes;
   every other byte, the line endings and the order are kept.
 - No `[OneStoreServices]` section: it is appended at the end. Section present but no
   `api_endpoint` line: the line is added at the end of that section.
-- Write: `QSaveFile` (atomic). Before the first change, a copy of the original file is saved
+- Write: atomic. Before the first change, a copy of the original file is saved
   as `<mount>/.kobold/Kobo eReader.conf.orig` (never overwritten afterwards).
 - The new value takes effect once the Kobo is ejected; Kobold says so.
 
@@ -182,10 +182,10 @@ Exit codes: those of SPEC.md §12. `status` exits with 0 for `ok` and for "not i
   - a short note: EPUB books are synced by Komga over Wi-Fi; comics and PDF stay with
     Kobold; the selection does not apply to EPUB books.
 - Sign-in dialog for §4.2: email and password fields, the reason in one sentence, Cancel.
-- Main window: when the check finds a problem on the current Kobo, an `InlineMessage`
-  (warning) above the panes with the message of §6 and its action (Reinstall or Change
+- Main window: when the check finds a problem on the current Kobo, an
+  `AdwBanner` on the page of the Kobo with the message of §6 and its action (Reinstall or Change
   Key…).
-- Content pane: on a Komga-synced Kobo, EPUB books show "Synced by Komga" as subtitle and
+- Content: on a Komga-synced Kobo, EPUB books show "Synced by Komga" as subtitle and
   cannot be checked; the series header says so when all its books are EPUB.
 
 ## 9. Safety

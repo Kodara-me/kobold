@@ -1,106 +1,96 @@
 // SPDX-License-Identifier: MIT
 
 #include "devicelocator.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
 
-#include <QDir>
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
+#include <string>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 
-class DeviceLocatorTest : public QObject
+static std::string makeKobo(const Files::TemporaryFolder &dir, const std::string &name)
 {
-    Q_OBJECT
+    const std::string root = dir.filePath(name);
+    Files::createFolders(root + "/.kobo");
+    writeFile(root + "/.kobo/KoboReader.sqlite");
+    return root;
+}
 
-private:
-    static QString makeKobo(const QTemporaryDir &dir, const QString &name)
-    {
-        const QString root = dir.filePath(name);
-        QDir().mkpath(root + QStringLiteral("/.kobo"));
-        QFile database(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-        if (!database.open(QIODevice::WriteOnly)) {
-            qFatal("cannot create %s", qPrintable(database.fileName()));
-        }
-        return root;
-    }
+TEST(recognizesKoboRoot)
+{
+    Files::TemporaryFolder dir;
+    const std::string kobo = makeKobo(dir, "KOBOeReader");
+    Files::createFolders(dir.filePath("usbstick/.kobo"));
+    CHECK(DeviceLocator::isKoboRoot(kobo));
+    CHECK(!DeviceLocator::isKoboRoot(dir.filePath("usbstick")));
+    CHECK(!DeviceLocator::isKoboRoot(dir.filePath("missing")));
+    CHECK(!DeviceLocator::isKoboRoot(std::string()));
+}
 
-private Q_SLOTS:
-    void recognizesKoboRoot()
-    {
-        QTemporaryDir dir;
-        const QString kobo = makeKobo(dir, QStringLiteral("KOBOeReader"));
-        QDir().mkpath(dir.filePath(QStringLiteral("usbstick/.kobo")));
-        QVERIFY(DeviceLocator::isKoboRoot(kobo));
-        QVERIFY(!DeviceLocator::isKoboRoot(dir.filePath(QStringLiteral("usbstick"))));
-        QVERIFY(!DeviceLocator::isKoboRoot(dir.filePath(QStringLiteral("missing"))));
-        QVERIFY(!DeviceLocator::isKoboRoot(QString()));
-    }
+TEST(explicitPath)
+{
+    Files::TemporaryFolder dir;
+    const std::string kobo = makeKobo(dir, "KOBOeReader");
 
-    void explicitPath()
-    {
-        QTemporaryDir dir;
-        const QString kobo = makeKobo(dir, QStringLiteral("KOBOeReader"));
+    const DeviceLocator::Result found = DeviceLocator::fromPath(kobo + '/');
+    CHECK(found.found());
+    EQUAL(found.mountPoint, Files::canonical(kobo));
 
-        const DeviceLocator::Result found = DeviceLocator::fromPath(kobo + QLatin1Char('/'));
-        QVERIFY(found.found());
-        QCOMPARE(found.mountPoint, QFileInfo(kobo).canonicalFilePath());
+    const DeviceLocator::Result invalid = DeviceLocator::fromPath(dir.path());
+    EQUAL(invalid.status, DeviceLocator::Result::Status::NotFound);
+    CHECK(contains(invalid.errorString, "not a Kobo"));
+}
 
-        const DeviceLocator::Result invalid = DeviceLocator::fromPath(dir.path());
-        QCOMPARE(invalid.status, DeviceLocator::Result::Status::NotFound);
-        QVERIFY(invalid.errorString.contains(QLatin1String("not a Kobo")));
-    }
+TEST(singleCandidateIsFound)
+{
+    Files::TemporaryFolder dir;
+    const std::string kobo = makeKobo(dir, "KOBOeReader");
+    Files::createFolders(dir.filePath("usbstick"));
 
-    void singleCandidateIsFound()
-    {
-        QTemporaryDir dir;
-        const QString kobo = makeKobo(dir, QStringLiteral("KOBOeReader"));
-        QDir().mkpath(dir.filePath(QStringLiteral("usbstick")));
+    const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
+    CHECK(result.found());
+    EQUAL(result.mountPoint, Files::canonical(kobo));
+}
 
-        const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
-        QVERIFY(result.found());
-        QCOMPARE(result.mountPoint, QFileInfo(kobo).canonicalFilePath());
-    }
+TEST(duplicatesAreMerged)
+{
+    Files::TemporaryFolder dir;
+    const std::string kobo = makeKobo(dir, "KOBOeReader");
+    std::filesystem::create_directory_symlink(kobo, dir.filePath("alias"));
 
-    void duplicatesAreMerged()
-    {
-        QTemporaryDir dir;
-        const QString kobo = makeKobo(dir, QStringLiteral("KOBOeReader"));
-        QVERIFY(QFile::link(kobo, dir.filePath(QStringLiteral("alias"))));
+    const DeviceLocator::Result result = DeviceLocator::fromCandidates({kobo, kobo + '/', dir.filePath("alias")});
+    CHECK(result.found());
+    EQUAL(result.candidates.size(), 1);
+}
 
-        const DeviceLocator::Result result = DeviceLocator::fromCandidates({kobo, kobo + QLatin1Char('/'), dir.filePath(QStringLiteral("alias"))});
-        QVERIFY(result.found());
-        QCOMPARE(result.candidates.size(), 1);
-    }
+TEST(noCandidateIsNotFound)
+{
+    Files::TemporaryFolder dir;
+    Files::createFolders(dir.filePath("usbstick"));
+    const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
+    EQUAL(result.status, DeviceLocator::Result::Status::NotFound);
+    CHECK(contains(result.errorString, "--device"));
+}
 
-    void noCandidateIsNotFound()
-    {
-        QTemporaryDir dir;
-        QDir().mkpath(dir.filePath(QStringLiteral("usbstick")));
-        const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
-        QCOMPARE(result.status, DeviceLocator::Result::Status::NotFound);
-        QVERIFY(result.errorString.contains(QLatin1String("--device")));
-    }
+TEST(severalCandidatesAreAmbiguous)
+{
+    Files::TemporaryFolder dir;
+    makeKobo(dir, "KOBOeReader");
+    makeKobo(dir, "KOBOeReader1");
 
-    void severalCandidatesAreAmbiguous()
-    {
-        QTemporaryDir dir;
-        makeKobo(dir, QStringLiteral("KOBOeReader"));
-        makeKobo(dir, QStringLiteral("KOBOeReader1"));
+    const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
+    EQUAL(result.status, DeviceLocator::Result::Status::Ambiguous);
+    EQUAL(result.candidates.size(), 2);
+    CHECK(result.mountPoint.empty());
+    CHECK(contains(result.errorString, "--device"));
+}
 
-        const DeviceLocator::Result result = DeviceLocator::fromCandidates(DeviceLocator::directoryCandidates(dir.path()));
-        QCOMPARE(result.status, DeviceLocator::Result::Status::Ambiguous);
-        QCOMPARE(result.candidates.size(), 2);
-        QVERIFY(result.mountPoint.isEmpty());
-        QVERIFY(result.errorString.contains(QLatin1String("--device")));
-    }
+TEST(missingMediaRootHasNoCandidates)
+{
+    CHECK(DeviceLocator::directoryCandidates("/nonexistent/kobold-test").empty());
+}
 
-    void missingMediaRootHasNoCandidates()
-    {
-        QVERIFY(DeviceLocator::directoryCandidates(QStringLiteral("/nonexistent/kobold-test")).isEmpty());
-    }
-};
-
-QTEST_GUILESS_MAIN(DeviceLocatorTest)
-
-#include "devicelocatortest.moc"
+TEST_MAIN

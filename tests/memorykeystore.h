@@ -3,9 +3,11 @@
 #pragma once
 
 #include "apikeystore.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
 
-#include <QHash>
-#include <QTimer>
+#include <map>
+#include <string>
 
 namespace Kobold::Testing
 {
@@ -14,8 +16,8 @@ namespace Kobold::Testing
 class MemoryKeyStore : public ApiKeyStore
 {
 public:
-    MemoryKeyStore(QHash<QString, QString> *keys, const QString &entry, QObject *parent = nullptr)
-        : ApiKeyStore(QStringLiteral("unused"), entry, parent)
+    MemoryKeyStore(std::map<std::string, std::string> *keys, const std::string &entry)
+        : ApiKeyStore("unused", entry)
         , m_keys(keys)
         , m_entry(entry)
     {
@@ -24,32 +26,34 @@ public:
     void read(std::function<void(const Result &)> callback) override
     {
         Result result;
-        result.status = m_keys->contains(m_entry) ? Result::Status::Ok : Result::Status::NotFound;
-        result.apiKey = m_keys->value(m_entry);
-        QTimer::singleShot(0, this, [result, callback]() {
+        result.status = contains(*m_keys, m_entry) ? Result::Status::Ok : Result::Status::NotFound;
+        result.apiKey = valueOf(*m_keys, m_entry);
+        m_lifetime.later([result, callback]() {
             callback(result);
         });
     }
 
-    void write(const QString &apiKey, std::function<void(const Result &)> callback) override
+    void write(const std::string &apiKey, std::function<void(const Result &)> callback) override
     {
-        m_keys->insert(m_entry, apiKey);
-        QTimer::singleShot(0, this, [callback]() {
+        m_keys->insert_or_assign(m_entry, apiKey);
+        m_lifetime.later([callback]() {
             callback(Result{Result::Status::Ok, {}, {}});
         });
     }
 
     void remove(std::function<void(const Result &)> callback) override
     {
-        m_keys->remove(m_entry);
-        QTimer::singleShot(0, this, [callback]() {
+        m_keys->erase(m_entry);
+        m_lifetime.later([callback]() {
             callback(Result{Result::Status::Ok, {}, {}});
         });
     }
 
 private:
-    QHash<QString, QString> *m_keys;
-    QString m_entry;
+    std::map<std::string, std::string> *m_keys;
+    std::string m_entry;
+    // Last: the callbacks stop first.
+    Lifetime m_lifetime;
 };
 
 } // namespace Kobold::Testing

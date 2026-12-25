@@ -1,0 +1,66 @@
+$ kobold config show
+Komga URL:          http://localhost:25600
+Books folder:       kobold
+Conversion timeout: 300 s
+API key:            not set (kobold config set-api-key)
+exit code 0
+
+$ kobold config set-url ftp://komga
+stderr: kobold: error: invalid Komga URL "ftp://komga": expected http(s)://host[:port][/path]
+exit code 2
+
+$ kobold config set-url http://user:secret@komga
+stderr: kobold: error: invalid Komga URL "http://user:secret@komga": credentials, query and fragment are not allowed
+exit code 2
+
+$ kobold config set-url HTTP://KOMGA/
+Komga URL set to http://KOMGA
+exit code 0
+
+$ kobold config set-api-key <<< 'wrong\n'
+stderr: kobold: error: the API key was refused by http://KOMGA; it was not stored
+exit code 4
+
+$ kobold config set-api-key <<< '\n'
+stderr: kobold: error: no API key read from standard input
+exit code 2
+
+$ kobold config set-api-key <<< ' test-api-key \n'
+API key stored in the system keychain.
+Connected to http://KOMGA as reader@example.org.
+exit code 0
+
+$ kobold config show
+Komga URL:          http://KOMGA
+Books folder:       kobold
+Conversion timeout: 300 s
+API key:            stored in the system keychain
+exit code 0
+
+$ kobold config
+stderr: kobold: error: missing action, expected one of: set-url, set-api-key, show, set-profile
+exit code 2
+
+$ kobold config bogus
+stderr: kobold: error: unknown action "bogus", expected one of: set-url, set-api-key, show, set-profile
+exit code 2
+
+$ kobold bogus
+stderr: kobold: error: unknown command "bogus"; see kobold --help
+exit code 2
+
+$ kobold --bogus
+stderr: kobold: Unknown option 'bogus'.
+exit code 1
+
+$ kobold --all status
+stderr: kobold: error: --all only applies to sync, pull-progress and device eject
+exit code 2
+
+koboldrc:
+[Komga]
+  Url=http://KOMGA
+
+keyring:
+  {"server": "kobold", "type": "plaintext", "user": "komga-api-key", "xdg:schema": "org.qt.keychain"}: test-api-key
+

@@ -18,7 +18,7 @@ titles, genres. Books are browsed, selected and synced to the Kobos exactly like
 ## 2. Shelves
 
 - A shelf is a name and a folder path. The folder can be local or a network share (SMB, NFS)
-  **mounted by the system** (Plasma, fstab); Kobold only reads a path.
+  **mounted by the system** (the desktop, fstab); Kobold only reads a path.
 - Several shelves can exist. Settings → **Shelves** adds, renames, rescans and removes them;
   removing a shelf forgets its data in Kobold, never the files.
 - Formats: EPUB (`.epub`, `.kepub.epub`), PDF, CBZ, CBR. Other files are ignored.
@@ -36,7 +36,7 @@ Requested by the user on 2026-10-17. When there is no shelf, Settings → Shelve
 - the folder `~/Documents/Kobold Library` (the name is translated; a number is added when it
   exists and is not empty) is created and added as a shelf of that name;
 - it gets the place icon `folder-kobold` through a `.directory` file (`Icon=folder-kobold`),
-  read by Dolphin and the file dialogs. This is the only file Kobold writes in a shelf folder,
+  read by KDE's file manager. This is the only file Kobold writes in a shelf folder,
   and only in one it created;
 - the icon is Breeze's folder (LGPL, following the colour scheme's accent) with a kobold
   reading a book, at 32 and 64 px (KDE HIG, colorful places icons).
@@ -120,7 +120,7 @@ the next source.
 ## 6. Browsing, selection and sync
 
 - The sidebar shows a section per shelf after the Komga libraries, with its series; the
-  content pane, follow switch and volume ranges work as for Komga
+  content, follow switch and volume ranges work as for Komga
   ([SPEC-SELECTION.md](SPEC-SELECTION.md)).
 - Ids: books `shelf:<shelf id>:<book id>`, series `shelf:<shelf id>:s<series id>`. The
   selection stores them like Komga ids; following a shelf series picks up new volumes found
@@ -152,9 +152,9 @@ the next source.
 
 ## 8. Dependencies
 
-- KArchive (KF6) for EPUB and CBZ; `7z` (already used by KCC) for CBR.
-- Poppler (Qt 6) for PDF information and the first-page cover.
-- No new dependency for the online lookups (Qt Network).
+- libarchive for EPUB and CBZ; `7z` (already used by KCC) for CBR.
+- Poppler (C++) for PDF information and the first-page cover.
+- No new dependency for the online lookups (libcurl).
 
 ## 9. Phases
 

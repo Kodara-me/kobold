@@ -3,22 +3,25 @@
 #pragma once
 
 #include "shelfmetadata.h"
+#include "base/eventloop.h"
+#include "base/httpclient.h"
+#include "base/url.h"
 
-#include <QObject>
-#include <QUrl>
+#include <map>
+#include <string>
+#include <vector>
 
 #include <functional>
 
-class QNetworkAccessManager;
 
 namespace Kobold
 {
 
 // What to look for (SPEC-SHELF.md §4.3): by ISBN when known, otherwise by title and author.
 struct LookupQuery {
-    QString isbn;
-    QString title;
-    QString author;
+    std::string isbn;
+    std::string title;
+    std::string author;
     // A comic: ComicVine when it has a key. A series: series results.
     bool comic = false;
     bool series = false;
@@ -26,49 +29,49 @@ struct LookupQuery {
 
 struct LookupResult {
     // "openlibrary", "google" or "comicvine".
-    QString source;
-    QString id;
+    std::string source;
+    std::string id;
     // "Title — Author (year)", for the list.
-    QString label;
+    std::string label;
     // For a book; for a series, summary, genres and age go into series too.
     BookMetadata metadata;
     SeriesMetadata series;
-    QUrl coverUrl;
+    Url coverUrl;
 };
 
 // Searches Open Library and Google Books (no account), and ComicVine with the user's key, on
 // request only. Nothing is sent otherwise.
-class MetadataLookup : public QObject
+class MetadataLookup
 {
-    Q_OBJECT
-
 public:
-    using Done = std::function<void(const QList<LookupResult> &results, const QString &errorString)>;
+    using Done = std::function<void(const std::vector<LookupResult> &results, const std::string &errorString)>;
 
-    explicit MetadataLookup(QNetworkAccessManager *network, QObject *parent = nullptr);
+    explicit MetadataLookup(HttpClient *httpClient);
 
-    void setComicVineKey(const QString &key);
+    void setComicVineKey(const std::string &key);
     // Tests: the base address of "openlibrary", "openlibrary-covers", "google" or "comicvine".
-    void setBaseUrl(const QString &source, const QUrl &url);
+    void setBaseUrl(const std::string &source, const Url &url);
 
     // Books: Open Library, then Google Books. Comics: ComicVine when it has a key, otherwise as
     // books. Calls done once, with every result in that order; errorString when none came.
     void search(const LookupQuery &query, Done done);
     // Downloads a cover found by search(); empty on error.
-    void fetchCover(const QUrl &url, std::function<void(const QByteArray &data)> done);
+    void fetchCover(const Url &url, std::function<void(const std::string &data)> done);
 
     // Pure parsers of the answers, for the tests.
-    static QList<LookupResult> parseOpenLibrary(const QByteArray &json, const QUrl &coversBase, bool series);
-    static QList<LookupResult> parseGoogleBooks(const QByteArray &json, bool series);
-    static QList<LookupResult> parseComicVine(const QByteArray &json, bool series);
+    static std::vector<LookupResult> parseOpenLibrary(const std::string &json, const Url &coversBase, bool series);
+    static std::vector<LookupResult> parseGoogleBooks(const std::string &json, bool series);
+    static std::vector<LookupResult> parseComicVine(const std::string &json, bool series);
 
 private:
-    void get(const QUrl &url, std::function<void(const QByteArray &data, const QString &errorString)> done);
-    QUrl base(const QString &source) const;
+    void get(const Url &url, std::function<void(const std::string &data, const std::string &errorString)> done);
+    Url base(const std::string &source) const;
 
-    QNetworkAccessManager *m_network;
-    QString m_comicVineKey;
-    QHash<QString, QUrl> m_bases;
+    HttpClient *m_httpClient;
+    std::string m_comicVineKey;
+    std::map<std::string, Url> m_bases;
+    // Last: the callbacks stop first.
+    Lifetime m_lifetime;
 };
 
 } // namespace Kobold

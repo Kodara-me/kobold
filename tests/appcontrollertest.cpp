@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "appcontroller.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/json.h"
+#include "base/text.h"
+#include "base/httpclient.h"
+#include "support/check.h"
+#include "support/testfiles.h"
+
+#include <map>
+#include <string>
+#include <vector>
 #include "apikeystore.h"
-#include "fakehttpserver.h"
+#include "support/fakehttpserver.h"
 #include "memorykeystore.h"
 #include "kobobooksfixture.h"
 #include "manifest.h"
@@ -11,744 +23,715 @@
 #include "selectionstore.h"
 #include "settings.h"
 
-#include <QDir>
-#include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QSqlDatabase>
-#include <QSqlQuery>
-#include <QSignalSpy>
-#include <QStandardPaths>
-#include <QTemporaryDir>
-#include <QTest>
 
 using namespace Kobold;
 using namespace Kobold::Testing;
 
 namespace
 {
-QByteArray page(const QJsonArray &content)
+std::string page(const Rows &content)
 {
-    return QJsonDocument(QJsonObject{{QLatin1String("content"), content}, {QLatin1String("last"), true}}).toJson(QJsonDocument::Compact);
+    return toCompactJson(Json::object({{"content", content}, {"last", true}}));
 }
 
-QJsonObject series(const QString &id, const QString &title, const QString &libraryId)
+Json series(const std::string &id, const std::string &title, const std::string &libraryId)
 {
-    return QJsonObject{{QLatin1String("id"), id},
-                       {QLatin1String("libraryId"), libraryId},
-                       {QLatin1String("booksCount"), 3},
-                       {QLatin1String("metadata"), QJsonObject{{QLatin1String("title"), title}}}};
+    return Json::object({{"id", id},
+                       {"libraryId", libraryId},
+                       {"booksCount", 3},
+                       {"metadata", Json::object({{"title", title}})}});
 }
 
-QJsonObject book(const QString &id, const QString &seriesId, double number)
+Json book(const std::string &id, const std::string &seriesId, double number)
 {
-    return QJsonObject{{QLatin1String("id"), id},
-                       {QLatin1String("seriesId"), seriesId},
-                       {QLatin1String("seriesTitle"), seriesId},
-                       {QLatin1String("media"),
-                        QJsonObject{{QLatin1String("mediaType"), QStringLiteral("application/zip")}, {QLatin1String("status"), QStringLiteral("READY")}}},
-                       {QLatin1String("metadata"), QJsonObject{{QLatin1String("title"), id}, {QLatin1String("numberSort"), number}}}};
+    return Json::object({{"id", id},
+                       {"seriesId", seriesId},
+                       {"seriesTitle", seriesId},
+                       {"media",
+                        Json::object({{"mediaType", "application/zip"}, {"status", "READY"}})},
+                       {"metadata", Json::object({{"title", id}, {"numberSort", number}})}});
 }
 
-void makeKobo(const QString &root, const QString &serial, int productId)
+void makeKobo(const std::string &root, const std::string &serial, int productId)
 {
-    QDir().mkpath(root + QStringLiteral("/.kobo"));
-    QFile database(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-    QFile version(root + QStringLiteral("/.kobo/version"));
-    if (!database.open(QIODevice::WriteOnly) || !version.open(QIODevice::WriteOnly)) {
-        qFatal("cannot create the fake Kobo");
+    Files::createFolders(root + "/.kobo");
+    writeFile(root + "/.kobo/KoboReader.sqlite");
+    writeFile(root + "/.kobo/version", formatted("%1,1,2,3,4,00000000-0000-0000-0000-000000000%2\n", serial, productId));
+}
+
+// What a signal with an outcome and a message said, in order.
+struct Answers {
+    std::vector<std::pair<bool, std::string>> list;
+
+    std::function<void(bool, const std::string &)> recorder()
+    {
+        return [this](bool ok, const std::string &message) {
+            list.push_back({ok, message});
+        };
     }
-    version.write(QStringLiteral("%1,1,2,3,4,00000000-0000-0000-0000-000000000%2\n").arg(serial).arg(productId).toUtf8());
-}
+    std::size_t size() const
+    {
+        return list.size();
+    }
+};
 }
 
 // Volumes in memory (SPEC-MOUNT.md): nothing real is ever mounted or ejected.
 class FakeVolumes : public VolumeBackend
 {
 public:
-    QList<KoboVolume> list;
-    QStringList calls;
+    std::vector<KoboVolume> list;
+    StringList calls;
 
-    QList<KoboVolume> volumes() const override
+    std::vector<KoboVolume> volumes() const override
     {
         return list;
     }
-    void mount(const QString &udi, Done done) override
+    void mount(const std::string &udi, Done done) override
     {
-        calls.append(QStringLiteral("mount"));
+        calls.push_back("mount");
         for (KoboVolume &volume : list) {
             if (volume.udi == udi) {
                 volume.mounted = true;
             }
         }
-        done(true, QString());
+        done(true, std::string());
     }
-    void unmount(const QString &, Done done) override
+    void unmount(const std::string &, Done done) override
     {
-        calls.append(QStringLiteral("unmount"));
-        done(true, QString());
+        calls.push_back("unmount");
+        done(true, std::string());
     }
-    void powerOff(const QString &, Done done) override
+    void powerOff(const std::string &, Done done) override
     {
-        calls.append(QStringLiteral("power off"));
-        done(true, QString());
+        calls.push_back("power off");
+        done(true, std::string());
     }
 };
 
-class AppControllerTest : public QObject
+Files::TemporaryFolder m_dir;
+std::unique_ptr<FakeHttpServer> m_server;
+std::unique_ptr<HttpClient> m_httpClient;
+std::unique_ptr<Settings> m_settings;
+std::unique_ptr<ApiKeyStore> m_apiKeyStore;
+std::unique_ptr<AppController> m_controller;
+
+std::string seriesIdTitled(const std::string &title)
 {
-    Q_OBJECT
-
-private:
-    QTemporaryDir m_dir;
-    std::unique_ptr<FakeHttpServer> m_server;
-    std::unique_ptr<QNetworkAccessManager> m_network;
-    std::unique_ptr<Settings> m_settings;
-    std::unique_ptr<ApiKeyStore> m_apiKeyStore;
-    std::unique_ptr<AppController> m_controller;
-
-    bool hasSeriesTitled(const QString &title) const
-    {
-        return !seriesIdTitled(title).isEmpty();
-    }
-
-    QString seriesIdTitled(const QString &title) const
-    {
-        for (const QVariantMap &row : m_controller->series()->items()) {
-            if (row.value(QStringLiteral("title")).toString() == title) {
-                return row.value(QStringLiteral("id")).toString();
-            }
+    for (const Json &row : m_controller->series().items()) {
+        if (JsonValue::text(row, "title") == title) {
+            return JsonValue::text(row, "id");
         }
-        return {};
     }
+    return {};
+}
 
-    static QVariantMap fieldRow(ShelfEditController *editor, const QString &field)
-    {
-        for (const QVariantMap &row : editor->fields()->items()) {
-            if (row.value(QStringLiteral("field")).toString() == field) {
-                return row;
-            }
+bool hasSeriesTitled(const std::string &title)
+{
+    return !seriesIdTitled(title).empty();
+}
+
+Json fieldRow(ShelfEditController *editor, const std::string &field)
+{
+    for (const Json &row : editor->fields().items()) {
+        if (JsonValue::text(row, "field") == field) {
+            return row;
         }
-        return {};
     }
+    return {};
+}
 
-    bool hasSeries(const QString &id) const
-    {
-        for (const QVariantMap &row : m_controller->series()->items()) {
-            if (row.value(QStringLiteral("id")).toString() == id) {
+bool hasSeries(const std::string &id)
+{
+    for (const Json &row : m_controller->series().items()) {
+        if (JsonValue::text(row, "id") == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+StringList bookStates()
+{
+    StringList states;
+    for (const Json &row : m_controller->books().items()) {
+        states.push_back(JsonValue::text(row, "selection"));
+    }
+    return states;
+}
+
+SETUP
+{
+    Files::removeAll((Files::dataFolder() + "/kobold"));
+
+    const std::string media = m_dir.filePath("media");
+    Files::removeAll(media);
+    makeKobo(media + "/KOBOeReader", "CLARA", 386);
+    setEnvironment("KOBOLD_MEDIA_ROOT", media);
+
+    m_server = std::make_unique<FakeHttpServer>();
+    m_server->setResponse("GET /api/v2/users/me", {200, R"({"id": "U", "email": "reader@example.com"})"});
+    m_server->setResponse("GET /api/v1/libraries", {200, R"([{"id": "L1", "name": "Manga"}, {"id": "L2", "name": "Marvel"}])"});
+    m_server->setResponse("POST /api/v1/series/list",
+                          {200,
+                           page({series("NARUTO", "Naruto", "L1"),
+                                 series("AVENGERS", "Avengers", "L2")})});
+    m_server->setResponse("GET /api/v1/collections", {200, page({})});
+    m_server->setResponse("GET /api/v1/readlists", {200, page({})});
+    m_server->setResponse("GET /api/v1/series/NARUTO",
+                          {200, toCompactJson(series("NARUTO", "Naruto", "L1"))});
+    m_server->setResponse("GET /api/v1/books/N1", {200, toCompactJson(book("N1", "NARUTO", 1))});
+    m_server->setHandler("POST /api/v1/books/list", [](const FakeHttpServer::Request &) {
+        return FakeHttpServer::Response{200,
+                                        page({book("N1", "NARUTO", 1),
+                                              book("N2", "NARUTO", 2),
+                                              book("N3", "NARUTO", 3)})};
+    });
+
+    Files::remove(m_dir.filePath("koboldrc"));
+    m_settings = std::make_unique<Settings>(m_dir.filePath("koboldrc"));
+    std::string error;
+    CHECK(m_settings->setKomgaUrl(m_server->url().toString(), &error));
+    m_httpClient = std::make_unique<HttpClient>();
+    m_apiKeyStore = std::make_unique<ApiKeyStore>("kobold-test-unused", "unused");
+    m_controller = std::make_unique<AppController>(m_settings.get(), m_apiKeyStore.get(), m_httpClient.get());
+
+    m_controller->reloadKobos();
+    m_controller->connectWithKey("key");
+    WAIT_FOR(m_controller->komgaState() == "ready");
+    WAIT_FOR(m_controller->series().size() == 2);
+}
+
+CLEANUP
+{
+    m_controller.reset();
+    m_apiKeyStore.reset();
+    m_httpClient.reset();
+    m_settings.reset();
+    m_server.reset();
+    Files::removeAll((Files::dataFolder() + "/kobold"));
+}
+
+// PAC 3, 5: adult series are hidden while locked, with the library left empty; nothing
+// about the selection changes.
+TEST(parentalHidesAdultSeries)
+{
+    Json adultByGenre = series("LANT", "Lanterns", "L3");
+    Json metadata = JsonValue::object(adultByGenre, "metadata");
+    metadata["genres"] = Json{"erotica & hentai"};
+    adultByGenre["metadata"] = metadata;
+    Json adultByAge = series("BERSERK", "Berserk", "L1");
+    metadata = JsonValue::object(adultByAge, "metadata");
+    metadata["ageRating"] = 18;
+    adultByAge["metadata"] = metadata;
+    m_server->setResponse("GET /api/v1/libraries", {200, R"([{"id": "L1", "name": "Manga"}, {"id": "L3", "name": "Hentai"}])"});
+    m_server->setResponse("POST /api/v1/series/list",
+                          {200, page({series("NARUTO", "Naruto", "L1"), adultByGenre, adultByAge})});
+
+    m_server->setResponse("GET /api/v1/readlists", {200, page({Json::object({{"id", "RL1"},
+                                                                           {"name", "Late Night"},
+                                                                           {"bookIds", Json{"Z1"}}})})});
+    m_server->setResponse("GET /api/v1/readlists/RL1/books", {200, page({book("Z1", "LANT", 1)})});
+
+    std::map<std::string, std::string> keys;
+    m_controller->setParentalPinStore(std::make_unique<MemoryKeyStore>(&keys, ParentalLock::PinEntry));
+    m_controller->reloadLibrary();
+    WAIT_FOR(m_controller->series().size() == 3);
+
+    const auto sidebarIds = []() {
+        StringList ids;
+        for (const Json &row : m_controller->sidebar().items()) {
+            ids.push_back(JsonValue::text(row, "id"));
+        }
+        return ids;
+    };
+    CHECK(contains(sidebarIds(), "library:L3"));
+
+    Answers result;
+    m_controller->parentalResult.connect(result.recorder());
+    m_controller->enableParental("2468");
+    WAIT_FOR(result.size() == 1);
+    CHECK(result.list.front().first);
+    CHECK(m_controller->parentalLocked());
+
+    EQUAL(m_controller->series().size(), 1);
+    CHECK(!contains(sidebarIds(), "library:L3"));
+    // A read list of adult books only is hidden too.
+    WAIT_FOR(m_controller->readLists().size() == 0);
+    CHECK(contains(sidebarIds(), "library:L1"));
+    CHECK(!contains(sidebarIds(), "BERSERK"));
+    const HiddenContent hidden = m_controller->hiddenContent();
+    CHECK(contains(hidden.seriesIds, "LANT"));
+    CHECK(contains(hidden.seriesIds, "BERSERK"));
+
+    // An adult series cannot be opened while locked.
+    m_controller->openItem("series", "LANT");
+    CHECK(JsonValue::text(m_controller->currentItem(), "id") != "LANT");
+
+    m_controller->unlockParental("2468");
+    WAIT_FOR(result.size() == 2);
+    CHECK(!m_controller->parentalLocked());
+    EQUAL(m_controller->series().size(), 3);
+    CHECK(contains(sidebarIds(), "library:L3"));
+    CHECK(m_controller->hiddenContent().isEmpty());
+    EQUAL(m_controller->readLists().size(), 1);
+}
+
+// PAC 3: while locked, changing the selection never shows an adult entry, not even for the
+// moment Komga takes to answer.
+TEST(lockedSelectionNeverFlashesAdultEntries)
+{
+    Json adult = series("LANT", "Lanterns", "L1");
+    Json metadata = JsonValue::object(adult, "metadata");
+    metadata["genres"] = Json{"erotica & hentai"};
+    adult["metadata"] = metadata;
+    m_server->setResponse("POST /api/v1/series/list", {200, page({series("NARUTO", "Naruto", "L1"), adult})});
+    m_server->setResponse("GET /api/v1/series/LANT", {200, toCompactJson(adult)});
+    m_server->setResponse("GET /api/v1/books/Z1", {200, toCompactJson(book("Z1", "LANT", 1))});
+    m_server->setResponse("GET /api/v1/books/N3", {200, toCompactJson(book("N3", "NARUTO", 3))});
+
+    std::map<std::string, std::string> keys;
+    m_controller->setParentalPinStore(std::make_unique<MemoryKeyStore>(&keys, ParentalLock::PinEntry));
+    m_controller->reloadLibrary();
+    // The former list also has two series: wait for the new one.
+    WAIT_FOR(hasSeries("LANT"));
+    // An adult book and series already selected on this Kobo, before locking.
+    EQUAL(m_controller->setBookSelected("Z1", true), std::string());
+    EQUAL(m_controller->setSeriesFollowed("LANT", true, std::string()), std::string());
+    WAIT_FOR(m_controller->selectionGroups().size() == 1);
+    Answers result;
+    m_controller->parentalResult.connect(result.recorder());
+    m_controller->enableParental("2468");
+    WAIT_FOR(result.size() == 1);
+    CHECK(m_controller->parentalLocked());
+    WAIT_FOR(m_controller->hiddenSelectionCount() == 2);
+
+    StringList seen;
+    const auto record = [&seen]() {
+        for (const Json &row : m_controller->selectionBooks().items()) {
+            seen.push_back(JsonValue::text(row, "id"));
+        }
+        for (const Json &row : m_controller->selectionGroups().items()) {
+            seen.push_back(JsonValue::text(row, "id"));
+        }
+    };
+    const_cast<RowList &>(m_controller->selectionBooks()).changed.connect(record);
+    const_cast<RowList &>(m_controller->selectionGroups()).changed.connect(record);
+
+    m_controller->openSeries("NARUTO");
+    WAIT_FOR(m_controller->books().size() == 3);
+    EQUAL(m_controller->setBookSelected("N3", true), std::string());
+    WAIT_FOR(m_controller->selectionBooks().size() == 1);
+    WAIT_FOR(m_controller->hiddenSelectionCount() == 2);
+    CHECK_WITH(!contains(seen, "Z1"), Text::join(seen, " "));
+    CHECK_WITH(!contains(seen, "LANT"), Text::join(seen, " "));
+    CHECK(contains(seen, "N3"));
+}
+
+// SPEC-KOBO-BOOKS.md §6 (KBAC 1–3): the books of a Kobo, hidden then shown again; adult
+// ones left out while parental control is locked.
+TEST(managesTheBooksOnAKobo)
+{
+    const std::string root = m_dir.filePath("media/KOBOeReader");
+    Files::remove(root + "/.kobo/KoboReader.sqlite");
+    createKoboBooksDatabase(root);
+    Files::createFolders(root + "/Books");
+    writeFile(root + "/Books/Other.epub");
+
+    KoboBooksController *books = m_controller->koboBooks();
+    books->open("CLARA");
+    WAIT_FOR(books->totalCount() == 3);
+    WAIT_FOR(!books->busy());
+    EQUAL(books->koboName(), JsonValue::text(m_controller->kobos().items().at(0), "name"));
+
+    books->setChecked(StoreBook, true);
+    books->setChecked(OtherFile, true);
+    EQUAL(books->checkedCount(), 2);
+    EQUAL(books->preview("hide"), "2 books will be hidden.");
+    EQUAL(books->preview("show"), std::string());
+    books->apply("hide");
+    WAIT_FOR(books->hiddenCount() == 2);
+    WAIT_FOR(!books->busy());
+    CHECK_WITH(books->errorString().empty(), books->errorString());
+    EQUAL(books->checkedCount(), 0);
+    EQUAL(books->history().size(), 1);
+    EQUAL(books->backups().size(), 1);
+    CHECK(Files::exists(root + "/.kobold/hidden/Books/Other.epub"));
+
+    books->setFilterVisibility("hidden");
+    EQUAL(books->books().size(), 2);
+    books->setFilterVisibility(std::string());
+    books->setFilterOrigin("store");
+    EQUAL(books->books().size(), 1);
+    books->setFilterOrigin(std::string());
+
+    books->undo(JsonValue::text(books->history().items().at(0), "batch"));
+    WAIT_FOR(books->hiddenCount() == 0);
+    WAIT_FOR(!books->busy());
+    EQUAL(books->history().size(), 2);
+    CHECK(JsonValue::boolean(books->history().items().at(0), "isUndo"));
+    CHECK(JsonValue::boolean(books->history().items().at(1), "undone"));
+
+    // The Komga book of an adult series is left out while locked.
+    Json adult = series("LANT", "Lanterns", "L1");
+    Json metadata = JsonValue::object(adult, "metadata");
+    metadata["genres"] = Json{"erotica & hentai"};
+    adult["metadata"] = metadata;
+    m_server->setResponse("POST /api/v1/series/list", {200, page({series("NARUTO", "Naruto", "L1"), adult})});
+    std::map<std::string, std::string> keys;
+    m_controller->setParentalPinStore(std::make_unique<MemoryKeyStore>(&keys, ParentalLock::PinEntry));
+    m_controller->reloadLibrary();
+    // The former list also has two series: wait for the new one.
+    WAIT_FOR(hasSeries("LANT"));
+    Answers result;
+    m_controller->parentalResult.connect(result.recorder());
+    m_controller->enableParental("2468");
+    WAIT_FOR(result.size() == 1);
+    books->reload();
+    WAIT_FOR(books->adultCount() == 1);
+    EQUAL(books->totalCount(), 2);
+}
+
+// SPEC-KOBO-BOOKS.md §3.2: a Kobo connected with books it imported since the last sync gets
+// their series from the manifest, without a sync, and the user is told.
+TEST(setsSeriesOnConnection)
+{
+    const std::string root = m_dir.filePath("media/KOBOeReader3");
+    makeKobo(root, "SAGE", 387);
+    Files::remove(root + "/.kobo/KoboReader.sqlite");
+    const std::string database = root + "/.kobo/KoboReader.sqlite";
+    execute(database, "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT, Series TEXT, SeriesNumber TEXT, "
+                                          "SeriesID TEXT, SeriesNumberFloat REAL)");
+    execute(database, "INSERT INTO content VALUES ('file:///mnt/onboard/kobold/A - Asterix 3.kepub.epub', '6', 'Asterix 3', '', '', '', 0)");
+    Manifest manifest(root);
+    CHECK(manifest.load());
+    ManifestEntry entry;
+    entry.komgaBookId = "AST3";
+    entry.path = "kobold/A - Asterix 3.kepub.epub";
+    entry.series = "Astérix";
+    entry.seriesNumber = 3;
+    manifest.upsert(entry);
+    CHECK(manifest.save());
+
+    Answers told;
+    m_controller->seriesSetOnConnect.connect(told.recorder());
+    m_controller->reloadKobos();
+    WAIT_FOR(told.size() == 1);
+    CHECK(told.list.front().first);
+    CHECK_WITH(contains(told.list.front().second, "1 book"), told.list.front().second);
+    EQUAL(selected(database, "SELECT SeriesID FROM content"), "Astérix");
+    EQUAL(selected(database, "SELECT SeriesNumber FROM content"), "3");
+    // Once per connection: reloading says nothing more.
+    m_controller->reloadKobos();
+    pause(std::chrono::milliseconds(300));
+    EQUAL(told.size(), 1);
+    Files::removeAll(root);
+}
+
+// A Kobo plugged in, then unplugged, shows up and goes by itself.
+TEST(kobosRefreshByThemselves)
+{
+    EQUAL(m_controller->kobos().size(), 1);
+    const std::string second = m_dir.filePath("media/KOBOeReader2");
+    makeKobo(second, "ELIPSA", 389);
+    WAIT_FOR(m_controller->kobos().size() == 2);
+    Files::removeAll(second);
+    WAIT_FOR(!JsonValue::boolean(m_controller->kobos().items().at(1), "connected")
+                                 || !JsonValue::boolean(m_controller->kobos().items().at(0), "connected"));
+}
+
+// SPEC-SHELF.md §6: a shelf shows as a library; its series opens like a Komga one.
+// SPEC-SHELF.md §2.1: one click makes the Kobold Library, with its place icon.
+TEST(createsTheKoboldLibrary)
+{
+    Files::TemporaryFolder documents;
+    auto database = std::make_unique<ShelfDatabase>(m_dir.filePath("shelves-library.sqlite"));
+    std::string error;
+    CHECK(database->open(&error));
+    m_controller->setShelfDatabase(std::move(database));
+    m_controller->setKoboldLibraryParent(documents.path());
+    EQUAL(m_controller->shelves().size(), 0);
+    EQUAL(m_controller->koboldLibraryParent(), documents.path());
+
+    EQUAL(m_controller->createKoboldLibrary(), std::string());
+    WAIT_FOR(!m_controller->shelfScanning());
+    EQUAL(m_controller->shelves().size(), 1);
+    EQUAL(JsonValue::text(m_controller->shelves().items().at(0), "name"), "Kobold Library");
+    CHECK(contains(readFile(documents.filePath("Kobold Library/.directory")), "Icon=folder-kobold"));
+}
+
+// SPEC-SHELF.md §4.3, §4.4 (SHAC 5, 6): editing a shelf book and series from the application,
+// and an online lookup that changes only the checked fields.
+TEST(editsShelvesFromTheApplication)
+{
+    Files::TemporaryFolder shelfDir;
+    writeFile(shelfDir.filePath("gift.pdf"), "%PDF");
+    auto database = std::make_unique<ShelfDatabase>(m_dir.filePath("shelves-edit.sqlite"));
+    Files::remove(m_dir.filePath("shelves-edit.sqlite"));
+    std::string error;
+    CHECK(database->open(&error));
+    const auto shelf = database->addShelf("Home", shelfDir.path(), &error);
+    ShelfBook book;
+    book.shelfId = shelf->id;
+    book.path = "gift.pdf";
+    book.size = 4;
+    book.modified = DateTime::now();
+    book.fingerprint = "f";
+    book.mediaType = "application/pdf";
+    book.metadata.title = "A Gift";
+    book.metadata.series = "Gifts";
+    CHECK(database->saveBook(book));
+    // Scanned already: no scan at start-up rewrites what the file says.
+    database->setLastScan(shelf->id, DateTime::now());
+    m_controller->setShelfDatabase(std::move(database));
+    m_controller->reloadLibrary();
+    WAIT_FOR(hasSeriesTitled("Gifts"));
+    const std::string bookId = ShelfLibrary::bookId(shelf->id, book.id);
+    EQUAL(m_controller->seriesBookIds(seriesIdTitled("Gifts")), StringList({bookId}));
+
+    ShelfEditController *editor = m_controller->shelfEditor();
+    EQUAL(editor->openBooks({bookId}), std::string());
+    EQUAL(editor->kind(), "book");
+    EQUAL(JsonValue::text(fieldRow(editor, "title"), "value"), "A Gift");
+    EQUAL(JsonValue::text(fieldRow(editor, "title"), "source"), "embedded");
+
+    CHECK(!editor->save({{"ageRating", "old"}}).empty());
+    EQUAL(editor->save({{"title", "The Gift"}}), std::string());
+    EQUAL(JsonValue::text(fieldRow(editor, "title"), "source"), "manual");
+    CHECK(!m_controller->coverStamp().empty());
+    EQUAL(editor->clear("title"), std::string());
+    EQUAL(JsonValue::text(fieldRow(editor, "title"), "value"), "A Gift");
+
+    const std::string seriesId = seriesIdTitled("Gifts");
+    EQUAL(editor->openSeries(seriesId), std::string());
+    EQUAL(editor->save({{"name", "Presents"}}), std::string());
+    WAIT_FOR(hasSeriesTitled("Presents"));
+    EQUAL(seriesIdTitled("Presents"), seriesId);
+
+    // Online: only the checked fields change; a field already set is not checked.
+    m_server->setResponse("GET /search.json",
+                          {200, R"({"docs": [{"key": "/works/OL1W", "title": "Gift Book", "author_name": ["Somebody"], "publisher": ["Viz"]}]})"});
+    m_server->setResponse("GET /books/v1/volumes", {200, R"({"items": []})"});
+    editor->setLookupBaseUrl(m_server->url());
+    EQUAL(editor->openBooks({bookId}), std::string());
+    EQUAL(editor->lookupText(), "A Gift");
+    editor->search(editor->lookupText());
+    WAIT_FOR(editor->results().size() == 1);
+    editor->choose(0);
+    bool titleChecked = true;
+    bool publisherChecked = false;
+    for (const Json &row : editor->comparison().items()) {
+        if (JsonValue::text(row, "field") == "title") {
+            titleChecked = JsonValue::boolean(row, "checked");
+        }
+        if (JsonValue::text(row, "field") == "publisher") {
+            publisherChecked = JsonValue::boolean(row, "checked");
+        }
+    }
+    CHECK(!titleChecked);
+    CHECK(publisherChecked);
+    std::vector<bool> finished;
+    editor->lookupFinished.connect([&finished](bool ok) {
+        finished.push_back(ok);
+    });
+    editor->applyLookup(false);
+    WAIT_FOR(finished.size() == 1);
+    CHECK(finished.front());
+    EQUAL(JsonValue::text(fieldRow(editor, "publisher"), "value"), "Viz");
+    EQUAL(JsonValue::text(fieldRow(editor, "publisher"), "source"), "online");
+    EQUAL(JsonValue::text(fieldRow(editor, "title"), "value"), "A Gift");
+
+    // The ComicVine key goes to the key store, never elsewhere.
+    std::map<std::string, std::string> keys;
+    MemoryKeyStore store(&keys, ApiKeyStore::ComicVineKey);
+    editor->setComicVineKeyStore(&store);
+    editor->setComicVineKey(" CV-KEY ");
+    WAIT_FOR(editor->hasComicVineKey());
+    EQUAL(valueOf(keys, ApiKeyStore::ComicVineKey), "CV-KEY");
+    editor->setComicVineKeyStore(nullptr);
+}
+
+TEST(shelvesShowNextToKomga)
+{
+    Files::TemporaryFolder shelfDir;
+    writeFile(shelfDir.filePath("gift.pdf"), "%PDF");
+
+    auto database = std::make_unique<ShelfDatabase>(m_dir.filePath("shelves-test.sqlite"));
+    std::string error;
+    CHECK(database->open(&error));
+    const auto shelf = database->addShelf("Home", shelfDir.path(), &error);
+    CHECK(shelf);
+    ShelfBook book;
+    book.shelfId = shelf->id;
+    book.path = "gift.pdf";
+    book.size = 4;
+    book.modified = DateTime::now();
+    book.fingerprint = "f";
+    book.mediaType = "application/pdf";
+    book.metadata.title = "A Gift";
+    book.metadata.series = "Gifts";
+    book.metadata.number = 1;
+    CHECK(database->saveBook(book));
+    database->setLastScan(shelf->id, DateTime::now());
+    m_controller->setShelfDatabase(std::move(database));
+    m_controller->reloadLibrary();
+
+    WAIT_FOR([]() {
+        for (const Json &row : m_controller->sidebar().items()) {
+            if (JsonValue::text(row, "id") == "library:shelf:1") {
                 return true;
             }
         }
         return false;
-    }
-
-    QStringList bookStates()
-    {
-        QStringList states;
-        for (const QVariantMap &row : m_controller->books()->items()) {
-            states.append(row.value(QStringLiteral("selection")).toString());
+    }());
+    CHECK(m_controller->hasShelves());
+    std::string seriesId;
+    for (const Json &row : m_controller->series().items()) {
+        if (JsonValue::text(row, "title") == "Gifts") {
+            seriesId = JsonValue::text(row, "id");
         }
-        return states;
     }
+    CHECK(seriesId.starts_with("shelf:1:s"));
+    m_controller->openItem("series", seriesId);
+    WAIT_FOR(m_controller->books().size() == 1);
+    EQUAL(JsonValue::text(m_controller->books().items().front(), "title"), "A Gift");
+}
 
-private Q_SLOTS:
-    void init()
-    {
-        QStandardPaths::setTestModeEnabled(true);
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).removeRecursively();
+// MAC 1, 2: an unknown Kobo waiting to be mounted is mounted; the current Kobo is ejected.
+TEST(mountsAndEjects)
+{
+    FakeVolumes volumes;
+    volumes.list = {KoboVolume{"new", "BBBB", false, m_dir.filePath("media/KOBOeReader")},
+                    KoboVolume{"clara", "AAAA", true, m_dir.filePath("media/KOBOeReader")}};
+    m_controller->setVolumeBackend(&volumes);
+    EQUAL(m_controller->unknownUnmountedCount(), 1);
 
-        const QString media = m_dir.filePath(QStringLiteral("media"));
-        QDir(media).removeRecursively();
-        makeKobo(media + QStringLiteral("/KOBOeReader"), QStringLiteral("CLARA"), 386);
-        qputenv("KOBOLD_MEDIA_ROOT", media.toUtf8());
+    Answers result;
+    m_controller->mountResult.connect(result.recorder());
+    m_controller->mountKobo(std::string());
+    WAIT_FOR(result.size() == 1);
+    CHECK(result.list.front().first);
+    EQUAL(volumes.calls, StringList{"mount"});
 
-        m_server = std::make_unique<FakeHttpServer>();
-        m_server->setResponse("GET /api/v2/users/me", {200, R"({"id": "U", "email": "reader@example.com"})"});
-        m_server->setResponse("GET /api/v1/libraries", {200, R"([{"id": "L1", "name": "Manga"}, {"id": "L2", "name": "Marvel"}])"});
-        m_server->setResponse("POST /api/v1/series/list",
-                              {200,
-                               page({series(QStringLiteral("NARUTO"), QStringLiteral("Naruto"), QStringLiteral("L1")),
-                                     series(QStringLiteral("AVENGERS"), QStringLiteral("Avengers"), QStringLiteral("L2"))})});
-        m_server->setResponse("GET /api/v1/collections", {200, page({})});
-        m_server->setResponse("GET /api/v1/readlists", {200, page({})});
-        m_server->setResponse("GET /api/v1/series/NARUTO",
-                              {200, QJsonDocument(series(QStringLiteral("NARUTO"), QStringLiteral("Naruto"), QStringLiteral("L1"))).toJson()});
-        m_server->setResponse("GET /api/v1/books/N1", {200, QJsonDocument(book(QStringLiteral("N1"), QStringLiteral("NARUTO"), 1)).toJson()});
-        m_server->setHandler("POST /api/v1/books/list", [](const FakeHttpServer::Request &) {
-            return FakeHttpServer::Response{200,
-                                            page({book(QStringLiteral("N1"), QStringLiteral("NARUTO"), 1),
-                                                  book(QStringLiteral("N2"), QStringLiteral("NARUTO"), 2),
-                                                  book(QStringLiteral("N3"), QStringLiteral("NARUTO"), 3)})};
-        });
+    m_controller->ejectCurrentKobo();
+    WAIT_FOR(result.size() == 2);
+    CHECK(result.list.at(1).first);
+    EQUAL(volumes.calls, (StringList{"mount", "unmount", "power off"}));
+    m_controller->setVolumeBackend(nullptr);
+}
 
-        QFile::remove(m_dir.filePath(QStringLiteral("koboldrc")));
-        m_settings = std::make_unique<Settings>(KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig));
-        QString error;
-        QVERIFY(m_settings->setKomgaUrl(m_server->url().toString(), &error));
-        m_network = std::make_unique<QNetworkAccessManager>();
-        m_apiKeyStore = std::make_unique<ApiKeyStore>(QStringLiteral("kobold-test-unused"), QStringLiteral("unused"));
-        m_controller = std::make_unique<AppController>(m_settings.get(), m_apiKeyStore.get(), m_network.get());
+// AAC 1: library and connected Kobo.
+TEST(loadsLibraryAndKobo)
+{
+    EQUAL(m_controller->userEmail(), "reader@example.com");
+    CHECK(m_controller->multipleLibraries());
+    EQUAL(m_controller->currentKobo(), "CLARA");
+    EQUAL(m_controller->currentKoboName(), "Clara 2E");
+    CHECK(m_controller->currentKoboConnected());
+}
 
-        m_controller->reloadKobos();
-        m_controller->connectWithKey(QStringLiteral("key"));
-        QTRY_COMPARE(m_controller->komgaState(), QStringLiteral("ready"));
-        QTRY_COMPARE(m_controller->series()->rowCount(), 2);
-    }
+// AAC 2
+TEST(filtersByLibraryAndName)
+{
+    m_controller->setLibraryFilter("L1");
+    EQUAL(m_controller->series().size(), 1);
+    EQUAL(JsonValue::text(m_controller->series().items().at(0), "title"), "Naruto");
+    m_controller->setLibraryFilter(std::string());
+    m_controller->setSeriesSearch("aveng");
+    EQUAL(m_controller->series().size(), 1);
+    EQUAL(JsonValue::text(m_controller->series().items().at(0), "library"), "Marvel");
+}
 
-    void cleanup()
-    {
-        m_controller.reset();
-        m_apiKeyStore.reset();
-        m_network.reset();
-        m_settings.reset();
-        m_server.reset();
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).removeRecursively();
-    }
+// AAC 3: same file as `kobold select add --series Naruto --volumes 1-2`.
+TEST(followingSeriesWritesTheKoboSelection)
+{
+    m_controller->openSeries("NARUTO");
+    WAIT_FOR(m_controller->books().size() == 3);
+    // An invalid range is refused and changes nothing (AAC 4).
+    CHECK(!m_controller->setSeriesFollowed("NARUTO", true, "2-1").empty());
+    CHECK(!Files::exists(SelectionStore::koboFilePath("CLARA"))
+            || SelectionStore(SelectionStore::koboFilePath("CLARA")).followedSeries().empty());
+    CHECK(m_controller->checkVolumes(std::string()).empty());
 
-    // PAC 3, 5: adult series are hidden while locked, with the library left empty; nothing
-    // about the selection changes.
-    void parentalHidesAdultSeries()
-    {
-        QJsonObject adultByGenre = series(QStringLiteral("LANT"), QStringLiteral("Lanterns"), QStringLiteral("L3"));
-        QJsonObject metadata = adultByGenre.value(QLatin1String("metadata")).toObject();
-        metadata.insert(QLatin1String("genres"), QJsonArray{QStringLiteral("erotica & hentai")});
-        adultByGenre.insert(QLatin1String("metadata"), metadata);
-        QJsonObject adultByAge = series(QStringLiteral("BERSERK"), QStringLiteral("Berserk"), QStringLiteral("L1"));
-        metadata = adultByAge.value(QLatin1String("metadata")).toObject();
-        metadata.insert(QLatin1String("ageRating"), 18);
-        adultByAge.insert(QLatin1String("metadata"), metadata);
-        m_server->setResponse("GET /api/v1/libraries", {200, R"([{"id": "L1", "name": "Manga"}, {"id": "L3", "name": "Hentai"}])"});
-        m_server->setResponse("POST /api/v1/series/list",
-                              {200, page({series(QStringLiteral("NARUTO"), QStringLiteral("Naruto"), QStringLiteral("L1")), adultByGenre, adultByAge})});
+    EQUAL(m_controller->setSeriesFollowed("NARUTO", true, " 1-2 "), std::string());
+    SelectionStore store(SelectionStore::koboFilePath("CLARA"));
+    CHECK(store.load());
+    EQUAL(store.followedSeries(), std::vector<FollowedSeries>({{"NARUTO", "1-2"}}));
+    CHECK(store.bookIds().empty());
 
-        m_server->setResponse("GET /api/v1/readlists", {200, page({QJsonObject{{QLatin1String("id"), QStringLiteral("RL1")},
-                                                                               {QLatin1String("name"), QStringLiteral("Late Night")},
-                                                                               {QLatin1String("bookIds"), QJsonArray{QStringLiteral("Z1")}}}})});
-        m_server->setResponse("GET /api/v1/readlists/RL1/books", {200, page({book(QStringLiteral("Z1"), QStringLiteral("LANT"), 1)})});
+    WAIT_FOR(bookStates() == StringList({"group", "group", "none"}));
+    WAIT_FOR(m_controller->selectionCount() == 2);
+    EQUAL(JsonValue::text(m_controller->series().items().at(1), "badge"), "Following volumes 1-2");
+}
 
-        QHash<QString, QString> keys;
-        m_controller->setParentalPinStore(new MemoryKeyStore(&keys, ParentalLock::PinEntry, m_controller.get()));
-        m_controller->reloadLibrary();
-        QTRY_COMPARE(m_controller->series()->rowCount(), 3);
-
-        const auto sidebarIds = [this]() {
-            QStringList ids;
-            for (const QVariantMap &row : m_controller->sidebar()->items()) {
-                ids.append(row.value(QStringLiteral("id")).toString());
-            }
-            return ids;
-        };
-        QVERIFY(sidebarIds().contains(QStringLiteral("library:L3")));
-
-        QSignalSpy result(m_controller.get(), &AppController::parentalResult);
-        m_controller->enableParental(QStringLiteral("2468"));
-        QTRY_COMPARE(result.count(), 1);
-        QVERIFY(result.first().first().toBool());
-        QVERIFY(m_controller->parentalLocked());
-
-        QCOMPARE(m_controller->series()->rowCount(), 1);
-        QVERIFY(!sidebarIds().contains(QStringLiteral("library:L3")));
-        // A read list of adult books only is hidden too.
-        QTRY_COMPARE(m_controller->readLists()->rowCount(), 0);
-        QVERIFY(sidebarIds().contains(QStringLiteral("library:L1")));
-        QVERIFY(!sidebarIds().contains(QStringLiteral("BERSERK")));
-        const HiddenContent hidden = m_controller->hiddenContent();
-        QVERIFY(hidden.seriesIds.contains(QStringLiteral("LANT")));
-        QVERIFY(hidden.seriesIds.contains(QStringLiteral("BERSERK")));
-
-        // An adult series cannot be opened while locked.
-        m_controller->openItem(QStringLiteral("series"), QStringLiteral("LANT"));
-        QVERIFY(m_controller->currentItem().value(QStringLiteral("id")).toString() != QLatin1String("LANT"));
-
-        m_controller->unlockParental(QStringLiteral("2468"));
-        QTRY_COMPARE(result.count(), 2);
-        QVERIFY(!m_controller->parentalLocked());
-        QCOMPARE(m_controller->series()->rowCount(), 3);
-        QVERIFY(sidebarIds().contains(QStringLiteral("library:L3")));
-        QVERIFY(m_controller->hiddenContent().isEmpty());
-        QCOMPARE(m_controller->readLists()->rowCount(), 1);
-    }
-
-    // PAC 3: while locked, changing the selection never shows an adult entry, not even for the
-    // moment Komga takes to answer.
-    void lockedSelectionNeverFlashesAdultEntries()
-    {
-        QJsonObject adult = series(QStringLiteral("LANT"), QStringLiteral("Lanterns"), QStringLiteral("L1"));
-        QJsonObject metadata = adult.value(QLatin1String("metadata")).toObject();
-        metadata.insert(QLatin1String("genres"), QJsonArray{QStringLiteral("erotica & hentai")});
-        adult.insert(QLatin1String("metadata"), metadata);
-        m_server->setResponse("POST /api/v1/series/list", {200, page({series(QStringLiteral("NARUTO"), QStringLiteral("Naruto"), QStringLiteral("L1")), adult})});
-        m_server->setResponse("GET /api/v1/series/LANT", {200, QJsonDocument(adult).toJson()});
-        m_server->setResponse("GET /api/v1/books/Z1", {200, QJsonDocument(book(QStringLiteral("Z1"), QStringLiteral("LANT"), 1)).toJson()});
-        m_server->setResponse("GET /api/v1/books/N3", {200, QJsonDocument(book(QStringLiteral("N3"), QStringLiteral("NARUTO"), 3)).toJson()});
-
-        QHash<QString, QString> keys;
-        m_controller->setParentalPinStore(new MemoryKeyStore(&keys, ParentalLock::PinEntry, m_controller.get()));
-        m_controller->reloadLibrary();
-        // The former list also has two series: wait for the new one.
-        QTRY_VERIFY(hasSeries(QStringLiteral("LANT")));
-        // An adult book and series already selected on this Kobo, before locking.
-        QCOMPARE(m_controller->setBookSelected(QStringLiteral("Z1"), true), QString());
-        QCOMPARE(m_controller->setSeriesFollowed(QStringLiteral("LANT"), true, QString()), QString());
-        QTRY_COMPARE(m_controller->selectionGroups()->rowCount(), 1);
-        QSignalSpy result(m_controller.get(), &AppController::parentalResult);
-        m_controller->enableParental(QStringLiteral("2468"));
-        QTRY_COMPARE(result.count(), 1);
-        QVERIFY(m_controller->parentalLocked());
-        QTRY_COMPARE(m_controller->hiddenSelectionCount(), 2);
-
-        QStringList seen;
-        const auto record = [this, &seen]() {
-            for (const QVariantMap &row : m_controller->selectionBooks()->items()) {
-                seen.append(row.value(QStringLiteral("id")).toString());
-            }
-            for (const QVariantMap &row : m_controller->selectionGroups()->items()) {
-                seen.append(row.value(QStringLiteral("id")).toString());
-            }
-        };
-        connect(m_controller->selectionBooks(), &QAbstractItemModel::modelReset, this, record);
-        connect(m_controller->selectionGroups(), &QAbstractItemModel::modelReset, this, record);
-
-        m_controller->openSeries(QStringLiteral("NARUTO"));
-        QTRY_COMPARE(m_controller->books()->rowCount(), 3);
-        QCOMPARE(m_controller->setBookSelected(QStringLiteral("N3"), true), QString());
-        QTRY_COMPARE(m_controller->selectionBooks()->rowCount(), 1);
-        QTRY_COMPARE(m_controller->hiddenSelectionCount(), 2);
-        QVERIFY2(!seen.contains(QStringLiteral("Z1")), qPrintable(seen.join(QLatin1Char(' '))));
-        QVERIFY2(!seen.contains(QStringLiteral("LANT")), qPrintable(seen.join(QLatin1Char(' '))));
-        QVERIFY(seen.contains(QStringLiteral("N3")));
-    }
-
-    // SPEC-KOBO-BOOKS.md §6 (KBAC 1–3): the books of a Kobo, hidden then shown again; adult
-    // ones left out while parental control is locked.
-    void managesTheBooksOnAKobo()
-    {
-        const QString root = m_dir.filePath(QStringLiteral("media/KOBOeReader"));
-        QFile::remove(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-        createKoboBooksDatabase(root);
-        QDir().mkpath(root + QStringLiteral("/Books"));
-        QFile file(root + QStringLiteral("/Books/Other.epub"));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.close();
-
-        KoboBooksController *books = m_controller->koboBooks();
-        books->open(QStringLiteral("CLARA"));
-        QTRY_COMPARE(books->totalCount(), 3);
-        QTRY_VERIFY(!books->busy());
-        QCOMPARE(books->koboName(), m_controller->kobos()->get(0).value(QStringLiteral("name")).toString());
-
-        books->setChecked(StoreBook, true);
-        books->setChecked(OtherFile, true);
-        QCOMPARE(books->checkedCount(), 2);
-        QCOMPARE(books->preview(QStringLiteral("hide")), QStringLiteral("2 books will be hidden."));
-        QCOMPARE(books->preview(QStringLiteral("show")), QString());
-        books->apply(QStringLiteral("hide"));
-        QTRY_COMPARE(books->hiddenCount(), 2);
-        QTRY_VERIFY(!books->busy());
-        QVERIFY2(books->errorString().isEmpty(), qPrintable(books->errorString()));
-        QCOMPARE(books->checkedCount(), 0);
-        QCOMPARE(books->history()->rowCount(), 1);
-        QCOMPARE(books->backups()->rowCount(), 1);
-        QVERIFY(QFile::exists(root + QStringLiteral("/.kobold/hidden/Books/Other.epub")));
-
-        books->setFilterVisibility(QStringLiteral("hidden"));
-        QCOMPARE(books->books()->rowCount(), 2);
-        books->setFilterVisibility(QString());
-        books->setFilterOrigin(QStringLiteral("store"));
-        QCOMPARE(books->books()->rowCount(), 1);
-        books->setFilterOrigin(QString());
-
-        books->undo(books->history()->get(0).value(QStringLiteral("batch")).toString());
-        QTRY_COMPARE(books->hiddenCount(), 0);
-        QTRY_VERIFY(!books->busy());
-        QCOMPARE(books->history()->rowCount(), 2);
-        QVERIFY(books->history()->get(0).value(QStringLiteral("isUndo")).toBool());
-        QVERIFY(books->history()->get(1).value(QStringLiteral("undone")).toBool());
-
-        // The Komga book of an adult series is left out while locked.
-        QJsonObject adult = series(QStringLiteral("LANT"), QStringLiteral("Lanterns"), QStringLiteral("L1"));
-        QJsonObject metadata = adult.value(QLatin1String("metadata")).toObject();
-        metadata.insert(QLatin1String("genres"), QJsonArray{QStringLiteral("erotica & hentai")});
-        adult.insert(QLatin1String("metadata"), metadata);
-        m_server->setResponse("POST /api/v1/series/list", {200, page({series(QStringLiteral("NARUTO"), QStringLiteral("Naruto"), QStringLiteral("L1")), adult})});
-        QHash<QString, QString> keys;
-        m_controller->setParentalPinStore(new MemoryKeyStore(&keys, ParentalLock::PinEntry, m_controller.get()));
-        m_controller->reloadLibrary();
-        // The former list also has two series: wait for the new one.
-        QTRY_VERIFY(hasSeries(QStringLiteral("LANT")));
-        QSignalSpy result(m_controller.get(), &AppController::parentalResult);
-        m_controller->enableParental(QStringLiteral("2468"));
-        QTRY_COMPARE(result.count(), 1);
-        books->reload();
-        QTRY_COMPARE(books->adultCount(), 1);
-        QCOMPARE(books->totalCount(), 2);
-    }
-
-    // SPEC-KOBO-BOOKS.md §3.2: a Kobo connected with books it imported since the last sync gets
-    // their series from the manifest, without a sync, and the user is told.
-    void setsSeriesOnConnection()
-    {
-        const QString root = m_dir.filePath(QStringLiteral("media/KOBOeReader3"));
-        makeKobo(root, QStringLiteral("SAGE"), 387);
-        QFile::remove(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-        {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("series-connect"));
-            db.setDatabaseName(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-            QVERIFY(db.open());
-            QSqlQuery query(db);
-            QVERIFY(query.exec(QStringLiteral("CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT, Series TEXT, SeriesNumber TEXT, "
-                                              "SeriesID TEXT, SeriesNumberFloat REAL)")));
-            QVERIFY(query.exec(QStringLiteral("INSERT INTO content VALUES ('file:///mnt/onboard/kobold/A - Asterix 3.kepub.epub', '6', 'Asterix 3', '', '', '', 0)")));
-            db.close();
-        }
-        QSqlDatabase::removeDatabase(QStringLiteral("series-connect"));
-        Manifest manifest(root);
-        QVERIFY(manifest.load());
-        ManifestEntry entry;
-        entry.komgaBookId = QStringLiteral("AST3");
-        entry.path = QStringLiteral("kobold/A - Asterix 3.kepub.epub");
-        entry.series = QStringLiteral("Astérix");
-        entry.seriesNumber = 3;
-        manifest.upsert(entry);
-        QVERIFY(manifest.save());
-
-        QSignalSpy told(m_controller.get(), &AppController::seriesSetOnConnect);
-        m_controller->reloadKobos();
-        QTRY_COMPARE_WITH_TIMEOUT(told.count(), 1, 10000);
-        QVERIFY(told.first().at(0).toBool());
-        QVERIFY2(told.first().at(1).toString().contains(QLatin1String("1 book")), qPrintable(told.first().at(1).toString()));
-        {
-            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("series-connect"));
-            db.setDatabaseName(root + QStringLiteral("/.kobo/KoboReader.sqlite"));
-            QVERIFY(db.open());
-            QSqlQuery query(db);
-            QVERIFY(query.exec(QStringLiteral("SELECT SeriesID, SeriesNumber FROM content")) && query.next());
-            QCOMPARE(query.value(0).toString(), QStringLiteral("Astérix"));
-            QCOMPARE(query.value(1).toString(), QStringLiteral("3"));
-            db.close();
-        }
-        QSqlDatabase::removeDatabase(QStringLiteral("series-connect"));
-        // Once per connection: reloading says nothing more.
-        m_controller->reloadKobos();
-        QTest::qWait(300);
-        QCOMPARE(told.count(), 1);
-        QDir(root).removeRecursively();
-    }
-
-    // A Kobo plugged in, then unplugged, shows up and goes by itself.
-    void kobosRefreshByThemselves()
-    {
-        QCOMPARE(m_controller->kobos()->rowCount(), 1);
-        const QString second = m_dir.filePath(QStringLiteral("media/KOBOeReader2"));
-        makeKobo(second, QStringLiteral("ELIPSA"), 389);
-        QTRY_COMPARE_WITH_TIMEOUT(m_controller->kobos()->rowCount(), 2, 10000);
-        QDir(second).removeRecursively();
-        QTRY_VERIFY_WITH_TIMEOUT(!m_controller->kobos()->get(1).value(QStringLiteral("connected")).toBool()
-                                     || !m_controller->kobos()->get(0).value(QStringLiteral("connected")).toBool(),
-                                 10000);
-    }
-
-    // SPEC-SHELF.md §6: a shelf shows as a library; its series opens like a Komga one.
-    // SPEC-SHELF.md §2.1: one click makes the Kobold Library, with its place icon.
-    void createsTheKoboldLibrary()
-    {
-        QTemporaryDir documents;
-        auto database = std::make_unique<ShelfDatabase>(m_dir.filePath(QStringLiteral("shelves-library.sqlite")));
-        QString error;
-        QVERIFY(database->open(&error));
-        m_controller->setShelfDatabase(std::move(database));
-        m_controller->setKoboldLibraryParent(documents.path());
-        QCOMPARE(m_controller->shelves()->rowCount(), 0);
-        QCOMPARE(m_controller->koboldLibraryParent(), documents.path());
-
-        QCOMPARE(m_controller->createKoboldLibrary(), QString());
-        QTRY_VERIFY(!m_controller->shelfScanning());
-        QCOMPARE(m_controller->shelves()->rowCount(), 1);
-        QCOMPARE(m_controller->shelves()->get(0).value(QStringLiteral("name")).toString(), QStringLiteral("Kobold Library"));
-        QFile directory(documents.filePath(QStringLiteral("Kobold Library/.directory")));
-        QVERIFY(directory.open(QIODevice::ReadOnly));
-        QVERIFY(directory.readAll().contains("Icon=folder-kobold"));
-    }
-
-    // SPEC-SHELF.md §4.3, §4.4 (SHAC 5, 6): editing a shelf book and series from the application,
-    // and an online lookup that changes only the checked fields.
-    void editsShelvesFromTheApplication()
-    {
-        QTemporaryDir shelfDir;
-        QFile file(shelfDir.filePath(QStringLiteral("gift.pdf")));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("%PDF");
-        file.close();
-        auto database = std::make_unique<ShelfDatabase>(m_dir.filePath(QStringLiteral("shelves-edit.sqlite")));
-        QFile::remove(m_dir.filePath(QStringLiteral("shelves-edit.sqlite")));
-        QString error;
-        QVERIFY(database->open(&error));
-        const auto shelf = database->addShelf(QStringLiteral("Home"), shelfDir.path(), &error);
-        ShelfBook book;
-        book.shelfId = shelf->id;
-        book.path = QStringLiteral("gift.pdf");
-        book.size = 4;
-        book.modified = QDateTime::currentDateTimeUtc();
-        book.fingerprint = QStringLiteral("f");
-        book.mediaType = QStringLiteral("application/pdf");
-        book.metadata.title = QStringLiteral("A Gift");
-        book.metadata.series = QStringLiteral("Gifts");
-        QVERIFY(database->saveBook(book));
-        // Scanned already: no scan at start-up rewrites what the file says.
-        database->setLastScan(shelf->id, QDateTime::currentDateTimeUtc());
-        m_controller->setShelfDatabase(std::move(database));
-        m_controller->reloadLibrary();
-        QTRY_VERIFY(hasSeriesTitled(QStringLiteral("Gifts")));
-        const QString bookId = ShelfLibrary::bookId(shelf->id, book.id);
-        QCOMPARE(m_controller->seriesBookIds(seriesIdTitled(QStringLiteral("Gifts"))), QStringList({bookId}));
-
-        ShelfEditController *editor = m_controller->shelfEditor();
-        QCOMPARE(editor->openBooks({bookId}), QString());
-        QCOMPARE(editor->kind(), QStringLiteral("book"));
-        QCOMPARE(fieldRow(editor, QStringLiteral("title")).value(QStringLiteral("value")).toString(), QStringLiteral("A Gift"));
-        QCOMPARE(fieldRow(editor, QStringLiteral("title")).value(QStringLiteral("source")).toString(), QStringLiteral("embedded"));
-
-        QVERIFY(!editor->save({{QStringLiteral("ageRating"), QStringLiteral("old")}}).isEmpty());
-        QCOMPARE(editor->save({{QStringLiteral("title"), QStringLiteral("The Gift")}}), QString());
-        QCOMPARE(fieldRow(editor, QStringLiteral("title")).value(QStringLiteral("source")).toString(), QStringLiteral("manual"));
-        QVERIFY(!m_controller->coverStamp().isEmpty());
-        QCOMPARE(editor->clear(QStringLiteral("title")), QString());
-        QCOMPARE(fieldRow(editor, QStringLiteral("title")).value(QStringLiteral("value")).toString(), QStringLiteral("A Gift"));
-
-        const QString seriesId = seriesIdTitled(QStringLiteral("Gifts"));
-        QCOMPARE(editor->openSeries(seriesId), QString());
-        QCOMPARE(editor->save({{QStringLiteral("name"), QStringLiteral("Presents")}}), QString());
-        QTRY_VERIFY(hasSeriesTitled(QStringLiteral("Presents")));
-        QCOMPARE(seriesIdTitled(QStringLiteral("Presents")), seriesId);
-
-        // Online: only the checked fields change; a field already set is not checked.
-        m_server->setResponse("GET /search.json",
-                              {200, R"({"docs": [{"key": "/works/OL1W", "title": "Gift Book", "author_name": ["Somebody"], "publisher": ["Viz"]}]})"});
-        m_server->setResponse("GET /books/v1/volumes", {200, R"({"items": []})"});
-        editor->setLookupBaseUrl(m_server->url());
-        QCOMPARE(editor->openBooks({bookId}), QString());
-        QCOMPARE(editor->lookupText(), QStringLiteral("A Gift"));
-        editor->search(editor->lookupText());
-        QTRY_COMPARE(editor->results()->rowCount(), 1);
-        editor->choose(0);
-        bool titleChecked = true;
-        bool publisherChecked = false;
-        for (const QVariantMap &row : editor->comparison()->items()) {
-            if (row.value(QStringLiteral("field")).toString() == QLatin1String("title")) {
-                titleChecked = row.value(QStringLiteral("checked")).toBool();
-            }
-            if (row.value(QStringLiteral("field")).toString() == QLatin1String("publisher")) {
-                publisherChecked = row.value(QStringLiteral("checked")).toBool();
+// AAC 12: the sidebar's Follow button, without opening the series first.
+TEST(followingSeriesFromTheSidebar)
+{
+    const auto sidebarFollowed = []() {
+        for (const Json &row : m_controller->sidebar().items()) {
+            if (JsonValue::text(row, "id") == "NARUTO") {
+                return JsonValue::boolean(row, "followed");
             }
         }
-        QVERIFY(!titleChecked);
-        QVERIFY(publisherChecked);
-        QSignalSpy finished(editor, &ShelfEditController::lookupFinished);
-        editor->applyLookup(false);
-        QTRY_COMPARE(finished.count(), 1);
-        QVERIFY(finished.first().first().toBool());
-        QCOMPARE(fieldRow(editor, QStringLiteral("publisher")).value(QStringLiteral("value")).toString(), QStringLiteral("Viz"));
-        QCOMPARE(fieldRow(editor, QStringLiteral("publisher")).value(QStringLiteral("source")).toString(), QStringLiteral("online"));
-        QCOMPARE(fieldRow(editor, QStringLiteral("title")).value(QStringLiteral("value")).toString(), QStringLiteral("A Gift"));
+        return false;
+    };
+    WAIT_FOR(m_controller->sidebar().size() > 0);
+    CHECK(!sidebarFollowed());
 
-        // The ComicVine key goes to the key store, never elsewhere.
-        QHash<QString, QString> keys;
-        MemoryKeyStore store(&keys, ApiKeyStore::ComicVineKey);
-        editor->setComicVineKeyStore(&store);
-        editor->setComicVineKey(QStringLiteral(" CV-KEY "));
-        QTRY_VERIFY(editor->hasComicVineKey());
-        QCOMPARE(keys.value(ApiKeyStore::ComicVineKey), QStringLiteral("CV-KEY"));
-        editor->setComicVineKeyStore(nullptr);
-    }
+    EQUAL(m_controller->setSeriesFollowed("NARUTO", true), std::string());
+    WAIT_FOR(sidebarFollowed());
+    SelectionStore store(SelectionStore::koboFilePath("CLARA"));
+    CHECK(store.load());
+    EQUAL(store.followedSeries(), std::vector<FollowedSeries>({{"NARUTO", std::string()}}));
 
-    void shelvesShowNextToKomga()
-    {
-        QTemporaryDir shelfDir;
-        QFile file(shelfDir.filePath(QStringLiteral("gift.pdf")));
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("%PDF");
-        file.close();
+    EQUAL(m_controller->setSeriesFollowed("NARUTO", false), std::string());
+    WAIT_FOR(!sidebarFollowed());
+    CHECK(store.load());
+    CHECK(store.followedSeries().empty());
+}
 
-        auto database = std::make_unique<ShelfDatabase>(m_dir.filePath(QStringLiteral("shelves-test.sqlite")));
-        QString error;
-        QVERIFY(database->open(&error));
-        const auto shelf = database->addShelf(QStringLiteral("Home"), shelfDir.path(), &error);
-        QVERIFY(shelf);
-        ShelfBook book;
-        book.shelfId = shelf->id;
-        book.path = QStringLiteral("gift.pdf");
-        book.size = 4;
-        book.modified = QDateTime::currentDateTimeUtc();
-        book.fingerprint = QStringLiteral("f");
-        book.mediaType = QStringLiteral("application/pdf");
-        book.metadata.title = QStringLiteral("A Gift");
-        book.metadata.series = QStringLiteral("Gifts");
-        book.metadata.number = 1;
-        QVERIFY(database->saveBook(book));
-        database->setLastScan(shelf->id, QDateTime::currentDateTimeUtc());
-        m_controller->setShelfDatabase(std::move(database));
-        m_controller->reloadLibrary();
+// AAC 4
+TEST(checkingABookSelectsItDirectly)
+{
+    m_controller->openSeries("NARUTO");
+    WAIT_FOR(m_controller->books().size() == 3);
+    EQUAL(m_controller->setBookSelected("N3", true), std::string());
+    WAIT_FOR(bookStates().back() == "direct");
+    WAIT_FOR(m_controller->selectionBooks().size() == 1);
+    EQUAL(m_controller->setBookSelected("N3", false), std::string());
+    WAIT_FOR(bookStates().back() == "none");
+}
 
-        QTRY_VERIFY([this]() {
-            for (const QVariantMap &row : m_controller->sidebar()->items()) {
-                if (row.value(QStringLiteral("id")).toString() == QLatin1String("library:shelf:1")) {
-                    return true;
-                }
-            }
-            return false;
-        }());
-        QVERIFY(m_controller->hasShelves());
-        QString seriesId;
-        for (const QVariantMap &row : m_controller->series()->items()) {
-            if (row.value(QStringLiteral("title")).toString() == QLatin1String("Gifts")) {
-                seriesId = row.value(QStringLiteral("id")).toString();
-            }
-        }
-        QVERIFY(seriesId.startsWith(QLatin1String("shelf:1:s")));
-        m_controller->openItem(QStringLiteral("series"), seriesId);
-        QTRY_COMPARE(m_controller->books()->rowCount(), 1);
-        QCOMPARE(m_controller->books()->items().first().value(QStringLiteral("title")).toString(), QStringLiteral("A Gift"));
-    }
+// AAC 5
+TEST(switchingKoboSwitchesSelection)
+{
+    EQUAL(m_controller->setBookSelected("N1", true), std::string());
+    makeKobo(Files::environment("KOBOLD_MEDIA_ROOT") + "/KOBOeReader1", "ELIPSA", 389);
+    m_controller->reloadKobos();
+    EQUAL(m_controller->kobos().size(), 2);
 
-    // MAC 1, 2: an unknown Kobo waiting to be mounted is mounted; the current Kobo is ejected.
-    void mountsAndEjects()
-    {
-        FakeVolumes volumes;
-        volumes.list = {KoboVolume{QStringLiteral("new"), QStringLiteral("BBBB"), false, m_dir.filePath(QStringLiteral("media/KOBOeReader"))},
-                        KoboVolume{QStringLiteral("clara"), QStringLiteral("AAAA"), true, m_dir.filePath(QStringLiteral("media/KOBOeReader"))}};
-        m_controller->setVolumeBackend(&volumes);
-        QCOMPARE(m_controller->unknownUnmountedCount(), 1);
+    m_controller->setCurrentKobo("ELIPSA");
+    EQUAL(m_controller->currentKoboName(), "Elipsa 2E");
+    WAIT_FOR(m_controller->selectionCount() == 0);
+    EQUAL(m_settings->lastKobo(), "ELIPSA");
 
-        QSignalSpy result(m_controller.get(), &AppController::mountResult);
-        m_controller->mountKobo(QString());
-        QTRY_COMPARE(result.count(), 1);
-        QVERIFY(result.first().first().toBool());
-        QCOMPARE(volumes.calls, QStringList{QStringLiteral("mount")});
+    SelectionStore clara(SelectionStore::koboFilePath("CLARA"));
+    CHECK(clara.load());
+    EQUAL(clara.bookIds(), StringList({"N1"}));
+}
 
-        m_controller->ejectCurrentKobo();
-        QTRY_COMPARE(result.count(), 2);
-        QVERIFY(result.at(1).first().toBool());
-        QCOMPARE(volumes.calls, (QStringList{QStringLiteral("mount"), QStringLiteral("unmount"), QStringLiteral("power off")}));
-        m_controller->setVolumeBackend(nullptr);
-    }
+// AAC 7: settings follow the CLI rules.
+TEST(settingsFollowCliRules)
+{
+    CHECK(!m_controller->setKomgaUrl("ftp://x").empty());
+    CHECK(!m_controller->renameKobo("CLARA", "a/b").empty());
+    EQUAL(m_controller->renameKobo("CLARA", "Bedside"), std::string());
+    EQUAL(m_controller->currentKoboName(), "Bedside");
+    m_controller->setComicProfile("CLARA", "KoL");
+    EQUAL(m_settings->comicProfileOverride("CLARA"), "KoL");
+    EQUAL(JsonValue::text(m_controller->kobos().items().at(0), "profileSource"), "override");
+    m_controller->setComicProfile("CLARA", std::string());
+    CHECK(m_settings->comicProfileOverride("CLARA").empty());
+}
 
-    // AAC 1: library and connected Kobo.
-    void loadsLibraryAndKobo()
-    {
-        QCOMPARE(m_controller->userEmail(), QStringLiteral("reader@example.com"));
-        QVERIFY(m_controller->multipleLibraries());
-        QCOMPARE(m_controller->currentKobo(), QStringLiteral("CLARA"));
-        QCOMPARE(m_controller->currentKoboName(), QStringLiteral("Clara 2E"));
-        QVERIFY(m_controller->currentKoboConnected());
-    }
-
-    // AAC 2
-    void filtersByLibraryAndName()
-    {
-        m_controller->setLibraryFilter(QStringLiteral("L1"));
-        QCOMPARE(m_controller->series()->rowCount(), 1);
-        QCOMPARE(m_controller->series()->get(0).value(QStringLiteral("title")).toString(), QStringLiteral("Naruto"));
-        m_controller->setLibraryFilter(QString());
-        m_controller->setSeriesSearch(QStringLiteral("aveng"));
-        QCOMPARE(m_controller->series()->rowCount(), 1);
-        QCOMPARE(m_controller->series()->get(0).value(QStringLiteral("library")).toString(), QStringLiteral("Marvel"));
-    }
-
-    // AAC 3: same file as `kobold select add --series Naruto --volumes 1-2`.
-    void followingSeriesWritesTheKoboSelection()
-    {
-        m_controller->openSeries(QStringLiteral("NARUTO"));
-        QTRY_COMPARE(m_controller->books()->rowCount(), 3);
-        // An invalid range is refused and changes nothing (AAC 4).
-        QVERIFY(!m_controller->setSeriesFollowed(QStringLiteral("NARUTO"), true, QStringLiteral("2-1")).isEmpty());
-        QVERIFY(!QFile::exists(SelectionStore::koboFilePath(QStringLiteral("CLARA")))
-                || SelectionStore(SelectionStore::koboFilePath(QStringLiteral("CLARA"))).followedSeries().isEmpty());
-        QVERIFY(m_controller->checkVolumes(QString()).isEmpty());
-
-        QCOMPARE(m_controller->setSeriesFollowed(QStringLiteral("NARUTO"), true, QStringLiteral(" 1-2 ")), QString());
-        SelectionStore store(SelectionStore::koboFilePath(QStringLiteral("CLARA")));
-        QVERIFY(store.load());
-        QCOMPARE(store.followedSeries(), QList<FollowedSeries>({{QStringLiteral("NARUTO"), QStringLiteral("1-2")}}));
-        QVERIFY(store.bookIds().isEmpty());
-
-        QTRY_COMPARE(bookStates(), QStringList({QStringLiteral("group"), QStringLiteral("group"), QStringLiteral("none")}));
-        QTRY_COMPARE(m_controller->selectionCount(), 2);
-        QCOMPARE(m_controller->series()->get(1).value(QStringLiteral("badge")).toString(), QStringLiteral("Following volumes 1-2"));
-    }
-
-    // AAC 12: the sidebar's Follow button, without opening the series first.
-    void followingSeriesFromTheSidebar()
-    {
-        const auto sidebarFollowed = [this]() {
-            for (const QVariantMap &row : m_controller->sidebar()->items()) {
-                if (row.value(QStringLiteral("id")).toString() == QLatin1String("NARUTO")) {
-                    return row.value(QStringLiteral("followed")).toBool();
-                }
-            }
-            return false;
-        };
-        QTRY_VERIFY(m_controller->sidebar()->rowCount() > 0);
-        QVERIFY(!sidebarFollowed());
-
-        QCOMPARE(m_controller->setSeriesFollowed(QStringLiteral("NARUTO"), true), QString());
-        QTRY_VERIFY(sidebarFollowed());
-        SelectionStore store(SelectionStore::koboFilePath(QStringLiteral("CLARA")));
-        QVERIFY(store.load());
-        QCOMPARE(store.followedSeries(), QList<FollowedSeries>({{QStringLiteral("NARUTO"), QString()}}));
-
-        QCOMPARE(m_controller->setSeriesFollowed(QStringLiteral("NARUTO"), false), QString());
-        QTRY_VERIFY(!sidebarFollowed());
-        QVERIFY(store.load());
-        QVERIFY(store.followedSeries().isEmpty());
-    }
-
-    // AAC 4
-    void checkingABookSelectsItDirectly()
-    {
-        m_controller->openSeries(QStringLiteral("NARUTO"));
-        QTRY_COMPARE(m_controller->books()->rowCount(), 3);
-        QCOMPARE(m_controller->setBookSelected(QStringLiteral("N3"), true), QString());
-        QTRY_COMPARE(bookStates().last(), QStringLiteral("direct"));
-        QTRY_COMPARE(m_controller->selectionBooks()->rowCount(), 1);
-        QCOMPARE(m_controller->setBookSelected(QStringLiteral("N3"), false), QString());
-        QTRY_COMPARE(bookStates().last(), QStringLiteral("none"));
-    }
-
-    // AAC 5
-    void switchingKoboSwitchesSelection()
-    {
-        QCOMPARE(m_controller->setBookSelected(QStringLiteral("N1"), true), QString());
-        makeKobo(qEnvironmentVariable("KOBOLD_MEDIA_ROOT") + QStringLiteral("/KOBOeReader1"), QStringLiteral("ELIPSA"), 389);
-        m_controller->reloadKobos();
-        QCOMPARE(m_controller->kobos()->rowCount(), 2);
-
-        m_controller->setCurrentKobo(QStringLiteral("ELIPSA"));
-        QCOMPARE(m_controller->currentKoboName(), QStringLiteral("Elipsa 2E"));
-        QTRY_COMPARE(m_controller->selectionCount(), 0);
-        QCOMPARE(m_settings->lastKobo(), QStringLiteral("ELIPSA"));
-
-        SelectionStore clara(SelectionStore::koboFilePath(QStringLiteral("CLARA")));
-        QVERIFY(clara.load());
-        QCOMPARE(clara.bookIds(), QStringList({QStringLiteral("N1")}));
-    }
-
-    // AAC 7: settings follow the CLI rules.
-    void settingsFollowCliRules()
-    {
-        QVERIFY(!m_controller->setKomgaUrl(QStringLiteral("ftp://x")).isEmpty());
-        QVERIFY(!m_controller->renameKobo(QStringLiteral("CLARA"), QStringLiteral("a/b")).isEmpty());
-        QCOMPARE(m_controller->renameKobo(QStringLiteral("CLARA"), QStringLiteral("Bedside")), QString());
-        QCOMPARE(m_controller->currentKoboName(), QStringLiteral("Bedside"));
-        m_controller->setComicProfile(QStringLiteral("CLARA"), QStringLiteral("KoL"));
-        QCOMPARE(m_settings->comicProfileOverride(QStringLiteral("CLARA")), QStringLiteral("KoL"));
-        QCOMPARE(m_controller->kobos()->get(0).value(QStringLiteral("profileSource")).toString(), QStringLiteral("override"));
-        m_controller->setComicProfile(QStringLiteral("CLARA"), QString());
-        QVERIFY(m_settings->comicProfileOverride(QStringLiteral("CLARA")).isEmpty());
-    }
-};
-
-QTEST_GUILESS_MAIN(AppControllerTest)
-
-#include "appcontrollertest.moc"
+TEST_MAIN
