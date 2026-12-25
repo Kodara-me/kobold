@@ -1,0 +1,176 @@
+$ kobold sync --dry-run
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 4 books from Komga…
+Planned changes (dry run, nothing modified):
+Removals to confirm (default answer):
+  - Manual: left the selection; Komga still has it (Remove)
+  - Jules Verne — Le Château des Carpathes: left the selection; Komga still has it (Remove)
+  - Jules Verne - L'Île à hélice_ une_histoire.kepub: no longer in Komga; this is the only copy (Keep)
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 4 books from Komga…
+  Skipped Manual: left on the Kobo for now
+  Skipped Jules Verne — Le Château des Carpathes: left on the Kobo for now
+Left on the Kobo for now (pass --remove-deselected or --remove-missing to remove them):
+  Manual
+  Jules Verne — Le Château des Carpathes
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub
+Added 0, updated 0, removed 0, kept 0, skipped 0, failed 0.
+exit code 0
+
+$ kobold sync --remove-deselected
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 4 books from Komga…
+  Removing kobold/Manual - Manual.pdf
+  Removing kobold/Jules Verne - Le Château des Carpathes.kepub.epub
+Left on the Kobo for now (pass --remove-deselected or --remove-missing to remove them):
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub
+Added 0, updated 0, removed 2, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold sync --yes
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 2 books from Komga…
+Added 0, updated 0, removed 0, kept 1, skipped 0, failed 0.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt ea15711c5ce6
+manifest:
+{
+ "books": [
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 355,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "kept": true,
+   "keptReason": "not in Komga",
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1042,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+
+$ kobold sync --remove-missing
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 2 books from Komga…
+Added 0, updated 0, removed 0, kept 0, skipped 1, failed 0.
+exit code 0
+
+$ kobold select add 0MANUAL01
+Selection of Clara 2E:
+Added: Manual (PDF)
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (3 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 3 books from Komga…
+  Downloading Manual
+  Copying kobold/Manual - Manual.pdf
+Added 1, updated 0, removed 0, kept 0, skipped 1, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Manual - Manual.pdf: 15 bytes, 75e04f18dadd
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt ea15711c5ce6
+manifest:
+{
+ "books": [
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 355,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "kept": true,
+   "keptReason": "not in Komga",
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1042,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0MANUAL01",
+   "komgaFileHash": "hash-0MANUAL01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 15,
+   "outputSizeBytes": 15,
+   "path": "kobold/Manual - Manual.pdf",
+   "series": "Manual",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/pdf",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+

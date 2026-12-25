@@ -89,3 +89,16 @@ set_tests_properties(shelfeditstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 # No test ever reads or writes the system keychain: keys live in memory (SPEC-INSTALL.md §8).
 get_property(KOBOLD_ALL_TESTS DIRECTORY PROPERTY TESTS)
 set_property(TEST ${KOBOLD_ALL_TESTS} APPEND PROPERTY ENVIRONMENT "KOBOLD_KEYCHAIN=memory")
+
+# What `kobold` does, compared with version 0.2.0 on a fake Komga server, fake Kobos and a keyring in
+# memory on a private session bus. The tool needs dbus-daemon and the Python modules dbus and gi.
+find_package(Python3 COMPONENTS Interpreter)
+find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
+if(Python3_FOUND AND DBUS_DAEMON_EXECUTABLE)
+    execute_process(COMMAND ${Python3_EXECUTABLE} -c "import dbus, gi" RESULT_VARIABLE KOBOLD_NO_PYTHON_DBUS ERROR_QUIET)
+    if(KOBOLD_NO_PYTHON_DBUS)
+        message(WARNING "The behavior test is skipped: the Python modules dbus and gi are not installed.")
+    else()
+        add_test(NAME behavior COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/behavior/behavior.py $<TARGET_FILE:kobold>)
+    endif()
+endif()

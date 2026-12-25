@@ -1,0 +1,73 @@
+$ kobold select add-file books/A Gift.epub books/notes.pdf books/comic.cbz books/text.txt books/none.pdf
+Selection of Clara 2E:
+stderr: kobold: error: books/text.txt is not an EPUB, PDF, CBZ or CBR file
+exit code 2
+
+$ kobold select add-file books/A Gift.epub books/notes.pdf books/comic.cbz
+Selection of Clara 2E:
+Added: WORK/books/A Gift.epub
+Added: WORK/books/notes.pdf
+Added: WORK/books/comic.cbz
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (0 selected book(s))
+Local files: 3
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Reading A Gift
+  Converting A Gift
+  Copying local/A Gift.kepub.epub
+  Reading comic
+  Converting comic with KCC (KoC, left to right)
+  Copying local/comic.kepub.epub
+  Reading notes
+  Copying local/notes.pdf
+Added 3, updated 0, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold select remove-file books/notes.pdf
+Selection of Clara 2E:
+Removed: WORK/books/notes.pdf (it leaves the Kobo at the next sync, after confirmation)
+exit code 0
+
+$ kobold select list
+Selection of Clara 2E:
+Local files:
+  WORK/books/A Gift.epub (missing on the computer)
+  WORK/books/comic.cbz
+exit code 0
+
+$ kobold sync --dry-run
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (0 selected book(s))
+Local files: 2
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+Planned changes (dry run, nothing modified):
+Removals to confirm (default answer):
+  - WORK/books/notes.pdf: left the selection; the computer still has it (Remove)
+  - WORK/books/A Gift.epub: missing on the computer; this is the only copy (Keep)
+exit code 0
+
+$ kobold sync --remove-deselected --remove-missing
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (0 selected book(s))
+Local files: 2
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Removing local/A Gift.kepub.epub
+  Removing local/notes.pdf
+Taken out of the selection: WORK/books/A Gift.epub
+Added 0, updated 0, removed 2, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold select list
+Selection of Clara 2E:
+Local files:
+  WORK/books/comic.cbz
+exit code 0
+

@@ -1,0 +1,118 @@
+$ kobold parental status
+Parental control: off
+exit code 0
+
+$ kobold parental enable <<< '1234\n1234\n'
+Parental control is on; adult series are hidden until the PIN is given.
+Parental control: on
+  Age rating from: 18
+  Genres containing: hentai, erotica, erotic, érotique
+stderr: New parental PIN (4 to 8 digits): 
+stderr: New parental PIN again: 
+exit code 0
+
+$ kobold parental status
+Parental control: on
+  Age rating from: 18
+  Genres containing: hentai, erotica, erotic, érotique
+exit code 0
+
+$ kobold select add 0ADULT001
+Selection of Clara 2E:
+Added: Secret — Secret 1 (EPUB)
+exit code 0
+
+$ kobold select add 0ADULT001 --unlock <<< '0000\n'
+stderr: Parental PIN: 
+stderr: kobold: error: Wrong PIN.
+exit code 2
+
+$ kobold select add 0ADULT001 --unlock <<< '1234\n'
+Selection of Clara 2E:
+Already selected: Secret — Secret 1
+stderr: Parental PIN: 
+exit code 0
+
+$ kobold select list
+Selection of Clara 2E:
+Series:
+  (none)
+Collections:
+  (none)
+Read lists:
+  (none)
+Books:
+1 item hidden
+Effective selection: 1 book.
+exit code 0
+
+$ kobold library series
+  0SVERNE        Jules Verne [Romans]                    2 books
+  0SMANUAL       Manual [Romans]                         1 book
+  0SNARUTO       Naruto [Manga]                          3 books
+exit code 0
+
+$ kobold library series --unlock <<< '1234\n'
+  0SVERNE        Jules Verne [Romans]                    2 books
+  0SMANUAL       Manual [Romans]                         1 book
+  0SNARUTO       Naruto [Manga]                          3 books
+  0SADULT        Secret [Manga]                          1 book  (1 selected)
+stderr: Parental PIN: 
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (1 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 1 book from Komga…
+  Downloading a hidden book
+  Converting a hidden book
+  Copying a hidden book
+Added 1, updated 0, removed 0, kept 0, skipped 0, failed 0.
+Eject the Kobo so that it indexes the changes.
+exit code 0
+
+$ kobold parental set-age 10 <<< '1234\n'
+Parental control: on
+  Age rating from: 10
+  Genres containing: hentai, erotica, erotic, érotique
+stderr: Parental PIN: 
+exit code 0
+
+$ kobold parental add-keyword aventure <<< '1234\n'
+Parental control: on
+  Age rating from: 10
+  Genres containing: hentai, erotica, erotic, érotique, aventure
+stderr: Parental PIN: 
+exit code 0
+
+$ kobold parental remove-keyword hentai <<< '1234\n'
+Parental control: on
+  Age rating from: 10
+  Genres containing: erotica, erotic, érotique, aventure
+stderr: Parental PIN: 
+exit code 0
+
+$ kobold library series
+  0SMANUAL       Manual [Romans]                         1 book
+  0SNARUTO       Naruto [Manga]                          3 books
+exit code 0
+
+$ kobold parental disable <<< '1234\n'
+Parental control is off.
+stderr: Parental PIN: 
+exit code 0
+
+koboldrc:
+[Device N00000A000386]
+  LastSeen=NOW
+  Name=Clara 2E
+  ProductId=386
+[Komga]
+  Url=http://KOMGA
+[Parental]
+  AgeLimit=10
+  Enabled=false
+  Keywords=erotica,erotic,érotique,aventure
+

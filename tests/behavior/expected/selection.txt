@@ -1,0 +1,137 @@
+$ kobold select list
+Selection of Clara 2E:
+The selection is empty. Find books with: kobold select search <text> or kobold library series
+exit code 0
+
+$ kobold select search naruto
+  0NARUTO01      CBZ    Naruto — Naruto 1
+  0NARUTO02      CBZ    Naruto — Naruto 2
+  0NARUTO10      CBZ    Naruto — Naruto 10
+* = already selected. Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold select search nothing at all
+No book matches.
+exit code 0
+
+$ kobold select add 0VERNE001 0MISSING1
+Selection of Clara 2E:
+stderr: kobold: error: unknown book id 0MISSING1
+stderr: kobold: error: the selection was not changed
+exit code 2
+
+$ kobold select add 0VERNE001 0MANUAL01
+Selection of Clara 2E:
+Added: Jules Verne — Le Château des Carpathes (EPUB)
+Added: Manual (PDF)
+exit code 0
+
+$ kobold select add --series Naruto --volumes 10-, 1 ,2-3
+Selection of Clara 2E:
+Following series Naruto: 3 books (volumes 1,2-3,10-).
+Effective selection: 5 books.
+exit code 0
+
+$ kobold select add --series Naruto --volumes 3-1
+Selection of Clara 2E:
+stderr: kobold: error: invalid volume range "3-1"; examples: 1-10, 5, 1-3,7,10-
+exit code 2
+
+$ kobold select add --collection Favourites
+Selection of Clara 2E:
+Following collection Favourites: 5 books.
+Effective selection: 6 books.
+exit code 0
+
+$ kobold select add --readlist Summer
+Selection of Clara 2E:
+Following read list Summer: 2 books.
+Effective selection: 6 books.
+exit code 0
+
+$ kobold select list
+Selection of Clara 2E:
+Series:
+  0SNARUTO       Naruto                        volumes 1,2-3,10-  3 books
+Collections:
+  0CSHELF        Favourites                    5 books
+Read lists:
+  0RSUMMER       Summer                        2 books
+Books:
+  0MANUAL01      PDF    Manual
+  0VERNE001      EPUB   Jules Verne — Le Château des Carpathes
+Effective selection: 6 books.
+exit code 0
+
+$ kobold select search naruto
+* 0NARUTO01      CBZ    Naruto — Naruto 1
+* 0NARUTO02      CBZ    Naruto — Naruto 2
+* 0NARUTO10      CBZ    Naruto — Naruto 10
+* = already selected. Add books with: kobold select add <id>...
+exit code 0
+
+$ kobold select remove 0MANUAL01 0MISSING1
+Selection of Clara 2E:
+Removed 1 book from the selection.
+stderr: kobold: warning: 0MISSING1 is not in the selection
+exit code 0
+
+$ kobold select remove --series Naruto
+Selection of Clara 2E:
+Stopped following "Naruto". Books it selected leave the Kobo at the next sync, unless selected otherwise.
+exit code 0
+
+$ kobold select remove --series Naruto
+Selection of Clara 2E:
+stderr: kobold: warning: "Naruto" is not followed
+exit code 0
+
+$ kobold select list
+Selection of Clara 2E:
+Series:
+  (none)
+Collections:
+  0CSHELF        Favourites                    5 books
+Read lists:
+  0RSUMMER       Summer                        2 books
+Books:
+  0VERNE001      EPUB   Jules Verne — Le Château des Carpathes
+Effective selection: 5 books.
+exit code 0
+
+$ kobold select
+Selection of Clara 2E:
+stderr: kobold: error: usage: kobold select add <id>... | add --series <series> [--volumes <range>] | add --collection <collection> | add --readlist <readlist>
+stderr:        kobold select remove <id>... | remove --series|--collection|--readlist <name or id>
+stderr:        kobold select add-file <path>... | remove-file <path>...
+stderr:        kobold select list | search <text> [--library <library>]
+exit code 2
+
+data/kobold/selections/N00000A000386.json:
+{
+    "books": [
+        "0VERNE001"
+    ],
+    "collections": [
+        {
+            "id": "0CSHELF"
+        }
+    ],
+    "readlists": [
+        {
+            "id": "0RSUMMER"
+        }
+    ],
+    "series": [
+    ],
+    "version": 2
+}
+
+koboldrc:
+[Device N00000A000386]
+  LastSeen=NOW
+  Name=Clara 2E
+  ProductId=386
+[Komga]
+  Url=http://KOMGA
+

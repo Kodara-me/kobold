@@ -1,0 +1,121 @@
+$ kobold sync
+stderr: kobold: error: no Kobo found; plug it in and unlock it, or pass --device <path>
+exit code 3
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (3 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 3 books from Komga…
+  Downloading Naruto — Naruto 1
+  Converting Naruto — Naruto 1 with KCC (KoC, right to left)
+  Copying kobold/Masashi Kishimoto - Naruto 1 [0NARUT].kepub.epub
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+  Downloading Jules Verne — L'Île à hélice: une/histoire
+  Converting Jules Verne — L'Île à hélice: une/histoire
+  Copying kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub
+Added 2, updated 0, removed 0, kept 0, skipped 0, failed 1.
+Eject the Kobo so that it indexes the changes.
+stderr: kobold: error: Jules Verne — Le Château des Carpathes: kepubify failed (exit code 1): cannot parse the book
+exit code 1
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
+  kobold/Masashi Kishimoto - Naruto 1 [0NARUT].kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 981f68ac3cd9, options.txt ea15711c5ce6
+  kobold/Masashi Kishimoto - Naruto 1.kepub.epub: 18 bytes, 1b5805a00cff
+manifest:
+{
+ "books": [
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "0NARUTO01",
+   "komgaFileHash": "hash-0NARUTO01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 355,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Masashi Kishimoto - Naruto 1 [0NARUT].kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE002",
+   "komgaFileHash": "hash-0VERNE002",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1042,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - L'Île à hélice_ une_histoire.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 2.5,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+
+# another server
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA2 (3 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+stderr: kobold: error: the Kobo was synced from http://KOMGA, not http://KOMGA2; use --force-url-change to switch servers
+exit code 2
+
+$ kobold sync --force-url-change
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA2 (3 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 3 books from Komga…
+  Downloading Jules Verne — Le Château des Carpathes
+  Converting Jules Verne — Le Château des Carpathes
+Added 0, updated 0, removed 0, kept 0, skipped 0, failed 1.
+stderr: kobold: error: Jules Verne — Le Château des Carpathes: kepubify failed (exit code 1): cannot parse the book
+exit code 1
+
+# a manifest that cannot be read
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA2 (3 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+stderr: kobold: error: invalid JSON in WORK/media/KOBOeReader/.kobold/manifest.json
+exit code 2
+
+# without kepubify
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+stderr: kobold: error: kepubify not found in PATH; install it with: paru -S kepubify
+exit code 5
+
+$ kobold doctor
+[error]   kepubify not found — paru -S kepubify
+[ok]      Qt SQLite driver
+[ok]      Komga URL http://KOMGA2
+[ok]      API key stored in the system keychain
+[ok]      Komga reachable, signed in as reader@example.org
+[ok]      Kobo Clara 2E (N00000A000386) at WORK/media/KOBOeReader
+[ok]      kcc-c2e 10.2.0
+[ok]      comic profile KoC (model) for Clara 2E (386)
+exit code 5
+
+# without a server
+
+$ kobold select search x
+stderr: kobold: error: cannot reach Komga: Connection refused
+exit code 4
+

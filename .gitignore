@@ -13,3 +13,4 @@ po/kobold.pot
 build-ardoise/
 build-installer/
 build-win/
+__pycache__/

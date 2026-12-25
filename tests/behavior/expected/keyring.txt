@@ -1,0 +1,22 @@
+# no key
+
+$ kobold library libraries
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: no Komga API key; run: kobold config set-api-key
+exit code 2
+
+# a key stored by 0.2.0
+
+$ kobold library libraries
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+  0LMANGA        Manga                                   2 series
+  0LNOVEL        Romans                                  2 series
+exit code 0
+
+# a locked keyring
+
+$ kobold library libraries
+Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
+stderr: kobold: error: no Komga API key; run: kobold config set-api-key
+exit code 2
+

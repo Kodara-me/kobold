@@ -1,0 +1,304 @@
+$ kobold shelf list
+No shelves. Add one with: kobold shelf add <name> <folder>
+exit code 0
+
+$ kobold shelf add Home WORK/shelf
+Shelf Home added.
+Scanning Home (WORK/shelf)…
+Home: 6 new, 0 changed, 0 moved, 0 missing, 0 forgotten, 0 unchanged.
+exit code 0
+
+$ kobold shelf list
+  1     Home                  WORK/shelf  6 books
+exit code 0
+
+$ kobold shelf series
+## Home
+  shelf:1:o2                    Alone                                     1 book
+  shelf:1:o1                    broken                                    1 book
+  shelf:1:s20beed61f5d6         Naruto                                    3 books
+  shelf:1:s9a029484c7cf         Voyages                                   1 book
+exit code 0
+
+$ kobold shelf series Home
+## Home
+  shelf:1:o2                    Alone                                     1 book
+  shelf:1:o1                    broken                                    1 book
+  shelf:1:s20beed61f5d6         Naruto                                    3 books
+  shelf:1:s9a029484c7cf         Voyages                                   1 book
+exit code 0
+
+$ kobold shelf books Naruto
+## Naruto
+  shelf:1:6       1      Tome 1
+  shelf:1:5       2      Tome 2
+  shelf:1:4       3      Naruto v03
+exit code 0
+
+$ kobold shelf show Naruto
+stderr: kobold: error: no book or series Naruto (see kobold shelf series and books)
+exit code 2
+
+$ kobold shelf show shelf:1:1
+File: WORK/shelf/broken.epub
+  title:             broken  [file name]
+  sortTitle:         -
+  authors:           -
+  series:            -
+  number:            -
+  summary:           -
+  publisher:         -
+  language:          -
+  genres:            -
+  tags:              -
+  ageRating:         -
+  releaseDate:       -
+  isbn:              -
+  readingDirection:  -
+  cover:             -
+exit code 0
+
+$ kobold shelf show shelf:1:3
+File: WORK/shelf/ile.epub
+  title:             L'Île à hélice  [file]
+  sortTitle:         -
+  authors:           Jules Verne  [file]
+  series:            Voyages  [file]
+  number:            4  [file]
+  summary:           Une île  [file]
+  publisher:         -
+  language:          en  [file]
+  genres:            -
+  tags:              -
+  ageRating:         -
+  releaseDate:       1895-01-01  [file]
+  isbn:              -
+  readingDirection:  -
+  cover:             -
+exit code 0
+
+$ kobold shelf show shelf:1:4
+File: WORK/shelf/Naruto/Naruto v03.cbz
+  title:             Naruto v03  [file name]
+  sortTitle:         -
+  authors:           -
+  series:            Naruto  [file name]
+  number:            3  [file name]
+  summary:           -
+  publisher:         -
+  language:          -
+  genres:            -
+  tags:              -
+  ageRating:         -
+  releaseDate:       -
+  isbn:              -
+  readingDirection:  -
+  cover:             -
+exit code 0
+
+$ kobold shelf show shelf:1:6
+File: WORK/shelf/Naruto/Naruto - Tome 01.cbz
+  title:             Tome 1  [file]
+  sortTitle:         -
+  authors:           Masashi Kishimoto  [file]
+  series:            Naruto  [file name]
+  number:            1  [file name]
+  summary:           Un & deux  [file]
+  publisher:         -
+  language:          -
+  genres:            Action, Shōnen  [file]
+  tags:              -
+  ageRating:         13  [file]
+  releaseDate:       2002-01-01  [file]
+  isbn:              -
+  readingDirection:  rtl  [file]
+  cover:             -
+exit code 0
+
+$ kobold shelf books none
+stderr: kobold: error: no series named "none"
+exit code 2
+
+$ kobold shelf bogus
+stderr: kobold: error: usage: kobold shelf add <name> <folder> | remove <shelf> | rename <shelf> <new name> | scan [<shelf>] | list | series [<shelf>] | books <series> | show <book or series> | edit <book or series>... --set <field>=<value> --unset <field> | lookup <book or series> [--pick <n>] [--fields <f,...>] | export <file> | import <file> | create-library [<parent folder>] | set-comicvine-key
+exit code 2
+
+$ kobold shelf edit shelf:1:1 --set title=Uzumaki --set ageRating=12 --set number=1.5
+Saved for 1 book.
+Books already on a Kobo are copied again at the next sync when what the Kobo shows changed.
+exit code 0
+
+$ kobold shelf edit shelf:1:1 shelf:1:2 --set genres=Shōnen, Action
+Saved for 2 books.
+Books already on a Kobo are copied again at the next sync when what the Kobo shows changed.
+exit code 0
+
+$ kobold shelf edit shelf:1:1 --set bogus=1
+stderr: kobold: error: cannot set "bogus"; the fields are: title, sortTitle, authors, series, number, summary, publisher, language, genres, tags, ageRating, releaseDate, isbn, readingDirection, cover
+exit code 2
+
+$ kobold shelf edit shelf:1:1 --set ageRating=old
+stderr: kobold: error: "old" is not a valid value for ageRating
+exit code 2
+
+$ kobold shelf show shelf:1:1
+File: WORK/shelf/broken.epub
+  title:             Uzumaki  [manual]
+  sortTitle:         -
+  authors:           -
+  series:            -
+  number:            1.5  [manual]
+  summary:           -
+  publisher:         -
+  language:          -
+  genres:            Shōnen, Action  [manual]
+  tags:              -
+  ageRating:         12  [manual]
+  releaseDate:       -
+  isbn:              -
+  readingDirection:  -
+  cover:             -
+exit code 0
+
+$ kobold shelf export edits.json
+Edits exported to edits.json.
+exit code 0
+
+edits.json:
+{
+    "books": [
+        {
+            "fingerprint": "983-22bd570b2625955c185af859068f450b285f5bae",
+            "manual": {
+                "genres": [
+                    "Shōnen",
+                    "Action"
+                ]
+            },
+            "online": {
+            },
+            "path": "Jane Doe - Alone.epub",
+            "shelf": "Home"
+        },
+        {
+            "fingerprint": "9-da57828ff781e39a73f552c071d3c08a3c8c44d7",
+            "manual": {
+                "ageRating": 12,
+                "genres": [
+                    "Shōnen",
+                    "Action"
+                ],
+                "number": 1.5,
+                "title": "Uzumaki"
+            },
+            "online": {
+            },
+            "path": "broken.epub",
+            "shelf": "Home"
+        }
+    ],
+    "format": "kobold-shelf-edits",
+    "series": [
+    ],
+    "version": 1
+}
+
+$ kobold shelf edit shelf:1:1 --unset title
+Saved for 1 book.
+Books already on a Kobo are copied again at the next sync when what the Kobo shows changed.
+exit code 0
+
+$ kobold shelf import edits.json
+Imported: 2 book(s), 0 series; 0 book(s) not found on these shelves.
+exit code 0
+
+$ kobold shelf show shelf:1:1
+File: WORK/shelf/broken.epub
+  title:             Uzumaki  [manual]
+  sortTitle:         -
+  authors:           -
+  series:            -
+  number:            1.5  [manual]
+  summary:           -
+  publisher:         -
+  language:          -
+  genres:            Shōnen, Action  [manual]
+  tags:              -
+  ageRating:         12  [manual]
+  releaseDate:       -
+  isbn:              -
+  readingDirection:  -
+  cover:             -
+exit code 0
+
+$ kobold shelf scan
+Scanning Home (WORK/shelf)…
+Home: 0 new, 0 changed, 0 moved, 1 missing, 0 forgotten, 5 unchanged.
+exit code 0
+
+$ kobold select add shelf:1:1 shelf:1:4
+Selection of Clara 2E:
+Added: Uzumaki (EPUB)
+Added: Naruto — Naruto v03 (CBZ)
+exit code 0
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://localhost:25600 (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+  Fetching metadata of 2 books from Komga…
+  Downloading Uzumaki
+  Converting Uzumaki
+  Downloading Naruto — Naruto v03
+  Converting Naruto — Naruto v03 with KCC (KoC, right to left)
+  Copying kobold/Naruto - Naruto v03.kepub.epub
+Added 1, updated 0, removed 0, kept 0, skipped 0, failed 1.
+Eject the Kobo so that it indexes the changes.
+stderr: kobold: error: Uzumaki: cannot read WORK/tmp/TEMPORARY/1.kepub.epub
+exit code 1
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+stderr: kobold: error: the Kobo was synced from http://localhost:25600, not http://KOMGA; use --force-url-change to switch servers
+exit code 2
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/manifest.json: JSON
+  kobold/Naruto - Naruto v03.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 50ef863bc3b4, content.opf 29db45313667, options.txt 9d9f54a5beed
+manifest:
+{
+ "books": [
+  {
+   "conversionProfile": "KoC",
+   "komgaBookId": "shelf:1:4",
+   "komgaFileHash": "111-11cc16fd1399ae93e4dfecdebebcc8aaf8a56ebd-c6f06e65",
+   "komgaFileLastModified": "NOW",
+   "komgaSizeBytes": 111,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Naruto - Naruto v03.kepub.epub",
+   "readingDirection": "rtl",
+   "series": "Naruto",
+   "seriesNumber": 3,
+   "sourceMediaType": "application/zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://localhost:25600",
+ "version": 1
+}
+library:
+
+$ kobold shelf rename Home House
+Shelf Home renamed to House.
+exit code 0
+
+$ kobold shelf remove House
+Shelf House removed; its files were not touched.
+exit code 0
+

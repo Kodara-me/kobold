@@ -1,0 +1,143 @@
+$ kobold kobo-sync status
+Komga sync on Clara 2E: not installed.
+exit code 0
+
+$ kobold kobo-sync install --dry-run
+A Komga API key would be created for Clara 2E.
+Current: api_endpoint=https://storeapi.kobo.com
+New:     api_endpoint=http://KOMGA/kobo/****
+Dry run: WORK/media/KOBOeReader/.kobo/Kobo/Kobo eReader.conf was not changed.
+exit code 0
+
+$ kobold kobo-sync install
+Komga API key "Kobold – Clara 2E (N00000A000386)" created.
+Komga sync installed on Clara 2E. Eject the Kobo so that it uses it.
+exit code 0
+
+$ kobold kobo-sync status
+Endpoint: http://KOMGA/kobo/****
+stderr: kobold: warning: Komga refused the sync key of Clara 2E.
+exit code 1
+
+media/KOBOeReader/.kobo/Kobo/Kobo eReader.conf:
+[OneStoreServices]
+api_endpoint=http://KOMGA/kobo/secret-sync-key-1
+
+[ApplicationPreferences]
+SideloadedMode=false
+
+keyring:
+  {"server": "kobold", "type": "plaintext", "user": "kobo-sync-key/N00000A000386", "xdg:schema": "org.qt.keychain"}: secret-sync-key-1
+  {"server": "kobold", "type": "plaintext", "user": "komga-api-key", "xdg:schema": "org.qt.keychain"}: test-api-key
+
+$ kobold sync
+Kobo: Clara 2E (N00000A000386)
+Mount point: WORK/media/KOBOeReader
+Komga: http://KOMGA (2 selected book(s))
+Comics: KCC 10.2.0, profile KoC for Clara 2E (386)
+EPUB books: synced by Komga
+Sending the reading progress of 1 EPUB book before Komga takes it over…
+  Fetching metadata of 2 books from Komga…
+  Skipped Jules Verne — Le Château des Carpathes: left on the Kobo for now
+Left on the Kobo for now (pass --remove-deselected or --remove-missing to remove them):
+  Jules Verne — Le Château des Carpathes
+Added 0, updated 0, removed 0, kept 0, skipped 0, failed 0.
+exit code 0
+
+$ kobold kobo-sync set-key --create --delete-old
+Komga API key "Kobold – Clara 2E (N00000A000386)" created.
+New sync key stored for Clara 2E.
+The former key was deleted in Komga.
+exit code 0
+
+$ kobold kobo-sync reset --yes
+Clara 2E will download every book again at its next sync.
+exit code 0
+
+$ kobold kobo-sync sideload-on
+Komga sync removed from Clara 2E.
+Sideload mode is on for Clara 2E. Eject the Kobo: it then reads its own books without an account, and Home becomes My Books.
+exit code 0
+
+media/KOBOeReader/.kobo/Kobo/Kobo eReader.conf:
+[OneStoreServices]
+api_endpoint=https://storeapi.kobo.com
+
+[ApplicationPreferences]
+SideloadedMode=true
+
+$ kobold kobo-sync sideload-off
+Sideload mode is off for Clara 2E. Eject the Kobo so that it uses it.
+exit code 0
+
+$ kobold kobo-sync uninstall --delete-key
+Komga sync removed from Clara 2E. Eject the Kobo so that it uses the Kobo Store again.
+The sync key of Clara 2E was deleted.
+exit code 0
+
+$ kobold kobo-sync status
+Komga sync on Clara 2E: not installed.
+exit code 0
+
+files on KOBOeReader:
+  .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
+  .kobo/version: 83 bytes, 69f83075a115
+  .kobold/Kobo eReader.conf.orig: 105 bytes, e204b817fd80
+  .kobold/manifest.json: JSON
+  kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8
+  kobold/Manual - Manual.pdf: 15 bytes, 75e04f18dadd
+manifest:
+{
+ "books": [
+  {
+   "komgaBookId": "0MANUAL01",
+   "komgaFileHash": "hash-0MANUAL01",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 15,
+   "outputSizeBytes": 15,
+   "path": "kobold/Manual - Manual.pdf",
+   "series": "Manual",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/pdf",
+   "syncedAt": "NOW"
+  },
+  {
+   "komgaBookId": "0VERNE001",
+   "komgaFileHash": "hash-0VERNE001",
+   "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
+   "komgaSizeBytes": 1027,
+   "outputSizeBytes": "the size of the file",
+   "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
+   "series": "Jules Verne",
+   "seriesNumber": 1,
+   "sourceMediaType": "application/epub+zip",
+   "syncedAt": "NOW"
+  }
+ ],
+ "komgaUrl": "http://KOMGA",
+ "version": 1
+}
+library:
+
+koboldrc:
+[Device N00000A000386]
+  KoboSideloaded=false
+  KoboSyncInstalled=false
+  KoboSyncKeyId=
+  KoboSyncOriginalEndpoint=https://storeapi.kobo.com
+  LastSeen=NOW
+  Name=Clara 2E
+  ProductId=386
+[Komga]
+  Url=http://KOMGA
+
+keyring:
+  {"server": "kobold", "type": "plaintext", "user": "komga-api-key", "xdg:schema": "org.qt.keychain"}: test-api-key
+
+requests that change Komga:
+  DELETE /api/v1/syncpoints/me key_id=K2
+  DELETE /api/v2/users/me/api-keys/K1
+  DELETE /api/v2/users/me/api-keys/K2
+  POST /api/v2/users/me/api-keys {"comment": "Kobold \u2013 Clara 2E (N00000A000386)"}
+  POST /api/v2/users/me/api-keys {"comment": "Kobold \u2013 Clara 2E (N00000A000386)"}
+
