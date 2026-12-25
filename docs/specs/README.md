@@ -18,7 +18,7 @@ files by name, for example `SPEC-INSTALL.md §6.4`.
 | [SPEC-KOBO-SYNC.md](SPEC-KOBO-SYNC.md) | Komga's own Kobo sync over Wi-Fi |
 | [SPEC-MOUNT.md](SPEC-MOUNT.md) | Mounting and ejecting Kobos |
 | [SPEC-PARENTAL.md](SPEC-PARENTAL.md) | Parental control |
-| [SPEC-APP.md](SPEC-APP.md) | The Kirigami desktop application |
+| [SPEC-APP.md](SPEC-APP.md) | The GTK 4 and libadwaita desktop application |
 | [SPEC-I18N.md](SPEC-I18N.md) | Translations |
 | [SPEC-ABOUT.md](SPEC-ABOUT.md) | About and credits |
 | [SPEC-INSTALL.md](SPEC-INSTALL.md) | Dependencies, packages, releases and the install script |

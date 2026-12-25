@@ -55,7 +55,7 @@ Kobo:
 
 ### 4.1 Storage
 
-- The key: keychain (QtKeychain, service `kobold`), entry `kobo-sync-key/<serial>`. Same
+- The key: keychain (service `kobold`), entry `kobo-sync-key/<serial>`. Same
   rules as the main key (SPEC.md §3): no plaintext fallback.
 - In `koboldrc`, group `Device <serial>`:
   - `KoboSyncKeyId`: the Komga id of the key (needed to delete it or its sync points);
@@ -96,12 +96,12 @@ without a trailing slash, in section `[OneStoreServices]`.
 
 ### 5.2 Editing `Kobo eReader.conf`
 
-- The file is not parsed with `QSettings` (it would rewrite and escape the whole file). It
+- The file is not parsed and written again as a whole (that would escape and reorder it). It
   is edited line by line: only the `api_endpoint` line of `[OneStoreServices]` changes;
   every other byte, the line endings and the order are kept.
 - No `[OneStoreServices]` section: it is appended at the end. Section present but no
   `api_endpoint` line: the line is added at the end of that section.
-- Write: `QSaveFile` (atomic). Before the first change, a copy of the original file is saved
+- Write: atomic. Before the first change, a copy of the original file is saved
   as `<mount>/.kobold/Kobo eReader.conf.orig` (never overwritten afterwards).
 - The new value takes effect once the Kobo is ejected; Kobold says so.
 

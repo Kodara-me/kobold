@@ -1,7 +1,7 @@
 # Kobold
 
-[![CI](https://github.com/jstmichel/kobold/actions/workflows/ci.yml/badge.svg)](https://github.com/jstmichel/kobold/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/github/v/release/jstmichel/kobold)](https://github.com/jstmichel/kobold/releases/latest)
+[![CI](https://github.com/Kodara-me/kobold/actions/workflows/ci.yml/badge.svg)](https://github.com/Kodara-me/kobold/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/Kodara-me/kobold)](https://github.com/Kodara-me/kobold/releases/latest)
 [![Licence : MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 *English: [README.md](README.md)*
@@ -17,7 +17,7 @@ En option, Kobold configure aussi la synchronisation Kobo de Komga : les EPUB ar
 par Wi-Fi, tandis que les BD et les PDF continuent de passer par l'USB.
 
 Kobold parle français et anglais, selon la langue du système. Il existe en application de
-bureau KDE (`kobold-gui`) et en ligne de commande (`kobold`).
+bureau GNOME (`kobold-gui`) et en ligne de commande (`kobold`).
 
 ## Ce qu'il fait
 
@@ -34,19 +34,44 @@ bureau KDE (`kobold-gui`) et en ligne de commande (`kobold`).
 - **Plusieurs Kobo**, chacune avec sa sélection, son nom et son profil BD ; **contrôle
   parental** par code.
 
-| Aperçu d'une synchro | Livres sur la Kobo | Réglages d'une Kobo |
+| Aperçu d'une synchro | Livres sur la Kobo | Préférences d'une Kobo |
 |---|---|---|
-| ![Aperçu d'une synchro](docs/screenshots/fr/3-preview.png) | ![Livres sur la Kobo](docs/screenshots/fr/10-kobo-books.png) | ![Réglages d'une Kobo](docs/screenshots/fr/5-settings.png) |
+| ![Aperçu d'une synchro](docs/screenshots/fr/4-preview.png) | ![Livres sur la Kobo](docs/screenshots/fr/7-kobo-books.png) | ![Préférences d'une Kobo](docs/screenshots/fr/6-settings-kobo.png) |
 
 Les captures utilisent seulement des données de démonstration (des livres du domaine public
 sur un faux serveur Komga et une fausse Kobo) : `scripts/demo/screenshots.sh` les refait.
 
-## Installation (Arch Linux et dérivées)
+## Installation
 
-### En une commande
+### Fedora
+
+Construire et installer le paquet depuis les sources :
 
 ```sh
-curl -fsSL https://github.com/jstmichel/kobold/releases/latest/download/get-kobold.sh | sh
+git clone https://github.com/Kodara-me/kobold.git && cd kobold
+scripts/check-deps.sh --install    # montre les paquets manquants, demande, puis lance dnf
+sudo dnf install rpm-build
+scripts/install.sh
+```
+
+Fedora n'a de paquet ni pour kepubify, qui convertit les EPUB, ni pour Kindle Comic Converter,
+qui convertit les BD. Téléchargez kepubify depuis sa
+[version officielle](https://github.com/pgaskin/kepubify/releases) (`kepubify-linux-64bit`) et
+mettez-le dans votre `PATH` sous le nom `kepubify` :
+
+```sh
+install -Dm755 kepubify-linux-64bit ~/.local/bin/kepubify
+kobold doctor
+```
+
+Pour les BD, installez [Kindle Comic Converter](https://github.com/ciromattia/kcc), avec sa
+commande `kcc-c2e`, et `7zip`. Sans ces outils, Kobold saute les livres qui en ont besoin et
+dit pourquoi.
+
+### Arch Linux et dérivées : en une commande
+
+```sh
+curl -fsSL https://github.com/Kodara-me/kobold/releases/latest/download/get-kobold.sh | sh
 ```
 
 Le script télécharge la dernière version, vérifie le paquet avec le `SHA256SUMS` de la
@@ -56,10 +81,10 @@ de développement plus récente. Options : `--version v0.1.0`, `--yes`, `--dry-r
 avec `| sh -s -- --dry-run`). Vous pouvez le lire avant :
 [scripts/get-kobold.sh](scripts/get-kobold.sh).
 
-### À la main
+### Arch Linux : à la main
 
 Téléchargez `kobold-<version>-1-x86_64.pkg.tar.zst` et `SHA256SUMS` depuis la
-[dernière version](https://github.com/jstmichel/kobold/releases/latest), puis :
+[dernière version](https://github.com/Kodara-me/kobold/releases/latest), puis :
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -74,7 +99,7 @@ Pour les BD, ajoutez `kcc` (AUR), `7zip` et `python-cffi`.
 
 Ouvrez **Kobold** depuis le menu des applications : il demande l'adresse de votre serveur
 Komga et une clé d'API (à créer dans Komga, sous *My account → API keys*). La clé est rangée dans
-le trousseau du système (KWallet sous Plasma), jamais dans un fichier.
+le trousseau du système (GNOME Keyring, par exemple), jamais dans un fichier.
 
 En ligne de commande :
 
@@ -92,7 +117,8 @@ sont décrits dans le [README anglais](README.md#usage).
 ## Désinstallation
 
 ```sh
-sudo pacman -R kobold
+sudo dnf remove kobold      # Fedora
+sudo pacman -R kobold       # Arch Linux
 ```
 
 Vos réglages (`~/.config/koboldrc`), vos sélections et sauvegardes (`~/.local/share/kobold/`),
@@ -101,7 +127,7 @@ liste complète est dans le [README anglais](README.md#uninstallation).
 
 ## Contribuer
 
-Les idées et les bogues vont dans les [issues](https://github.com/jstmichel/kobold/issues).
+Les idées et les bogues vont dans les [issues](https://github.com/Kodara-me/kobold/issues).
 Kobold se construit spécification d'abord : une idée est discutée, puis décrite avec des
 critères d'acceptation, puis réalisée avec ses tests. Voir [CONTRIBUTING.md](CONTRIBUTING.md)
 (en anglais).

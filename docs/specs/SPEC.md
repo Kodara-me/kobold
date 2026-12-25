@@ -65,17 +65,17 @@ depends on that setting.
 
 | Setting | Storage | Default |
 |---|---|---|
-| Komga base URL | KConfig (`~/.config/koboldrc`, group `Komga`, key `Url`) | `http://localhost:25600` (Komga's default port) |
-| Komga API key | QtKeychain (Secret Service / KWallet), service `kobold`, key `komga-api-key` | none |
-| Target folder on the device | KConfig (group `Device`, key `BooksFolder`) | `kobold` |
-| Conversion timeout | KConfig (group `Conversion`, key `TimeoutSeconds`) | `300` |
+| Komga base URL | `~/.config/koboldrc` (group `Komga`, key `Url`) | `http://localhost:25600` (Komga's default port) |
+| Komga API key | system keyring (Secret Service), service `kobold`, key `komga-api-key` | none |
+| Target folder on the device | `koboldrc` (group `Device`, key `BooksFolder`) | `kobold` |
+| Conversion timeout | `koboldrc` (group `Conversion`, key `TimeoutSeconds`) | `300` |
 
 - The API key is never written to disk in clear text, never logged and never passed on a
   command line. `kobold config set-api-key` reads it from standard input (without echo
   on a terminal), checks it with `GET /api/v2/users/me`, and stores it only if Komga does
   not refuse it (HTTP 401/403 → exit code 4, nothing stored). If Komga cannot be reached,
   the key is stored with a warning. `--no-check` skips the check.
-- The QtKeychain plaintext fallback is disabled: without a keychain the key is not stored.
+- Without a keychain, or when it is locked, the key is not stored anywhere else.
 - The Komga URL is the server root; API paths are appended (`/api/v1/...`).
 - Every request carries the header `X-API-Key`.
 
@@ -84,7 +84,7 @@ depends on that setting.
 [SPEC-SELECTION.md](SPEC-SELECTION.md) extends this section with followed series, collections
 and read lists (file version 2).
 
-- File: `QStandardPaths::AppDataLocation` + `/selection.json`
+- File: `$XDG_DATA_HOME/kobold/selection.json`
   (normally `~/.local/share/kobold/selection.json`).
 - Format:
 
@@ -93,7 +93,7 @@ and read lists (file version 2).
   ```
 
 - Book ids are Komga book ids. Order is not significant; duplicates are ignored.
-- Writes are atomic (`QSaveFile`).
+- Writes are atomic (temporary file, then rename).
 - A missing file is equivalent to an empty selection. An unreadable or invalid file is
   an error; it is never overwritten silently.
 - CLI:
@@ -132,7 +132,7 @@ and read lists (file version 2).
   ```
 
 - `path` is relative to the mount point, with `/` separators.
-- Writes are atomic (`QSaveFile`) and happen after each completed action, so an
+- Writes are atomic (temporary file, then rename) and happen after each completed action, so an
   interrupted sync leaves a consistent manifest.
 - If `komgaUrl` differs from the configured URL, sync stops with an error rather than
   treating every book as foreign (protects against deleting everything after a
@@ -144,7 +144,7 @@ and read lists (file version 2).
 
 - A directory is a valid device if it contains `.kobo/KoboReader.sqlite`.
 - CLI: `--device <path>` uses that path. Without it, Kobold looks for a mounted volume
-  with label `KOBOeReader` (Solid in the CLI too, with a fallback scan of
+  with label `KOBOeReader` (UDisks2, with a fallback scan of
   `/run/media/$USER/*`).
 - Exactly one device must be found; zero or several is an error with an explicit message.
 
@@ -215,12 +215,12 @@ Rules, per book:
 
 - A failure on one book (download, conversion, copy) is reported and does not stop the
   others. Temporary files are always removed.
-- Network calls are asynchronous; conversions run in `QProcess` without blocking the
+- Network calls are asynchronous; conversions run in child processes without blocking the
   event loop.
 
 ## 10. Conversion
 
-- `kepubify` is run through `QProcess` with an explicit argument list (no shell), output
+- `kepubify` is run as a child process with an explicit argument list (no shell), output
   directory in the temporary directory.
 - Timeout: `Conversion/TimeoutSeconds`; on timeout the process is killed and the book fails.
 - Non-zero exit code: the book fails; stderr (truncated to 4 KiB) is included in the error.
@@ -231,7 +231,7 @@ Rules, per book:
 
 `kobold pull-progress [--dry-run] [--device <path>]`
 
-- `KoboReader.sqlite` is opened read-only (`QSQLITE_OPEN_READONLY`), from a copy in the
+- `KoboReader.sqlite` is opened read-only (`SQLITE_OPEN_READONLY`), from a copy in the
   temporary directory to avoid locking the device database.
 - Query: table `content`, rows with `ContentType = 6` and `ContentID` beginning with
   `file:///mnt/onboard/`. Columns used: `ContentID`, `ReadStatus`, `___PercentRead`,
@@ -289,14 +289,14 @@ Exit codes:
 
 ## 14. Non-functional requirements
 
-- `src/core/` (libkobold) has no QML dependency and no global state.
-- `KomgaClient` uses an injected `QNetworkAccessManager` so tests can serve canned responses.
+- `src/core/` (libkobold) has no dependency on the interface and no global state.
+- `KomgaClient` is tested against a local fake server.
 - The sync planner and progress calculator are pure functions with unit tests.
-- No blocking call on the main thread (no `waitForFinished` without timeout on the main
-  thread in the GUI; the CLI may run its own event loop).
-- C++20, Qt 6, KDE Frameworks 6, build with CMake + ECM (dependencies and minimum
-  versions in [SPEC-INSTALL.md §3](SPEC-INSTALL.md#3-dependency-inventory)); `ctest` runs without network,
-  without a device and without `kepubify` (tests needing them are skipped).
+- No blocking call on the main thread of the application, whose controllers run on a thread of
+  their own; the CLI runs its event loop on its main thread.
+- C++20 without Qt, the application in C with GTK 4 and libadwaita, build with CMake
+  (dependencies and minimum versions in
+  [SPEC-INSTALL.md §3](SPEC-INSTALL.md#3-dependency-inventory)); `ctest` runs without network, without a device and without `kepubify` (tests needing them are skipped).
 
 ## 15. Acceptance criteria (phase 1)
 
@@ -340,12 +340,11 @@ Tooling
 
 ## 16. Later phases (summary)
 
-- **Phase 2 — Kirigami application (`kobold-gui`)**: library browser (series, books,
+- **Phase 2 — Desktop application (`kobold-gui`)**: library browser (series, books,
   covers via `/api/v1/books/{id}/thumbnail`), "on the Kobo" checkbox bound to the local
-  selection, Sync and Pull progress buttons with progress reporting, settings page
-  (`FormCard`), About page. Follows the Plasma theme; mauve accent through the system
-  palette.
-- **Phase 3 — Automation**: detection of the Kobo when plugged in (Solid), optional
-  automatic sync and progress pull, KDE notifications on completion or failure.
+  selection, Sync and Pull progress buttons with progress reporting, settings and
+  About (SPEC-APP.md).
+- **Phase 3 — Automation**: detection of the Kobo when plugged in (UDisks2), optional
+  automatic sync and progress pull, notifications on completion or failure.
 - **Candidates after v1**: MOBI/AZW3 via `ebook-convert`, CBZ copy, OPF metadata from
   Komga, progress Komga → Kobo, Readium progression API.

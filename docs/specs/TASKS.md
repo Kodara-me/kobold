@@ -232,3 +232,9 @@ Derived from [SPEC-APP.md](SPEC-APP.md) §5 and issue #2; `AC n` are SPEC-APP.md
 | # | Task | Spec | Acceptance |
 |---|---|---|---|
 | F1 | Sidebar rows carry a `followed` role; a series row's **Follow** button follows every volume or stops following, with its tooltip, accessible name and inline error | §5 | controller test, French translations, check in the application (AC 12) |
+
+# Kobold — Tasks (without Qt and KDE)
+
+Tracked in [issue #12](https://github.com/Kodara-me/kobold/issues/12), which holds the
+requirements `R1`–`R21`. The tables above keep the names that the code had when they were
+written (Qt, KDE Frameworks, Kirigami).

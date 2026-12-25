@@ -1,7 +1,7 @@
 # Kobold
 
-[![CI](https://github.com/jstmichel/kobold/actions/workflows/ci.yml/badge.svg)](https://github.com/jstmichel/kobold/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/jstmichel/kobold)](https://github.com/jstmichel/kobold/releases/latest)
+[![CI](https://github.com/Kodara-me/kobold/actions/workflows/ci.yml/badge.svg)](https://github.com/Kodara-me/kobold/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Kodara-me/kobold)](https://github.com/Kodara-me/kobold/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 *Français : [README.fr.md](README.fr.md)*
@@ -25,10 +25,9 @@ task breakdown is [TASKS.md](docs/specs/TASKS.md). Sections below cite them by n
 
 ## Status
 
-Version 0.2.0: command-line interface (`kobold`), the KDE Plasma application (`kobold-gui`)
-and, new, a Windows application with an installer. Automatic sync on connection and
-notifications are planned (SPEC.md §16). Release notes:
-[docs/release-notes/0.2.0.md](docs/release-notes/0.2.0.md); the first release is
+Version 0.3.0: command-line interface (`kobold`) and a new GNOME application (`kobold-gui`),
+without Qt and KDE. Automatic sync on connection and notifications are planned (SPEC.md §16).
+Release notes: [0.3.0](docs/release-notes/0.3.0.md), [0.2.0](docs/release-notes/0.2.0.md),
 [0.1.0](docs/release-notes/0.1.0.md).
 
 ## Desktop application
@@ -45,26 +44,52 @@ features as the CLI (SPEC-APP.md):
   choice and online lookup.
 - **Books on the Kobo**: every book a Kobo knows, to hide, show, mark or delete, with
   backups, history and undo.
-- **Settings**: Komga URL and API key; shelves; per Kobo: name, comic profile, Komga sync,
-  backup before sync and Manage Books; parental control; diagnostics (`kobold doctor`);
-  application icon (Appearance); cover cache.
+- **Preferences**: Komga URL and API key; shelves; per Kobo: name, comic profile, Komga sync,
+  sideload mode, backup before sync and the books on the Kobo; parental control; application
+  icon; cover cache. **Diagnostics** (`kobold doctor`) is in the main menu.
 
-The current Kobo is chosen in the toolbar. When the Komga sync endpoint of a connected Kobo
+The current Kobo is chosen in the pane on the right. The window fits from 360 pixels wide, and
+follows the light or dark style of the system. When the Komga sync endpoint of a connected Kobo
 is broken (for example after a firmware update), the window offers to reinstall it.
 
-| Preview of a sync | Books on the Kobo | Settings of a Kobo |
+| Preview of a sync | Books on the Kobo | Preferences of a Kobo |
 |---|---|---|
-| ![Preview of a sync](docs/screenshots/en/3-preview.png) | ![Books on the Kobo](docs/screenshots/en/10-kobo-books.png) | ![Settings of a Kobo](docs/screenshots/en/5-settings.png) |
+| ![Preview of a sync](docs/screenshots/en/4-preview.png) | ![Books on the Kobo](docs/screenshots/en/7-kobo-books.png) | ![Preferences of a Kobo](docs/screenshots/en/6-settings-kobo.png) |
 
 The screenshots use demo data only (public-domain books on a fake Komga server and a fake
 Kobo): `scripts/demo/screenshots.sh` takes them again.
 
-## Installation (Arch Linux and derivatives)
+## Installation
 
-### From a release (one command)
+### Fedora
+
+Build and install the package from this checkout:
 
 ```sh
-curl -fsSL https://github.com/jstmichel/kobold/releases/latest/download/get-kobold.sh | sh
+git clone https://github.com/Kodara-me/kobold.git && cd kobold
+scripts/check-deps.sh --install    # shows the missing packages, asks, then runs dnf
+sudo dnf install rpm-build
+scripts/install.sh
+```
+
+Fedora does not package kepubify, which converts EPUB books, nor Kindle Comic Converter, which
+converts comics. Download kepubify from its
+[official release](https://github.com/pgaskin/kepubify/releases) (`kepubify-linux-64bit`), and
+put it in your `PATH` under the name `kepubify`:
+
+```sh
+install -Dm755 kepubify-linux-64bit ~/.local/bin/kepubify
+kobold doctor
+```
+
+For comics, install [Kindle Comic Converter](https://github.com/ciromattia/kcc) with its
+command `kcc-c2e`, and `7zip`. Kobold works without these tools: it skips the books that need
+them and says why.
+
+### Arch Linux and derivatives: a release (one command)
+
+```sh
+curl -fsSL https://github.com/Kodara-me/kobold/releases/latest/download/get-kobold.sh | sh
 ```
 
 The script downloads the latest release, checks the package against the release's
@@ -74,10 +99,10 @@ development build. Options: `--version v0.1.0`, `--yes`, `--dry-run` (pass them 
 `| sh -s -- --dry-run`). Read it first if you like:
 [scripts/get-kobold.sh](scripts/get-kobold.sh).
 
-### From a release (by hand)
+### Arch Linux: a release (by hand)
 
 Download `kobold-<version>-1-x86_64.pkg.tar.zst` and `SHA256SUMS` from the
-[latest release](https://github.com/jstmichel/kobold/releases/latest), then:
+[latest release](https://github.com/Kodara-me/kobold/releases/latest), then:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -88,7 +113,7 @@ kobold doctor
 
 For comics, add `kcc` (AUR), `7zip` and `python-cffi`.
 
-### From this checkout
+### Arch Linux: this checkout
 
 Install (or update) the package from this checkout:
 
@@ -107,8 +132,8 @@ Without the script: `paru -Bi packaging/`.
 ### Building for development
 
 ```sh
-scripts/check-deps.sh            # reports missing packages and the commands to install them
-scripts/check-deps.sh --install  # installs them after confirmation
+scripts/check-deps.sh            # Fedora and Arch Linux: reports what is missing
+scripts/check-deps.sh --install  # installs it after confirmation
 cmake -B build -G Ninja
 cmake --build build
 ctest --test-dir build
@@ -122,8 +147,8 @@ cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 ```
 
 The executables are `build/bin/kobold` and `build/bin/kobold-gui`.
-`build/bin/kobold-gui-screenshots <dir>` saves a screenshot of every page of the application
-(development aid); `scripts/demo/screenshots.sh` runs it on demo data, a fake Komga server with
+`build/bin/kobold-gui-screenshots <dir>` saves a screenshot of every page of the application;
+`scripts/demo/screenshots.sh` runs it on a virtual display with demo data, a fake Komga server with
 public-domain books and a fake Kobo (`scripts/demo/demo-komga.py`, `scripts/demo/demo-kobo.py`).
 
 For manual tests without real devices, `KOBOLD_MEDIA_ROOT=<dir>` makes Kobold look for Kobos
@@ -141,7 +166,8 @@ kobold doctor                   # checks dependencies, keychain, Komga access an
 ```
 
 Create the API key in Komga under *My account → API keys*. Kobold stores it in the system
-keychain (KWallet on Plasma); it is never written to a file.
+keychain (GNOME Keyring, or another Secret Service provider); it is never written to a file.
+A key that an earlier version kept in KWallet has to be typed again.
 
 ## Usage
 
@@ -178,7 +204,7 @@ kobold select remove-file notes.pdf    # leaves the Kobo at the next sync, after
 kobold select list                      # local files missing on the computer are marked
 ```
 
-In the application: **Local Files** in the Kobo pane, with the **+** button.
+In the application: the **+** button of the Kobo pane.
 
 ### Shelves: books outside Komga
 
@@ -196,7 +222,7 @@ kobold shelf series Home              # series ids, to follow one:
 kobold select add --series shelf:1:s20beed61f5d6
 ```
 
-In the application: Settings → Shelves. With no shelf yet, **Create a Kobold Library** makes
+In the application: Preferences → Shelves. With no shelf yet, **Create a Kobold Library** makes
 the folder `~/Documents/Kobold Library` (with its own folder icon) and adds it as a shelf;
 `kobold shelf create-library` does the same.
 
@@ -242,8 +268,8 @@ kobold device eject           # unmount and power off (--all for every Kobo)
 kobold sync --eject           # eject after a sync that changed the Kobo
 ```
 
-In the application: **Mount** next to the Kobo chooser, **Eject Kobo** in the menu, **Eject
-Now** after a sync, and Settings → Kobos → **Eject after sync**.
+In the application: the button next to the state of the Kobo, **Eject Now** after a sync, or
+Preferences → Kobos to eject after every sync.
 
 Synchronize with the Kobo connected:
 
@@ -259,7 +285,7 @@ the Kobo. Eject the Kobo after a sync so that it indexes the changes.
 
 Nothing leaves the Kobo without your say (SPEC-UNSYNC.md). Before removing a book that left
 the selection, or a book Komga no longer has (kept by default: it is the only copy), Kobold
-asks: in the application a dialog, book by book with **Apply to all**; in a terminal
+asks: in the application one dialog with every book; in a terminal
 `[R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel`. Kept books stay on the Kobo, listed
 under **Kept on the Kobo**, until selected again or removed with **Remove Now**.
 Without a terminal, `sync` removes nothing unless told:
@@ -272,7 +298,7 @@ kobold sync --yes                 # every question gets its default answer
 
 ### Books on the Kobo
 
-Settings → Kobos → **Manage Books on the Kobo…** lists every book of the Kobo (store, Komga,
+Preferences → Kobos → the Kobo → **Books on the Kobo** lists every book of the Kobo (store, Komga,
 Kobold or other files) with its thumbnail (SPEC-KOBO-BOOKS.md). Books can be hidden, shown,
 marked as read or unread, and, except store books, deleted. Every change makes a verified
 backup of the Kobo's database first and can be undone from the History tab; the Backups tab
@@ -295,8 +321,8 @@ imported it: eject the Kobo after a sync, connect it again, then eject it once m
 
 Comics are converted to fixed-layout KEPUB with
 [Kindle Comic Converter](https://github.com/ciromattia/kcc), sized for the connected Kobo
-(SPEC-COMICS.md). Install the optional tools with `scripts/check-deps.sh --with-comics --install`
-(`kcc` from the AUR, `7zip`, `python-cffi`).
+(SPEC-COMICS.md). `scripts/check-deps.sh --with-comics` checks the optional tools, and tells how
+to install them.
 
 ```sh
 kobold device                    # serial, model and KCC profile of the connected Kobo
@@ -365,7 +391,7 @@ kobold library series --unlock    # asks for the PIN, then shows everything
 kobold parental disable           # asks for the PIN (--reset-pin when it is lost)
 ```
 
-In the application, the padlock in the toolbar unlocks or locks, and Settings → Parental
+In the application, the padlock of the library unlocks or locks, and Preferences → Parental
 Control holds the rules. Libraries and collections left with nothing to show are hidden too.
 This is a convenience, not a security barrier: a Komga account with an age restriction is.
 
@@ -378,14 +404,13 @@ This is a convenience, not a security barrier: a Komga account with an age restr
 | 2 | Usage or configuration error |
 | 3 | Kobo not found, or several found |
 | 4 | Komga unreachable or API key refused |
-| 5 | Required tool missing (kepubify, Qt SQLite driver) |
-
-The PKGBUILD lists the comic tools as optional dependencies.
+| 5 | Required tool missing (kepubify) |
 
 ## Uninstallation
 
 ```sh
-sudo pacman -R kobold
+sudo dnf remove kobold      # Fedora
+sudo pacman -R kobold       # Arch Linux
 ```
 
 User data stays in place and can be removed by hand:
@@ -397,7 +422,7 @@ User data stays in place and can be removed by hand:
 - the `kobold` entries in the system keychain: `komga-api-key`, `comicvine-api-key`,
   `parental-pin`, and `kobo-sync-key/<serial>` for each Kobo with Komga sync
 - `~/.local/share/icons/hicolor/scalable/apps/me.kodara.kobold.svg` — the icon picked in
-  Appearance, when it is not the default
+  the preferences, when it is not the default
 - `kobold/` and `.kobold/` on the Kobo
 
 Before uninstalling, run `kobold kobo-sync uninstall --delete-key` for each Kobo with Komga
@@ -405,7 +430,7 @@ sync, so that it points to the Kobo Store again.
 
 ## Contributing
 
-Ideas and bugs go to the [issues](https://github.com/jstmichel/kobold/issues). Kobold is built
+Ideas and bugs go to the [issues](https://github.com/Kodara-me/kobold/issues). Kobold is built
 spec first: an idea is discussed, then specified with acceptance criteria, then built with
 tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
 

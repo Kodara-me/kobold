@@ -24,17 +24,14 @@ is lost, so each has its own question.
 The default is the answer given when the user just confirms; cases 3 and 4 default to Keep
 because removing would lose the only copy.
 
-## 3. Dialogs
+## 3. Dialog
 
-- One dialog per case, shown in the order of §2, before any change is made; each dialog
-  walks through its books one by one.
-- Each dialog shows the title, series or path, size, and what is lost (for case 1: "Komga
-  still has it"; case 3: "This is the only copy").
-- Answers: **Remove** or **Keep on the Kobo**, plus a check box **Apply to all**, which
-  answers the remaining books of the same dialog in this sync run. Cancel stops the whole
-  sync; nothing is changed.
-- Case 4 offers **Remove from the Kobo** (which also takes the file out of the selection) or
-  **Keep on the Kobo**.
+- In the application, every question of a sync comes in one dialog (since 0.3.0), before any
+  change is made: one group per case, in the order of §2, with what is lost ("Komga still has
+  it", "This is the only copy") and one check box per book, checked to remove it.
+- The boxes start with the default answer of §2. **Continue** answers every question at once;
+  **Cancel**, or closing the dialog, stops the whole sync and nothing is changed.
+- In case 4, removing also takes the file out of the selection.
 - Keeping a book Komga lost as a local book, and copying files back to the computer, come
   with the later two-way local sync ([SPEC-LOCAL.md](SPEC-LOCAL.md) §8).
 
@@ -63,14 +60,14 @@ Cases 2 and 4 come from local files ([SPEC-LOCAL.md](SPEC-LOCAL.md) §5).
 
 ## 7. Acceptance criteria
 
-1. Deselecting two Komga books and syncing in the application asks twice; checking
-   **Apply to all** on the first asks once.
+1. Deselecting two Komga books and syncing in the application shows one dialog with both,
+   checked.
 2. Answering Keep leaves the file and marks it kept; the next sync does not ask again;
    selecting it again clears the mark.
 3. A book deleted from Komga is kept by default, and listed under Kept on the Kobo.
 4. A selected local file deleted on the computer asks whether to remove it from the Kobo
    (default Keep).
-5. Cancel in any dialog leaves the Kobo and the selection unchanged.
+5. Cancel in the dialog leaves the Kobo and the selection unchanged.
 6. `sync` without a terminal removes nothing without `--remove-deselected` or
    `--remove-missing`, and lists what it kept.
 7. `sync --dry-run` lists every question with its default answer.
