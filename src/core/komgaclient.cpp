@@ -440,7 +440,7 @@ void KomgaClient::fetchSeriesBooks(const std::string &seriesId, std::function<vo
     UrlQuery query;
     query.add("sort", "metadata.numberSort,asc");
     const Json body = Json::object({{"condition", isCondition("seriesId", seriesId)}});
-    fetchAllPages("/api/v1/books/list", query, body, [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
+    fetchAllPages("/api/v1/books/list", query, std::optional<Json>(std::in_place, body), [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
         KomgaResult<std::vector<KomgaBook>> result = convertItems<KomgaBook>(pages);
         std::erase_if(result.value, [this](const KomgaBook &book) {
             return contains(m_hiddenSeries, book.seriesId);

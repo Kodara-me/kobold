@@ -4,6 +4,8 @@
 
 #include "text.h"
 
+// Implicit conversions make std::optional<Json> ambiguous with some builds of the library.
+#define JSON_USE_IMPLICIT_CONVERSIONS 0
 #include <nlohmann/json.hpp>
 
 #include <optional>

@@ -67,7 +67,7 @@ jobs:
         run: |
           useradd --create-home tester
           chown -R tester: "$GITHUB_WORKSPACE"
-          su tester -c "cd '$GITHUB_WORKSPACE' && LSAN_OPTIONS=suppressions=$GITHUB_WORKSPACE/tests/lsan.supp ctest --test-dir build -j4 --output-on-failure"
+          su tester -c "cd '$GITHUB_WORKSPACE' && LSAN_OPTIONS=suppressions=$GITHUB_WORKSPACE/tests/lsan.supp:print_suppressions=0 ctest --test-dir build -j4 --output-on-failure"
 
   arch:
     name: Build and test (Arch Linux)
