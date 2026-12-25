@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "syncrunner.h"
+#include "kobostorage.h"
 #include "base/containers.h"
 #include "base/i18n.h"
 
@@ -135,6 +136,35 @@ void SyncRunner::resolveAndSync()
 void SyncRunner::startSync()
 {
     emitLine(i18n("Mount point: %1", m_deviceRoot));
+    if (m_options.dryRun || !KoboStorage::needsReread(m_deviceRoot)) {
+        startPrepared();
+        return;
+    }
+    // Before any change: books are not copied to a Kobo whose library cannot be trusted.
+    // Only said when it lasts.
+    m_patience.start(std::chrono::seconds(2), [this]() {
+        emitLine(i18n("Reading the Kobo's library… This can take a minute."));
+    });
+    struct Prepared {
+        bool ok = false;
+        std::string error;
+    };
+    runInBackground(m_lifetime, [root = m_deviceRoot]() {
+        Prepared prepared;
+        prepared.ok = KoboStorage::prepare(root, &prepared.error);
+        return prepared;
+    }, [this](const Prepared &prepared) {
+        m_patience.stop();
+        if (!prepared.ok) {
+            fail(DeviceError, prepared.error);
+            return;
+        }
+        startPrepared();
+    });
+}
+
+void SyncRunner::startPrepared()
+{
     if (!m_options.dryRun && m_settings->backupBeforeSync(m_serial)) {
         const KoboBooks books(m_deviceRoot, m_serial);
         std::string error;

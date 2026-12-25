@@ -25,6 +25,8 @@ add_library(kobold-core STATIC
     koboconf.h
     kobodatabase.cpp
     kobodatabase.h
+    kobostorage.cpp
+    kobostorage.h
     kobovolumes.cpp
     kobovolumes.h
     komgabook.cpp

@@ -16,6 +16,7 @@
 #include <vector>
 #include "jsonfile.h"
 #include "kobodatabase.h"
+#include "kobostorage.h"
 #include "manifest.h"
 #include "parental.h"
 
@@ -283,7 +284,7 @@ KoboBooks::ListResult KoboBooks::list() const
     ListResult result;
     Files::TemporaryFolder work;
     std::string error;
-    if (!copyDatabase(Files::parentOf(databasePath()), work.path(), &error)) {
+    if (!KoboStorage::copyDatabase(m_deviceRoot, work.path(), &error)) {
         result.errorString = error;
         return result;
     }
@@ -384,7 +385,7 @@ std::string KoboBooks::backup(std::string *errorString) const
         return {};
     }
     const std::string folder = Files::joined(serialFolder(), DateTime::now().toStamp());
-    if (!copyDatabase(Files::parentOf(databasePath()), folder, errorString)) {
+    if (!KoboStorage::copyDatabase(m_deviceRoot, folder, errorString)) {
         return {};
     }
     if (!integrityOk(Files::joined(folder, "KoboReader.sqlite"))) {
@@ -538,8 +539,12 @@ KoboBooks::ApplyResult KoboBooks::refreshChanged(const StringList &paths)
     std::vector<KoboBookHistoryEntry> entries;
     const std::string batch = DateTime::now().toStamp();
     {
+        Files::TemporaryFolder work;
+        if (!KoboStorage::copyDatabase(m_deviceRoot, work.path(), &result.errorString)) {
+            return result;
+        }
         Database database;
-        if (!database.open(databasePath(), Database::Mode::ReadOnly)) {
+        if (!database.open(work.filePath("KoboReader.sqlite"), Database::Mode::ReadOnly)) {
             result.errorString = i18n("cannot open the Kobo database: %1", database.lastError());
             return result;
         }
@@ -583,8 +588,12 @@ KoboBooks::ApplyResult KoboBooks::setSeries(const std::map<std::string, Series> 
     int pending = 0;
     const std::string batch = DateTime::now().toStamp();
     {
+        Files::TemporaryFolder work;
+        if (!KoboStorage::copyDatabase(m_deviceRoot, work.path(), &result.errorString)) {
+            return result;
+        }
         Database database;
-        if (!database.open(databasePath(), Database::Mode::ReadOnly)) {
+        if (!database.open(work.filePath("KoboReader.sqlite"), Database::Mode::ReadOnly)) {
             result.errorString = i18n("cannot open the Kobo database: %1", database.lastError());
             return result;
         }
@@ -727,6 +736,7 @@ KoboBooks::ApplyResult KoboBooks::write(const std::vector<KoboBookHistoryEntry> 
     const auto restoreBackup = [this, &result](const std::string &why) {
         std::string ignored;
         copyDatabase(result.backup, Files::parentOf(databasePath()), &ignored);
+        KoboStorage::remember(m_deviceRoot);
         result.errorString = why;
         result.ok = false;
     };
@@ -807,7 +817,11 @@ KoboBooks::ApplyResult KoboBooks::write(const std::vector<KoboBookHistoryEntry> 
         restoreBackup(commitError);
         return result;
     }
-    if (!integrityOk(databasePath())) {
+    // Checked on a copy: opening the database of the Kobo leaves files beside it.
+    KoboStorage::remember(m_deviceRoot);
+    const Files::TemporaryFolder check;
+    std::string checkError;
+    if (!KoboStorage::copyDatabase(m_deviceRoot, check.path(), &checkError) || !integrityOk(check.filePath("KoboReader.sqlite"))) {
         restoreBackup(i18n("the Kobo database failed its integrity check after the change; the backup was put back"));
         return result;
     }
@@ -899,6 +913,7 @@ KoboBooks::ApplyResult KoboBooks::restore(const std::string &backupPath)
             Files::remove(Files::joined(Files::parentOf(databasePath()), name));
         }
     }
+    KoboStorage::remember(m_deviceRoot);
     result.ok = true;
     return result;
 }

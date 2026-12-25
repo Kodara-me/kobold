@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "progresssync.h"
+#include "kobostorage.h"
 #include "base/containers.h"
 #include "base/files.h"
 #include "base/i18n.h"
@@ -35,7 +36,22 @@ void ProgressSync::run(const Options &options)
     m_pending.clear();
     m_next = 0;
     m_inFlight = 0;
+    if (!KoboStorage::needsReread(options.deviceRoot)) {
+        readBooks();
+        return;
+    }
+    // It takes a while; readBooks() tells what is wrong.
+    runInBackground(m_lifetime, [root = options.deviceRoot]() {
+        std::string error;
+        return KoboStorage::prepare(root, &error);
+    }, [this](bool) {
+        readBooks();
+    });
+}
 
+void ProgressSync::readBooks()
+{
+    const Options &options = m_options;
     Manifest manifest(options.deviceRoot);
     if (!manifest.load()) {
         m_report.outcome = ProgressReport::Outcome::ManifestError;

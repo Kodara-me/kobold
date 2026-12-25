@@ -82,6 +82,7 @@ private:
     void processNext();
     void bookDone();
     void finish();
+    void readBooks();
 
     KomgaClient *m_client;
     Options m_options;

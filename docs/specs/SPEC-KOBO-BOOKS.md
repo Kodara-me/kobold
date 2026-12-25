@@ -117,6 +117,26 @@ the old file (size, cover, chapters) and does not import the new one.
   integrity is checked after writing; on any error the backup is put back.
 - The user is told to eject the Kobo afterwards so that it reloads its library.
 
+### 5.1 A library that is not shown as it is
+
+Found on 2026-12-25 with the user, on a Libra Colour: a Kobo can keep in memory the parts of its
+storage that the computer read, and show them again at the next connection although its firmware
+changed the file since. The computer then sees old pages and new ones mixed in `KoboReader.sqlite`.
+Reading 1.3 GB of other files made the same database whole, without the Kobo doing anything.
+
+- When the size or the date of the database is not the one Kobold last saw on this Kobo (kept in
+  `~/.local/share/kobold/kobo-views/<serial>.json`), Kobold first reads other files of the
+  storage, up to 1.5 GB or 90 seconds, then drops what the computer kept of the database.
+- The database is then used only when its number of pages is the file's, its integrity is right,
+  and its content is not the old one under a new date. Otherwise nothing is read or written, a
+  sync stops before any change, and the message asks to turn the Kobo off, turn it on, and
+  connect it again.
+- When it lasts more than two seconds, the application and the sync say so.
+- The database on the Kobo is opened only to write it: reading is done on a copy, which leaves
+  no `-wal` or `-shm` file on the Kobo.
+- Limit: on a Kobo with little to read, an old view with whole pages, the right size and a
+  valid structure cannot be told from the real one.
+
 ## 6. Application
 
 - Settings → Kobos: per connected Kobo, **Manage Books on the Kobo…** opens a window with the

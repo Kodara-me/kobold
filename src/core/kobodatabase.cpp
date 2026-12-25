@@ -9,6 +9,7 @@
 
 #include <string>
 #include "base/logging.h"
+#include "kobostorage.h"
 
 
 namespace Kobold::KoboDatabase
@@ -17,24 +18,6 @@ namespace Kobold::KoboDatabase
 namespace
 {
 const std::string DatabaseRelativePath = ".kobo/KoboReader.sqlite";
-
-bool copyDatabase(const std::string &source, const std::string &destination, std::string *errorString)
-{
-    Files::remove(destination);
-    if (!Files::copy(source, destination)) {
-        *errorString = i18n("cannot copy %1", source);
-        return false;
-    }
-    // Pending writes may sit in the write-ahead log; copy it alongside.
-    for (const std::string suffix : {"-wal", "-shm"}) {
-        Files::remove(destination + suffix);
-        if (Files::exists(source + suffix) && !Files::copy(source + suffix, destination + suffix)) {
-            *errorString = i18n("cannot copy %1", source + suffix);
-            return false;
-        }
-    }
-    return true;
-}
 }
 
 DateTime parseDate(const std::string &value)
@@ -51,7 +34,7 @@ Result readSideloadedBooks(const std::string &deviceRoot, const std::string &wor
         result.errorString = i18n("%1 not found", source);
         return result;
     }
-    if (!copyDatabase(source, copy, &result.errorString)) {
+    if (!KoboStorage::copyDatabase(deviceRoot, workDirectory, &result.errorString)) {
         return result;
     }
 

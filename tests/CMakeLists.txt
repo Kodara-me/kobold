@@ -20,6 +20,7 @@ foreach(name IN ITEMS
     kobobookstest
     koboconftest
     kobodatabasetest
+    kobostoragetest
     koboregistrytest
     komgabooktest
     komgabrowsingtest

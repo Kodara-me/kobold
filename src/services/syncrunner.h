@@ -104,6 +104,7 @@ private:
     void connectToKomga();
     void resolveAndSync();
     void startSync();
+    void startPrepared();
     // Sends the progress of EPUB books Komga takes over, then runs the sync.
     void sendProgressBeforeKomga();
     void runExecutor();
@@ -130,6 +131,7 @@ private:
     StringList m_selection;
     // Selected files on the computer (SPEC-LOCAL.md).
     StringList m_localFiles;
+    Timer m_patience;
 };
 
 } // namespace Kobold

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kobold\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 16:59-0500\n"
+"POT-Creation-Date: 2026-12-25 17:32-0500\n"
 "PO-Revision-Date: 2026-10-17\n"
 "Last-Translator: Kira <kira@kodara.me>\n"
 "Language-Team: French\n"
@@ -13,54 +13,54 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: src/app/appcontroller.cpp:50
+#: src/app/appcontroller.cpp:51
 msgid "Unknown model"
 msgstr "Modèle inconnu"
 
-#: src/app/appcontroller.cpp:57
+#: src/app/appcontroller.cpp:58
 msgid "Not analyzed by Komga yet"
 msgstr "Pas encore analysé par Komga"
 
-#: src/app/appcontroller.cpp:57
+#: src/app/appcontroller.cpp:58
 msgid "Unsupported format"
 msgstr "Format non pris en charge"
 
-#: src/app/appcontroller.cpp:60
+#: src/app/appcontroller.cpp:61
 msgid "Not ready in Komga"
 msgstr "Pas prêt dans Komga"
 
-#: src/app/appcontroller.cpp:156 src/app/appcontroller.cpp:179
+#: src/app/appcontroller.cpp:157 src/app/appcontroller.cpp:180
 msgid "Connecting to %1…"
 msgstr "Connexion à %1…"
 
-#: src/app/appcontroller.cpp:163
+#: src/app/appcontroller.cpp:164
 msgid "No Komga API key is set. Enter one in the settings."
 msgstr ""
 "Aucune clé d'API Komga n'est définie. Saisissez-en une dans la configuration."
 
-#: src/app/appcontroller.cpp:536 src/app/appcontroller.cpp:677
+#: src/app/appcontroller.cpp:537 src/app/appcontroller.cpp:678
 msgid "Following"
 msgstr "Suivi"
 
-#: src/app/appcontroller.cpp:536
+#: src/app/appcontroller.cpp:537
 msgid "Following volumes %1"
 msgstr "Tomes suivis : %1"
 
-#: src/app/appcontroller.cpp:538
+#: src/app/appcontroller.cpp:539
 msgid "1 selected"
 msgid_plural "%1 selected"
 msgstr[0] "%1 sélectionné"
 msgstr[1] "%1 sélectionnés"
 
-#: src/app/appcontroller.cpp:570 src/app/appcontroller.cpp:729
+#: src/app/appcontroller.cpp:571 src/app/appcontroller.cpp:730
 #: src/cli/librarycommand.cpp:205 src/cli/librarycommand.cpp:307
 msgid "1 series"
 msgid_plural "%1 series"
 msgstr[0] "%1 série"
 msgstr[1] "%1 séries"
 
-#: src/app/appcontroller.cpp:586 src/app/appcontroller.cpp:647
-#: src/app/appcontroller.cpp:718 src/app/appcontroller.cpp:733
+#: src/app/appcontroller.cpp:587 src/app/appcontroller.cpp:648
+#: src/app/appcontroller.cpp:719 src/app/appcontroller.cpp:734
 #: src/app/shelfeditcontroller.cpp:165 src/cli/librarycommand.cpp:233
 #: src/cli/librarycommand.cpp:374 src/cli/selectcommand.cpp:461
 #: src/cli/shelfcommand.cpp:550 src/cli/shelfcommand.cpp:572
@@ -69,72 +69,76 @@ msgid_plural "%1 books"
 msgstr[0] "%1 livre"
 msgstr[1] "%1 livres"
 
-#: src/app/appcontroller.cpp:684
+#: src/app/appcontroller.cpp:685
 msgid "Collections"
 msgstr "Collections"
 
-#: src/app/appcontroller.cpp:685
+#: src/app/appcontroller.cpp:686
 msgid "Read Lists"
 msgstr "Listes de lecture"
 
-#: src/app/appcontroller.cpp:720
+#: src/app/appcontroller.cpp:721
 msgid "Read right to left"
 msgstr "Lecture de droite à gauche"
 
-#: src/app/appcontroller.cpp:729
+#: src/app/appcontroller.cpp:730
 msgid "Collection · %1"
 msgstr "Collection · %1"
 
-#: src/app/appcontroller.cpp:733
+#: src/app/appcontroller.cpp:734
 msgid "Read list · %1"
 msgstr "Liste de lecture · %1"
 
-#: src/app/appcontroller.cpp:872
+#: src/app/appcontroller.cpp:873
 msgid "Synced by Komga"
 msgstr "Synchronisé par Komga"
 
-#: src/app/appcontroller.cpp:876
+#: src/app/appcontroller.cpp:877
 msgid "Selected through the followed %1"
 msgstr "Sélectionné par le suivi de %1"
 
-#: src/app/appcontroller.cpp:880
+#: src/app/appcontroller.cpp:881
 msgctxt "@info volume number · format"
 msgid "Volume %1 · %2"
 msgstr "Tome %1 · %2"
 
-#: src/app/appcontroller.cpp:906
+#: src/app/appcontroller.cpp:907
 msgid "Invalid volume range; examples: 1-10, 5, 1-3,7,10-"
 msgstr "Plage de tomes non valable ; exemples : 1-10, 5, 1-3,7,10-"
 
-#: src/app/appcontroller.cpp:922 src/cli/devicecommand.cpp:176
+#: src/app/appcontroller.cpp:923 src/cli/devicecommand.cpp:176
 msgid "No Kobo known yet. Plug one in."
 msgstr "Aucun Kobo connu pour l'instant. Branchez-en un."
 
-#: src/app/appcontroller.cpp:994 src/app/appcontroller.cpp:1020
+#: src/app/appcontroller.cpp:995 src/app/appcontroller.cpp:1021
 msgid "Series"
 msgstr "Série"
 
-#: src/app/appcontroller.cpp:998 src/app/appcontroller.cpp:1028
+#: src/app/appcontroller.cpp:999 src/app/appcontroller.cpp:1029
 msgid "Collection"
 msgstr "Collection"
 
-#: src/app/appcontroller.cpp:1002 src/app/appcontroller.cpp:1036
+#: src/app/appcontroller.cpp:1003 src/app/appcontroller.cpp:1037
 msgid "Read list"
 msgstr "Liste de lecture"
 
-#: src/app/appcontroller.cpp:1094
+#: src/app/appcontroller.cpp:1095
 msgid "Not an EPUB, PDF, CBZ or CBR file: %1"
 msgstr "Pas un fichier EPUB, PDF, CBZ ou CBR : %1"
 
-#: src/app/appcontroller.cpp:1109
+#: src/app/appcontroller.cpp:1110
 msgid "No Kobo selected"
 msgstr "Aucun Kobo sélectionné"
 
 #: src/app/appcontroller.cpp:1407
+msgid "Reading the library of %1. Leave it connected for a moment."
+msgstr "Lecture de la bibliothèque de %1. Laisse-le branché un moment."
+
+#: src/app/appcontroller.cpp:1416
 msgid "The series could not be set on %1: %2"
 msgstr "La série n'a pas pu être définie sur %1 : %2"
 
-#: src/app/appcontroller.cpp:1410
+#: src/app/appcontroller.cpp:1419
 msgid "Series set for 1 book on %2. Eject the Kobo to see it grouped."
 msgid_plural ""
 "Series set for %1 books on %2. Eject the Kobo to see them grouped."
@@ -143,96 +147,96 @@ msgstr[0] ""
 msgstr[1] ""
 "Série définie pour %1 livres sur %2. Éjectez la Kobo pour les voir regroupés."
 
-#: src/app/appcontroller.cpp:1459
+#: src/app/appcontroller.cpp:1468
 msgid "This Kobo is not waiting to be mounted."
 msgstr "Ce Kobo n'attend pas d'être monté."
 
-#: src/app/appcontroller.cpp:1464 src/cli/devicecommand.cpp:113
+#: src/app/appcontroller.cpp:1473 src/cli/devicecommand.cpp:113
 msgid "Mounted at %1."
 msgstr "Monté à %1."
 
-#: src/app/appcontroller.cpp:1486
+#: src/app/appcontroller.cpp:1495
 msgid "The Kobo is in use; wait for the operation to finish."
 msgstr "Le Kobo est utilisé ; attendez la fin de l'opération."
 
-#: src/app/appcontroller.cpp:1586 src/app/appcontroller.cpp:1626
+#: src/app/appcontroller.cpp:1595 src/app/appcontroller.cpp:1635
 msgid "The shelf database cannot be opened."
 msgstr "La base des étagères ne peut pas être ouverte."
 
-#: src/app/appcontroller.cpp:1701
+#: src/app/appcontroller.cpp:1710
 msgid "Scanning %1…"
 msgstr "Scan de %1…"
 
-#: src/app/appcontroller.cpp:1704
+#: src/app/appcontroller.cpp:1713
 msgid "Scanning %1: %2 of %3"
 msgstr "Scan de %1 : %2 sur %3"
 
-#: src/app/appcontroller.cpp:1710
+#: src/app/appcontroller.cpp:1719
 msgid "%1: %2 new, %3 changed, %4 missing."
 msgstr "%1 : %2 nouveaux, %3 modifiés, %4 absents."
 
-#: src/app/appcontroller.cpp:1761 src/app/kobobookscontroller.cpp:179
+#: src/app/appcontroller.cpp:1770 src/app/kobobookscontroller.cpp:179
 #: src/app/kobobookscontroller.cpp:398
 msgid "Connect the Kobo first."
 msgstr "Branchez d'abord le Kobo."
 
-#: src/app/appcontroller.cpp:1784
+#: src/app/appcontroller.cpp:1793
 msgid "No longer in Komga"
 msgstr "N'est plus dans Komga"
 
-#: src/app/appcontroller.cpp:1785
+#: src/app/appcontroller.cpp:1794
 msgid "No longer on its shelf"
 msgstr "N'est plus sur son étagère"
 
-#: src/app/appcontroller.cpp:1786
+#: src/app/appcontroller.cpp:1795
 msgid "Left the selection"
 msgstr "Retiré de la sélection"
 
-#: src/app/appcontroller.cpp:2043
+#: src/app/appcontroller.cpp:2052
 msgid "No Kobo connected"
 msgstr "Aucun Kobo connecté"
 
-#: src/app/appcontroller.cpp:2056
+#: src/app/appcontroller.cpp:2065
 msgctxt "@title:dialog"
 msgid "Preview"
 msgstr "Aperçu"
 
-#: src/app/appcontroller.cpp:2056
+#: src/app/appcontroller.cpp:2065
 msgctxt "@title:dialog"
 msgid "Sync"
 msgstr "Synchronisation"
 
-#: src/app/appcontroller.cpp:2150
+#: src/app/appcontroller.cpp:2159
 msgctxt "@title:dialog"
 msgid "Preview Reading Progress"
 msgstr "Aperçu de la progression de lecture"
 
-#: src/app/appcontroller.cpp:2150
+#: src/app/appcontroller.cpp:2159
 msgctxt "@title:dialog"
 msgid "Send Reading Progress"
 msgstr "Envoi de la progression de lecture"
 
-#: src/app/appcontroller.cpp:2212
+#: src/app/appcontroller.cpp:2221
 msgid "Cannot write the configuration file"
 msgstr "Impossible d'écrire le fichier de configuration"
 
-#: src/app/appcontroller.cpp:2223
+#: src/app/appcontroller.cpp:2232
 msgid "Enter an API key."
 msgstr "Saisissez une clé d'API."
 
-#: src/app/appcontroller.cpp:2233
+#: src/app/appcontroller.cpp:2242
 msgid "Komga refused this API key; it was not stored."
 msgstr "Komga a refusé cette clé d'API ; elle n'a pas été enregistrée."
 
-#: src/app/appcontroller.cpp:2239
+#: src/app/appcontroller.cpp:2248
 msgid "Cannot store the API key: %1"
 msgstr "Impossible d'enregistrer la clé d'API : %1"
 
-#: src/app/appcontroller.cpp:2243
+#: src/app/appcontroller.cpp:2252
 msgid "API key stored. Connected as %1."
 msgstr "Clé d'API enregistrée. Connecté en tant que %1."
 
-#: src/app/appcontroller.cpp:2244
+#: src/app/appcontroller.cpp:2253
 msgid "API key stored, but Komga could not be reached to check it (%1)."
 msgstr ""
 "Clé d'API enregistrée, mais Komga n'a pas pu être joint pour la vérifier "
@@ -879,11 +883,11 @@ msgstr ""
 "La base de données du Kobo sera remplacée par la sauvegarde du %1 ; "
 "l'actuelle est d'abord sauvegardée."
 
-#: src/cli/kobobookscommand.cpp:414 src/core/kobobooks.cpp:666
+#: src/cli/kobobookscommand.cpp:414 src/core/kobobooks.cpp:675
 msgid "this change was already undone"
 msgstr "ce changement a déjà été annulé"
 
-#: src/cli/kobobookscommand.cpp:422 src/core/kobobooks.cpp:677
+#: src/cli/kobobookscommand.cpp:422 src/core/kobobooks.cpp:686
 msgid "nothing to undo"
 msgstr "rien à annuler"
 
@@ -2021,27 +2025,26 @@ msgstr "impossible de créer le dossier %1"
 msgid "cannot write %1: %2"
 msgstr "impossible d'écrire %1 : %2"
 
-#: src/core/kobobooks.cpp:151 src/core/kobodatabase.cpp:25
-#: src/core/kobodatabase.cpp:32
+#: src/core/kobobooks.cpp:152 src/core/kobostorage.cpp:151
 msgid "cannot copy %1"
 msgstr "impossible de copier %1"
 
-#: src/core/kobobooks.cpp:292 src/core/kobobooks.cpp:543
-#: src/core/kobobooks.cpp:588 src/core/kobobooks.cpp:736
-#: src/core/kobodatabase.cpp:60
+#: src/core/kobobooks.cpp:293 src/core/kobobooks.cpp:548
+#: src/core/kobobooks.cpp:597 src/core/kobobooks.cpp:746
+#: src/core/kobodatabase.cpp:43
 msgid "cannot open the Kobo database: %1"
 msgstr "impossible d'ouvrir la base de données du Kobo : %1"
 
-#: src/core/kobobooks.cpp:351 src/core/kobodatabase.cpp:78
+#: src/core/kobobooks.cpp:352 src/core/kobodatabase.cpp:61
 msgid "cannot read the Kobo database: %1"
 msgstr "impossible de lire la base de données du Kobo : %1"
 
-#: src/core/kobobooks.cpp:383 src/core/kobodatabase.cpp:51
+#: src/core/kobobooks.cpp:384 src/core/kobodatabase.cpp:34
 #: src/core/shelfedits.cpp:166
 msgid "%1 not found"
 msgstr "%1 introuvable"
 
-#: src/core/kobobooks.cpp:392
+#: src/core/kobobooks.cpp:393
 msgid ""
 "the backup of the Kobo database failed its integrity check; nothing was "
 "changed"
@@ -2049,17 +2052,17 @@ msgstr ""
 "la sauvegarde de la base de données du Kobo a échoué à la vérification "
 "d'intégrité ; rien n'a été modifié"
 
-#: src/core/kobobooks.cpp:767
+#: src/core/kobobooks.cpp:777
 msgid "the backup of this deletion is gone; it cannot be undone"
 msgstr ""
 "la sauvegarde de cette suppression n'existe plus ; elle ne peut pas être "
 "annulée"
 
-#: src/core/kobobooks.cpp:801
+#: src/core/kobobooks.cpp:811
 msgid "the Kobo database could not be written"
 msgstr "la base de données du Kobo n'a pas pu être écrite"
 
-#: src/core/kobobooks.cpp:811
+#: src/core/kobobooks.cpp:825
 msgid ""
 "the Kobo database failed its integrity check after the change; the backup "
 "was put back"
@@ -2067,11 +2070,11 @@ msgstr ""
 "la base de données du Kobo a échoué à la vérification d'intégrité après la "
 "modification ; la sauvegarde a été remise en place"
 
-#: src/core/kobobooks.cpp:832 src/core/kobobooks.cpp:845
+#: src/core/kobobooks.cpp:846 src/core/kobobooks.cpp:859
 msgid "cannot move %1"
 msgstr "impossible de déplacer %1"
 
-#: src/core/kobobooks.cpp:886
+#: src/core/kobobooks.cpp:900
 msgid "this backup is damaged; nothing was changed"
 msgstr "cette sauvegarde est endommagée ; rien n'a été modifié"
 
@@ -2082,6 +2085,12 @@ msgstr "%1 introuvable ; démarrez le Kobo une fois avant de le brancher"
 #: src/core/koboconf.cpp:215
 msgid "cannot keep a copy of %1 in %2"
 msgstr "impossible de garder une copie de %1 dans %2"
+
+#: src/core/kobostorage.cpp:264
+msgid ""
+"the Kobo does not show its library as it is now; turn it off completely, "
+"turn it on, then connect it again. Nothing was changed"
+msgstr "le Kobo ne montre pas l’état actuel de sa bibliothèque ; éteins-le complètement, rallume-le, puis rebranche-le. Rien n’a été modifié"
 
 #: src/core/kobovolumes.cpp:30
 msgid "the Kobo cannot be powered off; unplug it"
@@ -2714,7 +2723,7 @@ msgid_plural "Selection: %1 books"
 msgstr[0] "Sélection : %1 livre"
 msgstr[1] "Sélection : %1 livres"
 
-#: src/services/diagnosticsrunner.cpp:249 src/services/syncrunner.cpp:155
+#: src/services/diagnosticsrunner.cpp:249 src/services/syncrunner.cpp:185
 msgid "  from the followed %2: 1 book"
 msgid_plural "  from the followed %2: %1 books"
 msgstr[0] "  par le suivi de %2 : %1 livre"
@@ -3118,45 +3127,49 @@ msgstr[0] ""
 msgstr[1] ""
 "%1 livres d'étagères ou de l'ordinateur gardent leur progression sur le Kobo."
 
-#: src/services/syncrunner.cpp:55
+#: src/services/syncrunner.cpp:56
 msgid "Kobo: %1 (%2)"
 msgstr "Kobo : %1 (%2)"
 
-#: src/services/syncrunner.cpp:137
+#: src/services/syncrunner.cpp:138
 msgid "Mount point: %1"
 msgstr "Point de montage : %1"
 
-#: src/services/syncrunner.cpp:143
+#: src/services/syncrunner.cpp:146
+msgid "Reading the Kobo's library… This can take a minute."
+msgstr "Lecture de la bibliothèque du Kobo… Cela peut prendre une minute."
+
+#: src/services/syncrunner.cpp:173
 msgid "cannot back up the Kobo's database: %1"
 msgstr "impossible de sauvegarder la base de données du Kobo : %1"
 
-#: src/services/syncrunner.cpp:147
+#: src/services/syncrunner.cpp:177
 msgid "Database backed up to %1"
 msgstr "Base de données sauvegardée dans %1"
 
-#: src/services/syncrunner.cpp:149
+#: src/services/syncrunner.cpp:179
 msgid "Komga: %1 (%2 selected book(s))"
 msgstr "Komga : %1 (%2 livre(s) sélectionné(s))"
 
-#: src/services/syncrunner.cpp:151
+#: src/services/syncrunner.cpp:181
 msgid "Local files: 1"
 msgid_plural "Local files: %1"
 msgstr[0] "Fichiers locaux : %1"
 msgstr[1] "Fichiers locaux : %1"
 
-#: src/services/syncrunner.cpp:158
+#: src/services/syncrunner.cpp:188
 msgid "Comics: skipped (%1)"
 msgstr "BD : ignorées (%1)"
 
-#: src/services/syncrunner.cpp:160
+#: src/services/syncrunner.cpp:190
 msgid "Comics: KCC %1, profile %2 for %3"
 msgstr "BD : KCC %1, profil %2 pour %3"
 
-#: src/services/syncrunner.cpp:164
+#: src/services/syncrunner.cpp:194
 msgid "EPUB books: synced by Komga"
 msgstr "Livres EPUB : synchronisés par Komga"
 
-#: src/services/syncrunner.cpp:191
+#: src/services/syncrunner.cpp:221
 msgid "Sending the reading progress of 1 EPUB book before Komga takes it over…"
 msgid_plural ""
 "Sending the reading progress of %1 EPUB books before Komga takes them over…"
@@ -3167,62 +3180,62 @@ msgstr[1] ""
 "Envoi de la progression de lecture de %1 livres EPUB avant que Komga les "
 "prenne en charge…"
 
-#: src/services/syncrunner.cpp:201
+#: src/services/syncrunner.cpp:231
 msgid ""
 "the reading progress could not be sent; EPUB books were left on the Kobo"
 msgstr ""
 "la progression de lecture n'a pas pu être envoyée ; les livres EPUB sont "
 "restés sur le Kobo"
 
-#: src/services/syncrunner.cpp:202
+#: src/services/syncrunner.cpp:232
 msgid "%1; EPUB books were left on the Kobo"
 msgstr "%1 ; les livres EPUB sont restés sur le Kobo"
 
-#: src/services/syncrunner.cpp:273
+#: src/services/syncrunner.cpp:303
 msgid "Sync cancelled; nothing was changed."
 msgstr "Synchronisation annulée ; rien n'a été modifié."
 
-#: src/services/syncrunner.cpp:284
+#: src/services/syncrunner.cpp:314
 msgid "Nothing to do: the Kobo is up to date."
 msgstr "Rien à faire : le Kobo est à jour."
 
-#: src/services/syncrunner.cpp:286
+#: src/services/syncrunner.cpp:316
 msgid "Planned changes (dry run, nothing modified):"
 msgstr "Changements prévus (simulation, rien n'est modifié) :"
 
-#: src/services/syncrunner.cpp:314
+#: src/services/syncrunner.cpp:344
 msgid "Removals to confirm (default answer):"
 msgstr "Retraits à confirmer (réponse par défaut) :"
 
-#: src/services/syncrunner.cpp:319
+#: src/services/syncrunner.cpp:349
 msgid "  - %1: left the selection; Komga still has it (Remove)"
 msgstr "  - %1 : sorti de la sélection ; Komga l'a toujours (Retirer)"
 
-#: src/services/syncrunner.cpp:322
+#: src/services/syncrunner.cpp:352
 msgid "  - %1: left the selection; the computer still has it (Remove)"
 msgstr "  - %1 : sorti de la sélection ; l'ordinateur l'a toujours (Retirer)"
 
-#: src/services/syncrunner.cpp:325
+#: src/services/syncrunner.cpp:355
 msgid "  - %1: no longer on its shelf; this is the only copy (Keep)"
 msgstr "  - %1 : n'est plus sur son étagère ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:326
+#: src/services/syncrunner.cpp:356
 msgid "  - %1: no longer in Komga; this is the only copy (Keep)"
 msgstr "  - %1 : n'est plus dans Komga ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:329
+#: src/services/syncrunner.cpp:359
 msgid "  - %1: missing on the computer; this is the only copy (Keep)"
 msgstr "  - %1 : absent de l'ordinateur ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:340
+#: src/services/syncrunner.cpp:370
 msgid "  Skipped %1: %2"
 msgstr "  Ignoré %1 : %2"
 
-#: src/services/syncrunner.cpp:352
+#: src/services/syncrunner.cpp:382
 msgid "Taken out of the selection: %1"
 msgstr "Retiré de la sélection : %1"
 
-#: src/services/syncrunner.cpp:360
+#: src/services/syncrunner.cpp:390
 msgid ""
 "Left on the Kobo for now (pass --remove-deselected or --remove-missing to "
 "remove them):"
@@ -3230,13 +3243,13 @@ msgstr ""
 "Laissés sur le Kobo pour l'instant (indiquez --remove-deselected ou --remove-"
 "missing pour les retirer) :"
 
-#: src/services/syncrunner.cpp:365
+#: src/services/syncrunner.cpp:395
 msgid "Added %1, updated %2, removed %3, kept %4, skipped %5, failed %6."
 msgstr ""
 "Ajoutés : %1, mis à jour : %2, retirés : %3, gardés : %4, ignorés : %5, "
 "échecs : %6."
 
-#: src/services/syncrunner.cpp:375
+#: src/services/syncrunner.cpp:405
 msgid "Eject the Kobo so that it indexes the changes."
 msgstr "Éjectez le Kobo pour qu'il indexe les changements."
 

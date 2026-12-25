@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "appcontroller.h"
+#include "kobostorage.h"
 #include "base/containers.h"
 #include "base/datetime.h"
 #include "base/eventloop.h"
@@ -1399,10 +1400,18 @@ int AppController::unknownUnmountedCount() const
 
 void AppController::setSeriesOnConnect(const std::string &serial, const std::string &name, const std::string &mountPoint)
 {
+    // Only for a Kobo with books of Kobold, which wrote its library since the last time.
+    if (KoboStorage::needsReread(mountPoint) && !KoboBooks::manifestSeries(mountPoint).empty()) {
+        // Only said when it lasts.
+        m_patience.start(std::chrono::seconds(2), [this, name]() {
+            seriesSetOnConnect(true, i18n("Reading the library of %1. Leave it connected for a moment.", name));
+        });
+    }
     runInBackground(m_lifetime, [serial, mountPoint]() {
         KoboBooks books(mountPoint, serial);
         return books.setSeries(KoboBooks::manifestSeries(mountPoint));
     }, [this, name](const KoboBooks::ApplyResult &result) {
+        m_patience.stop();
         if (!result.ok) {
             seriesSetOnConnect(false, i18n("The series could not be set on %1: %2", name, result.errorString));
         } else if (result.changed > 0) {

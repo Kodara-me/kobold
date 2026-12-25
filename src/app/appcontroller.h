@@ -429,6 +429,7 @@ private:
     // Polls the Kobos and reloads them when one appears, changes or goes.
     static constexpr std::chrono::seconds KobosRefresh{3};
     Timer m_kobosTimer;
+    Timer m_patience;
     std::string m_kobosSignature;
     std::string kobosSignature() const;
     static std::string kobosSignature(const std::vector<ConnectedKobo> &connected, const std::vector<UnmountedKobo> &unmounted);
