@@ -85,6 +85,7 @@ std::string configFolder();
 std::string dataFolder();
 std::string cacheFolder();
 std::string temporaryFolder();
+std::string documentsFolder();
 
 // A folder removed with everything in it at the end of its life.
 class TemporaryFolder

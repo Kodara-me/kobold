@@ -79,7 +79,7 @@ std::string i18ncp(const char *context, const char *singular, const char *plural
 
 // "%1 of %2" with untranslated text.
 template<typename... Arguments>
-std::string format(std::string_view text, const Arguments &...arguments)
+std::string formatted(std::string_view text, const Arguments &...arguments)
 {
     return I18n::substituted(text, {I18n::argument(arguments)...});
 }

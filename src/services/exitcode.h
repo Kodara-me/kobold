@@ -2,7 +2,9 @@
 
 #pragma once
 
-#include <QList>
+#include "base/containers.h"
+
+#include <vector>
 
 namespace Kobold
 {
@@ -19,14 +21,14 @@ enum ExitCode {
 
 // Combined exit code of a command run for several Kobos (SPEC-DEVICES.md §5): the first code
 // from 2 to 5, otherwise 1 when any run had book failures, otherwise 0.
-inline int combineExitCodes(const QList<int> &codes)
+inline int combineExitCodes(const std::vector<int> &codes)
 {
     for (int code : codes) {
         if (code >= UsageError) {
             return code;
         }
     }
-    return codes.contains(PartialFailure) ? PartialFailure : Success;
+    return contains(codes, PartialFailure) ? PartialFailure : Success;
 }
 
 } // namespace Kobold

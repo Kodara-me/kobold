@@ -3,10 +3,11 @@
 #pragma once
 
 #include "komgabook.h"
+#include "base/containers.h"
+#include "base/text.h"
 
-#include <QList>
-#include <QString>
-#include <QStringList>
+#include <string>
+#include <vector>
 
 #include <functional>
 
@@ -25,14 +26,14 @@ struct ResolvedGroup {
     };
 
     Kind kind = Kind::Series;
-    QString id;
-    QString name;
+    std::string id;
+    std::string name;
     // Series only: normalized volume range, empty for the whole series.
-    QString volumes;
-    QList<KomgaBook> books;
+    std::string volumes;
+    std::vector<KomgaBook> books;
 
     // "series Naruto", "collection Best", "read list Kobo".
-    QString description() const;
+    std::string description() const;
 };
 
 // Effective selection (SPEC-SELECTION.md §2, §7).
@@ -46,19 +47,19 @@ struct ResolvedSelection {
     };
 
     Status status = Status::Ok;
-    QString errorString;
-    QStringList directBookIds;
-    QList<ResolvedGroup> groups;
+    std::string errorString;
+    StringList directBookIds;
+    std::vector<ResolvedGroup> groups;
     // Direct books, then books of each group, without duplicates.
-    QStringList bookIds;
+    StringList bookIds;
 
     bool ok() const
     {
         return status == Status::Ok;
     }
-    bool contains(const QString &bookId) const;
+    bool contains(const std::string &bookId) const;
     // The first group selecting bookId, or nullptr.
-    const ResolvedGroup *groupOf(const QString &bookId) const;
+    const ResolvedGroup *groupOf(const std::string &bookId) const;
 };
 
 // Reads every followed group from Komga, one after the other. Without followed groups the

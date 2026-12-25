@@ -1,62 +1,63 @@
 // SPDX-License-Identifier: MIT
 
 #include "localfiles.h"
+#include "base/checksum.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <QCryptographicHash>
-#include <QFileInfo>
+#include <string>
 
 namespace Kobold::LocalFiles
 {
 
-bool isLocalId(const QString &id)
+bool isLocalId(const std::string &id)
 {
-    return id.startsWith(IdPrefix);
+    return id.starts_with(IdPrefix);
 }
 
-QString idFor(const QString &absolutePath)
+std::string idFor(const std::string &absolutePath)
 {
-    const QByteArray digest = QCryptographicHash::hash(absolutePath.toUtf8(), QCryptographicHash::Sha1).toHex();
-    return QString(IdPrefix) + QString::fromLatin1(digest.left(16));
+    return std::string(IdPrefix) + Checksum::sha1(absolutePath).substr(0, 16);
 }
 
-QString mediaTypeFor(const QString &path)
+std::string mediaTypeFor(const std::string &path)
 {
-    const QString lower = path.toLower();
-    if (lower.endsWith(QLatin1String(".epub"))) {
-        return MediaTypeEpub;
+    const std::string lower = Text::toLower(path);
+    if (lower.ends_with(".epub")) {
+        return std::string(MediaTypeEpub);
     }
-    if (lower.endsWith(QLatin1String(".pdf"))) {
-        return MediaTypePdf;
+    if (lower.ends_with(".pdf")) {
+        return std::string(MediaTypePdf);
     }
-    if (lower.endsWith(QLatin1String(".cbz"))) {
-        return QStringLiteral("application/zip");
+    if (lower.ends_with(".cbz")) {
+        return "application/zip";
     }
-    if (lower.endsWith(QLatin1String(".cbr"))) {
-        return QStringLiteral("application/x-rar-compressed");
+    if (lower.ends_with(".cbr")) {
+        return "application/x-rar-compressed";
     }
     return {};
 }
 
-QString baseName(const QString &path)
+std::string baseName(const std::string &path)
 {
-    QString name = QFileInfo(path).fileName();
-    for (const QLatin1StringView extension : {QLatin1StringView(".kepub.epub"),
-                                              QLatin1StringView(".epub"),
-                                              QLatin1StringView(".pdf"),
-                                              QLatin1StringView(".cbz"),
-                                              QLatin1StringView(".cbr")}) {
-        if (name.endsWith(extension, Qt::CaseInsensitive)) {
-            name.chop(extension.size());
+    std::string name = Files::nameOf(path);
+    for (const std::string_view extension : {".kepub.epub",
+                                              ".epub",
+                                              ".pdf",
+                                              ".cbz",
+                                              ".cbr"}) {
+        if (Text::endsWithIgnoringCase(name, extension)) {
+            name.resize(name.size() - extension.size());
             break;
         }
     }
     return name;
 }
 
-std::optional<KomgaBook> describe(const QString &absolutePath)
+std::optional<KomgaBook> describe(const std::string &absolutePath)
 {
-    const QFileInfo info(absolutePath);
-    if (!info.isFile()) {
+    if (!Files::isFile(absolutePath)) {
         return std::nullopt;
     }
     KomgaBook book;
@@ -65,10 +66,10 @@ std::optional<KomgaBook> describe(const QString &absolutePath)
     book.title = book.name;
     book.mediaType = mediaTypeFor(absolutePath);
     book.mediaStatus = MediaStatusReady;
-    book.epubIsKepub = absolutePath.endsWith(QLatin1String(".kepub.epub"), Qt::CaseInsensitive);
-    book.sizeBytes = info.size();
-    book.fileLastModified = info.lastModified().toUTC();
-    book.fileHash = QStringLiteral("%1-%2").arg(info.size()).arg(info.lastModified().toMSecsSinceEpoch());
+    book.epubIsKepub = Text::endsWithIgnoringCase(absolutePath, ".kepub.epub");
+    book.sizeBytes = Files::size(absolutePath);
+    book.fileLastModified = Files::modified(absolutePath);
+    book.fileHash = formatted("%1-%2", book.sizeBytes, book.fileLastModified.milliseconds());
     return book;
 }
 

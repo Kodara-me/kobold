@@ -1,5 +1,5 @@
 $ kobold --help
-Usage: kobold [options] <command> [arguments]
+Utilisation : kobold [options] <commande> [arguments]
 Synchroniser les livres de Komga avec une liseuse Kobo
 
 Commandes :
@@ -57,14 +57,9 @@ Commandes :
   shelf create-library [<dossier>]  Créer un dossier Bibliothèque Kobold (dans Documents) comme étagère
   shelf set-comicvine-key  Lire la clé d'API ComicVine sur l'entrée standard et l'enregistrer
 
-Options:
-  -h, --help                 Displays help on commandline options.
-  --help-all                 Displays help, including generic Qt options.
-  -v, --version              Displays version information.
-  --author                   Show author information.
-  --license                  Show license information.
-  --desktopfile <file name>  The base file name of the desktop entry for this
-                             application.
+Options :
+  -h, --help                 Afficher cette aide.
+  -v, --version              Afficher la version.
   --no-check                 config set-api-key : enregistrer la clé sans la
                              vérifier auprès de Komga.
   --clear                    config set-profile : retirer le profil BD imposé
@@ -97,8 +92,8 @@ Options:
   --delete-key               kobo-sync uninstall : supprimer aussi la clé du
                              Kobo dans Komga.
   --yes                      sync, kobo-sync reset, device
-                             hide/show/undo/restore : répondre à chaque question
-                             par défaut.
+                             hide/show/undo/restore : répondre à chaque
+                             question par défaut.
   --remove-deselected        sync : retirer sans demander les livres sortis de
                              la sélection.
   --remove-missing           sync : retirer sans demander les livres que leur
@@ -126,7 +121,7 @@ Options:
   --all                      sync, pull-progress : exécuter pour chaque Kobo
                              connecté.
 
-Arguments:
+Arguments :
   command                    Commande à exécuter, voir ci-dessus.
 exit code 0
 
@@ -182,7 +177,7 @@ stderr: kobold: error: commande « bogus » inconnue ; voir kobold --help
 exit code 2
 
 $ kobold --bogus
-stderr: kobold: Unknown option 'bogus'.
+stderr: kobold: Option « bogus » inconnue.
 exit code 1
 
 $ kobold --all status
@@ -268,7 +263,7 @@ exit code 0
 
 $ kobold doctor
 [ok]      kepubify 4.0.4
-[ok]      Pilote SQLite de Qt
+[ok]      SQLite VERSION
 [ok]      URL de Komga : http://KOMGA
 [ok]      Clé d'API enregistrée dans le trousseau du système
 [ok]      Komga accessible, connecté en tant que reader@example.org
@@ -279,7 +274,7 @@ exit code 0
 
 $ kobold status
 [ok]      kepubify 4.0.4
-[ok]      Pilote SQLite de Qt
+[ok]      SQLite VERSION
 [ok]      URL de Komga : http://KOMGA
 [ok]      Clé d'API enregistrée dans le trousseau du système
 [ok]      Komga accessible, connecté en tant que reader@example.org

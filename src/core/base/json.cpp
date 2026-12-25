@@ -60,16 +60,12 @@ bool boolean(const Json &object, const char *name, bool otherwise)
 
 const Json &array(const Json &object, const char *name)
 {
-    static const Json none = Json::array();
-    const Json &value = member(object, name);
-    return value.is_array() ? value : none;
+    return asArray(member(object, name));
 }
 
 const Json &object(const Json &object, const char *name)
 {
-    static const Json none = Json::object();
-    const Json &value = member(object, name);
-    return value.is_object() ? value : none;
+    return asObject(member(object, name));
 }
 
 StringList texts(const Json &object, const char *name)
@@ -86,6 +82,18 @@ StringList texts(const Json &object, const char *name)
 std::string asText(const Json &value)
 {
     return value.is_string() ? value.get<std::string>() : std::string();
+}
+
+const Json &asArray(const Json &value)
+{
+    static const Json none = Json::array();
+    return value.is_array() ? value : none;
+}
+
+const Json &asObject(const Json &value)
+{
+    static const Json none = Json::object();
+    return value.is_object() ? value : none;
 }
 
 Json fromNumber(double value)

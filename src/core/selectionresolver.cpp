@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 
 #include "selectionresolver.h"
+#include "base/containers.h"
+#include "base/i18n.h"
+
+#include <set>
+#include <string>
+#include <vector>
 #include "komgaclient.h"
 #include "selectionstore.h"
 #include "volumerange.h"
-
-#include <KLocalizedString>
-
-#include <QSet>
 
 #include <memory>
 
@@ -18,12 +20,12 @@ namespace
 {
 struct PendingGroup {
     ResolvedGroup::Kind kind;
-    QString id;
-    QString volumes;
+    std::string id;
+    std::string volumes;
 };
 
 // A followed group named with its kind, as one translatable phrase per kind.
-QString groupLabel(ResolvedGroup::Kind kind, const QString &name)
+std::string groupLabel(ResolvedGroup::Kind kind, const std::string &name)
 {
     switch (kind) {
     case ResolvedGroup::Kind::Series:
@@ -36,15 +38,15 @@ QString groupLabel(ResolvedGroup::Kind kind, const QString &name)
     return name;
 }
 
-QString removeOption(ResolvedGroup::Kind kind)
+std::string removeOption(ResolvedGroup::Kind kind)
 {
     switch (kind) {
     case ResolvedGroup::Kind::Series:
-        return QStringLiteral("--series");
+        return "--series";
     case ResolvedGroup::Kind::Collection:
-        return QStringLiteral("--collection");
+        return "--collection";
     case ResolvedGroup::Kind::ReadList:
-        return QStringLiteral("--readlist");
+        return "--readlist";
     }
     return {};
 }
@@ -62,13 +64,13 @@ public:
     {
         m_result.directBookIds = selection.bookIds();
         for (const FollowedSeries &series : selection.followedSeries()) {
-            m_pending.append({ResolvedGroup::Kind::Series, series.id, series.volumes});
+            m_pending.push_back({ResolvedGroup::Kind::Series, series.id, series.volumes});
         }
-        for (const QString &id : selection.followedCollections()) {
-            m_pending.append({ResolvedGroup::Kind::Collection, id, QString()});
+        for (const std::string &id : selection.followedCollections()) {
+            m_pending.push_back({ResolvedGroup::Kind::Collection, id, std::string()});
         }
-        for (const QString &id : selection.followedReadLists()) {
-            m_pending.append({ResolvedGroup::Kind::ReadList, id, QString()});
+        for (const std::string &id : selection.followedReadLists()) {
+            m_pending.push_back({ResolvedGroup::Kind::ReadList, id, std::string()});
         }
         next();
     }
@@ -121,18 +123,18 @@ private:
             if (self->failed(group, series.error)) {
                 return;
             }
-            self->m_client->fetchSeriesBooks(group.id, [self, group, name = series.value.title](const KomgaResult<QList<KomgaBook>> &books) {
+            self->m_client->fetchSeriesBooks(group.id, [self, group, name = series.value.title](const KomgaResult<std::vector<KomgaBook>> &books) {
                 if (self->failed(group, books.error)) {
                     return;
                 }
                 ResolvedGroup resolved{group.kind, group.id, name, group.volumes, {}};
-                const auto range = group.volumes.isEmpty() ? std::nullopt : VolumeRange::parse(group.volumes);
+                const auto range = group.volumes.empty() ? std::nullopt : VolumeRange::parse(group.volumes);
                 for (const KomgaBook &book : books.value) {
-                    if (!range || range->contains(book.numberSort)) {
-                        resolved.books.append(book);
+                    if (!range || contains(*range, book.numberSort)) {
+                        resolved.books.push_back(book);
                     }
                 }
-                self->m_result.groups.append(resolved);
+                self->m_result.groups.push_back(resolved);
                 self->next();
             });
         });
@@ -146,30 +148,30 @@ private:
                 return;
             }
             self->m_client->fetchCollectionSeries(group.id,
-                                                  QString(),
-                                                  [self, group, name = collection.value.name](const KomgaResult<QList<KomgaSeries>> &series) {
+                                                  std::string(),
+                                                  [self, group, name = collection.value.name](const KomgaResult<std::vector<KomgaSeries>> &series) {
                                                       if (self->failed(group, series.error)) {
                                                           return;
                                                       }
-                                                      auto resolved = std::make_shared<ResolvedGroup>(ResolvedGroup{group.kind, group.id, name, QString(), {}});
+                                                      auto resolved = std::make_shared<ResolvedGroup>(ResolvedGroup{group.kind, group.id, name, std::string(), {}});
                                                       self->collectSeriesBooks(group, series.value, 0, resolved);
                                                   });
         });
     }
 
-    void collectSeriesBooks(const PendingGroup &group, const QList<KomgaSeries> &series, qsizetype index, std::shared_ptr<ResolvedGroup> resolved)
+    void collectSeriesBooks(const PendingGroup &group, const std::vector<KomgaSeries> &series, std::size_t index, std::shared_ptr<ResolvedGroup> resolved)
     {
         if (index >= series.size()) {
-            m_result.groups.append(*resolved);
+            m_result.groups.push_back(*resolved);
             next();
             return;
         }
         auto self = shared_from_this();
-        m_client->fetchSeriesBooks(series.at(index).id, [self, group, series, index, resolved](const KomgaResult<QList<KomgaBook>> &books) {
+        m_client->fetchSeriesBooks(series.at(index).id, [self, group, series, index, resolved](const KomgaResult<std::vector<KomgaBook>> &books) {
             if (self->failed(group, books.error)) {
                 return;
             }
-            resolved->books.append(books.value);
+            resolved->books.insert(resolved->books.end(), books.value.begin(), books.value.end());
             self->collectSeriesBooks(group, series, index + 1, resolved);
         });
     }
@@ -181,11 +183,11 @@ private:
             if (self->failed(group, readList.error)) {
                 return;
             }
-            self->m_client->fetchReadListBooks(group.id, QString(), [self, group, name = readList.value.name](const KomgaResult<QList<KomgaBook>> &books) {
+            self->m_client->fetchReadListBooks(group.id, std::string(), [self, group, name = readList.value.name](const KomgaResult<std::vector<KomgaBook>> &books) {
                 if (self->failed(group, books.error)) {
                     return;
                 }
-                self->m_result.groups.append(ResolvedGroup{group.kind, group.id, name, QString(), books.value});
+                self->m_result.groups.push_back(ResolvedGroup{group.kind, group.id, name, std::string(), books.value});
                 self->next();
             });
         });
@@ -194,14 +196,14 @@ private:
     void finish()
     {
         if (m_result.ok()) {
-            QSet<QString> seen;
-            const auto add = [this, &seen](const QString &id) {
-                if (!seen.contains(id)) {
+            std::set<std::string> seen;
+            const auto add = [this, &seen](const std::string &id) {
+                if (!contains(seen, id)) {
                     seen.insert(id);
-                    m_result.bookIds.append(id);
+                    m_result.bookIds.push_back(id);
                 }
             };
-            for (const QString &id : std::as_const(m_result.directBookIds)) {
+            for (const std::string &id : std::as_const(m_result.directBookIds)) {
                 add(id);
             }
             for (const ResolvedGroup &group : std::as_const(m_result.groups)) {
@@ -215,23 +217,23 @@ private:
 
     KomgaClient *m_client;
     std::function<void(const ResolvedSelection &)> m_callback;
-    QList<PendingGroup> m_pending;
-    qsizetype m_index = 0;
+    std::vector<PendingGroup> m_pending;
+    std::size_t m_index = 0;
     ResolvedSelection m_result;
 };
 }
 
-QString ResolvedGroup::description() const
+std::string ResolvedGroup::description() const
 {
-    return groupLabel(kind, name.isEmpty() ? id : name);
+    return groupLabel(kind, name.empty() ? id : name);
 }
 
-bool ResolvedSelection::contains(const QString &bookId) const
+bool ResolvedSelection::contains(const std::string &bookId) const
 {
-    return bookIds.contains(bookId);
+    return Kobold::contains(bookIds, bookId);
 }
 
-const ResolvedGroup *ResolvedSelection::groupOf(const QString &bookId) const
+const ResolvedGroup *ResolvedSelection::groupOf(const std::string &bookId) const
 {
     for (const ResolvedGroup &group : groups) {
         for (const KomgaBook &book : group.books) {

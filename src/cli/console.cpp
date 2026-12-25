@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: MIT
 
 #include "console.h"
+#include "base/files.h"
+#include "base/text.h"
 
 #include <cstdio>
 #include <iostream>
 #include <string>
 
-#include "platform.h"
 
-#ifdef Q_OS_WIN
-#include <windows.h>
-#else
 #include <termios.h>
 #include <unistd.h>
-#endif
 
 namespace Kobold::Cli
 {
@@ -24,22 +21,6 @@ namespace
 class EchoGuard
 {
 public:
-#ifdef Q_OS_WIN
-    EchoGuard()
-    {
-        m_handle = GetStdHandle(STD_INPUT_HANDLE);
-        if (GetConsoleMode(m_handle, &m_saved)) {
-            m_active = SetConsoleMode(m_handle, m_saved & ~DWORD(ENABLE_ECHO_INPUT)) != 0;
-        }
-    }
-
-    ~EchoGuard()
-    {
-        if (m_active) {
-            SetConsoleMode(m_handle, m_saved);
-        }
-    }
-#else
     EchoGuard()
     {
         if (tcgetattr(STDIN_FILENO, &m_saved) == 0) {
@@ -55,44 +36,38 @@ public:
             tcsetattr(STDIN_FILENO, TCSAFLUSH, &m_saved);
         }
     }
-#endif
 
     EchoGuard(const EchoGuard &) = delete;
     EchoGuard &operator=(const EchoGuard &) = delete;
 
 private:
-#ifdef Q_OS_WIN
-    HANDLE m_handle = nullptr;
-    DWORD m_saved = 0;
-#else
     termios m_saved{};
-#endif
     bool m_active = false;
 };
 }
 
-void printLine(const QString &text)
+void printLine(const std::string &text)
 {
-    std::fputs(text.toLocal8Bit().constData(), stdout);
+    std::fputs(text.c_str(), stdout);
     std::fputc('\n', stdout);
     std::fflush(stdout);
 }
 
-void printError(const QString &text)
+void printError(const std::string &text)
 {
-    std::fprintf(stderr, "kobold: error: %s\n", text.toLocal8Bit().constData());
+    std::fprintf(stderr, "kobold: error: %s\n", text.c_str());
 }
 
-void printWarning(const QString &text)
+void printWarning(const std::string &text)
 {
-    std::fprintf(stderr, "kobold: warning: %s\n", text.toLocal8Bit().constData());
+    std::fprintf(stderr, "kobold: warning: %s\n", text.c_str());
 }
 
-QString readSecret(const QString &prompt)
+std::string readSecret(const std::string &prompt)
 {
     std::string line;
-    if (Platform::stdinIsTerminal()) {
-        std::fputs(prompt.toLocal8Bit().constData(), stderr);
+    if (Files::inputIsTerminal()) {
+        std::fputs(prompt.c_str(), stderr);
         std::fflush(stderr);
         EchoGuard guard;
         std::getline(std::cin, line);
@@ -100,21 +75,21 @@ QString readSecret(const QString &prompt)
     } else {
         std::getline(std::cin, line);
     }
-    return QString::fromStdString(line).trimmed();
+    return Text::trimmed(line);
 }
 
 bool isInteractive()
 {
-    return Platform::stdinIsTerminal();
+    return Files::inputIsTerminal();
 }
 
-QString readLine(const QString &prompt)
+std::string readLine(const std::string &prompt)
 {
-    std::fputs(prompt.toLocal8Bit().constData(), stderr);
+    std::fputs(prompt.c_str(), stderr);
     std::fflush(stderr);
     std::string line;
     std::getline(std::cin, line);
-    return QString::fromStdString(line).trimmed();
+    return Text::trimmed(line);
 }
 
 } // namespace Kobold::Cli

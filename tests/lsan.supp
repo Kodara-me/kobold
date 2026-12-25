@@ -1,0 +1,2 @@
+# What libsecret 0.21 keeps when a search finds a locked entry: a few bytes, once per search.
+leak:async_initable_init_first

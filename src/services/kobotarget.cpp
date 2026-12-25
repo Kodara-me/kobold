@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: MIT
 
 #include "kobotarget.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
 #include "exitcode.h"
 
 #include "devicelocator.h"
 #include "selectionstore.h"
-
-#include <KLocalizedString>
 
 namespace Kobold
 {
 
 namespace
 {
-KoboTarget failure(const QString &message)
+KoboTarget failure(const std::string &message)
 {
     KoboTarget target;
     target.exitCode = DeviceError;
@@ -21,17 +25,17 @@ KoboTarget failure(const QString &message)
     return target;
 }
 
-QString knownNames(Settings *settings)
+std::string knownNames(Settings *settings)
 {
-    QStringList names;
+    StringList names;
     for (const KnownKobo &kobo : settings->knownKobos()) {
-        names.append(QStringLiteral("\"%1\"").arg(kobo.name));
+        names.push_back(formatted("\"%1\"", kobo.name));
     }
-    return names.isEmpty() ? i18n("none") : names.join(QLatin1String(", "));
+    return names.empty() ? i18n("none") : Text::join(names, ", ");
 }
 
 // Registers the Kobo mounted at mountPoint.
-KoboTarget fromMountPoint(Settings *settings, const QString &mountPoint)
+KoboTarget fromMountPoint(Settings *settings, const std::string &mountPoint)
 {
     const DeviceIdentity identity = DeviceIdentity::read(mountPoint);
     if (!identity.ok) {
@@ -46,7 +50,7 @@ KoboTarget fromMountPoint(Settings *settings, const QString &mountPoint)
 }
 
 // Mount point of a known Kobo when it is connected.
-QString mountPointOf(Settings *settings, const KnownKobo &kobo)
+std::string mountPointOf(Settings *settings, const KnownKobo &kobo)
 {
     for (const ConnectedKobo &connected : connectedKobos(settings)) {
         if (connected.kobo.serial == kobo.serial) {
@@ -57,30 +61,30 @@ QString mountPointOf(Settings *settings, const KnownKobo &kobo)
 }
 }
 
-QString KoboTarget::selectionPath() const
+std::string KoboTarget::selectionPath() const
 {
     return SelectionStore::koboFilePath(kobo.serial);
 }
 
-QList<ConnectedKobo> connectedKobos(Settings *settings)
+std::vector<ConnectedKobo> connectedKobos(Settings *settings)
 {
-    QList<ConnectedKobo> result;
-    for (const QString &mountPoint : DeviceLocator::connected()) {
+    std::vector<ConnectedKobo> result;
+    for (const std::string &mountPoint : DeviceLocator::connected()) {
         const DeviceIdentity identity = DeviceIdentity::read(mountPoint);
         if (identity.ok) {
-            result.append({mountPoint, settings->registerKobo(identity)});
+            result.push_back({mountPoint, settings->registerKobo(identity)});
         }
     }
     settings->sync();
     std::sort(result.begin(), result.end(), [](const ConnectedKobo &a, const ConnectedKobo &b) {
-        return a.kobo.name.compare(b.kobo.name, Qt::CaseInsensitive) < 0;
+        return Text::compareIgnoringCase(a.kobo.name, b.kobo.name) < 0;
     });
     return result;
 }
 
-KoboTarget resolveSelectionTarget(Settings *settings, const QString &kobo, const QString &devicePath)
+KoboTarget resolveSelectionTarget(Settings *settings, const std::string &kobo, const std::string &devicePath)
 {
-    if (!kobo.isEmpty()) {
+    if (!kobo.empty()) {
         const auto known = settings->findKobo(kobo);
         if (!known) {
             return failure(i18n("unknown Kobo \"%1\"; known Kobos: %2", kobo, knownNames(settings)));
@@ -91,46 +95,46 @@ KoboTarget resolveSelectionTarget(Settings *settings, const QString &kobo, const
         target.mountPoint = mountPointOf(settings, *known);
         return target;
     }
-    if (!devicePath.isEmpty()) {
-        return resolveConnectedTarget(settings, QString(), devicePath);
+    if (!devicePath.empty()) {
+        return resolveConnectedTarget(settings, std::string(), devicePath);
     }
 
-    const QList<ConnectedKobo> connected = connectedKobos(settings);
+    const std::vector<ConnectedKobo> connected = connectedKobos(settings);
     if (connected.size() == 1) {
         KoboTarget target;
         target.ok = true;
-        target.kobo = connected.first().kobo;
-        target.mountPoint = connected.first().mountPoint;
+        target.kobo = connected.front().kobo;
+        target.mountPoint = connected.front().mountPoint;
         return target;
     }
-    const QList<KnownKobo> known = settings->knownKobos();
-    if (connected.isEmpty() && known.size() == 1) {
+    const std::vector<KnownKobo> known = settings->knownKobos();
+    if (connected.empty() && known.size() == 1) {
         KoboTarget target;
         target.ok = true;
-        target.kobo = known.first();
+        target.kobo = known.front();
         return target;
     }
-    if (known.isEmpty()) {
+    if (known.empty()) {
         return failure(i18n("no Kobo known yet; plug one in, or pass --device <path>"));
     }
     return failure(i18n("several Kobo devices; pass --kobo <name> (known Kobos: %1)", knownNames(settings)));
 }
 
-KoboTarget resolveConnectedTarget(Settings *settings, const QString &kobo, const QString &devicePath)
+KoboTarget resolveConnectedTarget(Settings *settings, const std::string &kobo, const std::string &devicePath)
 {
-    if (!kobo.isEmpty()) {
+    if (!kobo.empty()) {
         const auto known = settings->findKobo(kobo);
         if (!known) {
             return failure(i18n("unknown Kobo \"%1\"; known Kobos: %2", kobo, knownNames(settings)));
         }
-        const QString mountPoint = mountPointOf(settings, *known);
-        if (mountPoint.isEmpty()) {
+        const std::string mountPoint = mountPointOf(settings, *known);
+        if (mountPoint.empty()) {
             return failure(i18n("the Kobo \"%1\" is not connected", known->name));
         }
         return fromMountPoint(settings, mountPoint);
     }
 
-    const DeviceLocator::Result device = devicePath.isEmpty() ? DeviceLocator::locate() : DeviceLocator::fromPath(devicePath);
+    const DeviceLocator::Result device = devicePath.empty() ? DeviceLocator::locate() : DeviceLocator::fromPath(devicePath);
     if (!device.found()) {
         if (device.status == DeviceLocator::Result::Status::Ambiguous) {
             return failure(i18n("several Kobo devices connected; pass --kobo <name> or --all (known Kobos: %1)", knownNames(settings)));

@@ -1,158 +1,142 @@
 // SPDX-License-Identifier: MIT
 
 #include "selectionstore.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
 
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
+#include <string>
+#include <vector>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 
-class SelectionStoreTest : public QObject
+TEST(missingFileIsEmptySelection)
 {
-    Q_OBJECT
+    Files::TemporaryFolder dir;
+    SelectionStore store(dir.filePath("selection.json"));
+    CHECK(store.load());
+    CHECK(store.bookIds().empty());
+}
 
-private:
-    static void writeFile(const QString &path, const QByteArray &content)
-    {
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(content);
-    }
+TEST(roundTrip)
+{
+    Files::TemporaryFolder dir;
+    const std::string path = dir.filePath("nested/selection.json");
 
-    static QByteArray readFile(const QString &path)
-    {
-        QFile file(path);
-        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
-    }
+    SelectionStore store(path);
+    CHECK(store.load());
+    CHECK(store.add("B2"));
+    CHECK(store.add("A1"));
+    CHECK(store.save());
 
-private Q_SLOTS:
-    void missingFileIsEmptySelection()
-    {
-        QTemporaryDir dir;
-        SelectionStore store(dir.filePath(QStringLiteral("selection.json")));
-        QVERIFY(store.load());
-        QVERIFY(store.bookIds().isEmpty());
-    }
+    SelectionStore reloaded(path);
+    CHECK(reloaded.load());
+    EQUAL(reloaded.bookIds(), StringList({"A1", "B2"}));
+    CHECK(contains(reloaded, "A1"));
+}
 
-    void roundTrip()
-    {
-        QTemporaryDir dir;
-        const QString path = dir.filePath(QStringLiteral("nested/selection.json"));
+TEST(addAndRemoveReportChanges)
+{
+    Files::TemporaryFolder dir;
+    SelectionStore store(dir.filePath("selection.json"));
+    CHECK(store.load());
+    CHECK(store.add("A1"));
+    CHECK(!store.add("A1"));
+    CHECK(!store.add(std::string()));
+    CHECK(store.remove("A1"));
+    CHECK(!store.remove("A1"));
+    CHECK(store.bookIds().empty());
+}
 
-        SelectionStore store(path);
-        QVERIFY(store.load());
-        QVERIFY(store.add(QStringLiteral("B2")));
-        QVERIFY(store.add(QStringLiteral("A1")));
-        QVERIFY(store.save());
+TEST(duplicatesInFileAreIgnored)
+{
+    Files::TemporaryFolder dir;
+    const std::string path = dir.filePath("selection.json");
+    writeFile(path, R"({"version": 1, "books": ["B", "A", "B"]})");
 
-        SelectionStore reloaded(path);
-        QVERIFY(reloaded.load());
-        QCOMPARE(reloaded.bookIds(), QStringList({QStringLiteral("A1"), QStringLiteral("B2")}));
-        QVERIFY(reloaded.contains(QStringLiteral("A1")));
-    }
+    SelectionStore store(path);
+    CHECK(store.load());
+    EQUAL(store.bookIds(), StringList({"A", "B"}));
+}
 
-    void addAndRemoveReportChanges()
-    {
-        QTemporaryDir dir;
-        SelectionStore store(dir.filePath(QStringLiteral("selection.json")));
-        QVERIFY(store.load());
-        QVERIFY(store.add(QStringLiteral("A1")));
-        QVERIFY(!store.add(QStringLiteral("A1")));
-        QVERIFY(!store.add(QString()));
-        QVERIFY(store.remove(QStringLiteral("A1")));
-        QVERIFY(!store.remove(QStringLiteral("A1")));
-        QVERIFY(store.bookIds().isEmpty());
-    }
+// SPEC-SELECTION SAC 11
+TEST(versionOneIsReadAndRewrittenAsVersionTwo)
+{
+    Files::TemporaryFolder dir;
+    const std::string path = dir.filePath("selection.json");
+    writeFile(path, R"({"version": 1, "books": ["A"]})");
 
-    void duplicatesInFileAreIgnored()
-    {
-        QTemporaryDir dir;
-        const QString path = dir.filePath(QStringLiteral("selection.json"));
-        writeFile(path, R"({"version": 1, "books": ["B", "A", "B"]})");
+    SelectionStore store(path);
+    CHECK(store.load());
+    EQUAL(store.bookIds(), StringList({"A"}));
+    CHECK(!store.hasFollowedGroups());
+    CHECK(store.followSeries("S1", std::string()));
+    CHECK(store.save());
+    CHECK(contains(readFile(path), R"("version": 2)"));
+}
 
-        SelectionStore store(path);
-        QVERIFY(store.load());
-        QCOMPARE(store.bookIds(), QStringList({QStringLiteral("A"), QStringLiteral("B")}));
-    }
+TEST(followedGroupsRoundTrip)
+{
+    Files::TemporaryFolder dir;
+    const std::string path = dir.filePath("selection.json");
+    SelectionStore store(path);
+    CHECK(store.load());
+    CHECK(store.followSeries("S2", std::string()));
+    CHECK(store.followSeries("S1", "1-10"));
+    CHECK(!store.followSeries("S1", "1-10"));
+    CHECK(store.followSeries("S1", "5"));
+    CHECK(store.followCollection("C1"));
+    CHECK(!store.followCollection("C1"));
+    CHECK(store.followReadList("R1"));
+    CHECK(store.save());
 
-    // SPEC-SELECTION SAC 11
-    void versionOneIsReadAndRewrittenAsVersionTwo()
-    {
-        QTemporaryDir dir;
-        const QString path = dir.filePath(QStringLiteral("selection.json"));
-        writeFile(path, R"({"version": 1, "books": ["A"]})");
+    SelectionStore reloaded(path);
+    CHECK(reloaded.load());
+    EQUAL(reloaded.followedSeries(), std::vector<FollowedSeries>({{"S1", "5"}, {"S2", std::string()}}));
+    EQUAL(reloaded.followedCollections(), StringList({"C1"}));
+    EQUAL(reloaded.followedReadLists(), StringList({"R1"}));
+    CHECK(reloaded.hasFollowedGroups());
 
-        SelectionStore store(path);
-        QVERIFY(store.load());
-        QCOMPARE(store.bookIds(), QStringList({QStringLiteral("A")}));
-        QVERIFY(!store.hasFollowedGroups());
-        QVERIFY(store.followSeries(QStringLiteral("S1"), QString()));
-        QVERIFY(store.save());
-        QVERIFY(readFile(path).contains(R"("version": 2)"));
-    }
+    CHECK(reloaded.unfollowSeries("S1"));
+    CHECK(!reloaded.unfollowSeries("S1"));
+    CHECK(reloaded.unfollowCollection("C1"));
+    CHECK(reloaded.unfollowReadList("R1"));
+    EQUAL(reloaded.followedSeries().size(), 1);
+    CHECK(!contains(readFile(path), R"("volumes": "")"));
+}
 
-    void followedGroupsRoundTrip()
-    {
-        QTemporaryDir dir;
-        const QString path = dir.filePath(QStringLiteral("selection.json"));
-        SelectionStore store(path);
-        QVERIFY(store.load());
-        QVERIFY(store.followSeries(QStringLiteral("S2"), QString()));
-        QVERIFY(store.followSeries(QStringLiteral("S1"), QStringLiteral("1-10")));
-        QVERIFY(!store.followSeries(QStringLiteral("S1"), QStringLiteral("1-10")));
-        QVERIFY(store.followSeries(QStringLiteral("S1"), QStringLiteral("5")));
-        QVERIFY(store.followCollection(QStringLiteral("C1")));
-        QVERIFY(!store.followCollection(QStringLiteral("C1")));
-        QVERIFY(store.followReadList(QStringLiteral("R1")));
-        QVERIFY(store.save());
-
-        SelectionStore reloaded(path);
-        QVERIFY(reloaded.load());
-        QCOMPARE(reloaded.followedSeries(), QList<FollowedSeries>({{QStringLiteral("S1"), QStringLiteral("5")}, {QStringLiteral("S2"), QString()}}));
-        QCOMPARE(reloaded.followedCollections(), QStringList({QStringLiteral("C1")}));
-        QCOMPARE(reloaded.followedReadLists(), QStringList({QStringLiteral("R1")}));
-        QVERIFY(reloaded.hasFollowedGroups());
-
-        QVERIFY(reloaded.unfollowSeries(QStringLiteral("S1")));
-        QVERIFY(!reloaded.unfollowSeries(QStringLiteral("S1")));
-        QVERIFY(reloaded.unfollowCollection(QStringLiteral("C1")));
-        QVERIFY(reloaded.unfollowReadList(QStringLiteral("R1")));
-        QCOMPARE(reloaded.followedSeries().size(), 1);
-        QVERIFY(!readFile(path).contains(R"("volumes": "")"));
-    }
-
-    void invalidFileIsAnErrorAndNotOverwritten_data()
-    {
-        QTest::addColumn<QByteArray>("content");
-        QTest::newRow("not json") << QByteArray("{oops");
-        QTest::newRow("array") << QByteArray("[]");
-        QTest::newRow("wrong version") << QByteArray(R"({"version": 3, "books": []})");
-        QTest::newRow("books not array") << QByteArray(R"({"version": 1, "books": "A"})");
-        QTest::newRow("non-string id") << QByteArray(R"({"version": 1, "books": [1]})");
-        QTest::newRow("empty id") << QByteArray(R"({"version": 1, "books": [""]})");
-        QTest::newRow("series without id") << QByteArray(R"({"version": 2, "books": [], "series": [{"volumes": "1"}]})");
-        QTest::newRow("bad volumes") << QByteArray(R"({"version": 2, "books": [], "series": [{"id": "S", "volumes": "3-1"}]})");
-        QTest::newRow("collections not array") << QByteArray(R"({"version": 2, "books": [], "collections": "C"})");
-        QTest::newRow("readlist without id") << QByteArray(R"({"version": 2, "books": [], "readlists": [{}]})");
-    }
-
-    void invalidFileIsAnErrorAndNotOverwritten()
-    {
-        QFETCH(QByteArray, content);
-        QTemporaryDir dir;
-        const QString path = dir.filePath(QStringLiteral("selection.json"));
+TEST(invalidFileIsAnErrorAndNotOverwritten)
+{
+    const struct {
+        const char *label;
+        std::string content;
+    } rows[] = {
+        {"not json", std::string("{oops")},
+        {"array", std::string("[]")},
+        {"wrong version", std::string(R"({"version": 3, "books": []})")},
+        {"books not array", std::string(R"({"version": 1, "books": "A"})")},
+        {"non-string id", std::string(R"({"version": 1, "books": [1]})")},
+        {"empty id", std::string(R"({"version": 1, "books": [""]})")},
+        {"series without id", std::string(R"({"version": 2, "books": [], "series": [{"volumes": "1"}]})")},
+        {"bad volumes", std::string(R"({"version": 2, "books": [], "series": [{"id": "S", "volumes": "3-1"}]})")},
+        {"collections not array", std::string(R"({"version": 2, "books": [], "collections": "C"})")},
+        {"readlist without id", std::string(R"({"version": 2, "books": [], "readlists": [{}]})")},
+    };
+    for (const auto &[label, content] : rows) {
+        currentCase() = label;
+        Files::TemporaryFolder dir;
+        const std::string path = dir.filePath("selection.json");
         writeFile(path, content);
 
         SelectionStore store(path);
-        QVERIFY(!store.load());
-        QVERIFY(!store.errorString().isEmpty());
-        store.add(QStringLiteral("A1"));
-        QVERIFY(!store.save());
-        QCOMPARE(readFile(path), content);
+        CHECK(!store.load());
+        CHECK(!store.errorString().empty());
+        store.add("A1");
+        CHECK(!store.save());
+        EQUAL(readFile(path), content);
     }
-};
+}
 
-QTEST_GUILESS_MAIN(SelectionStoreTest)
-
-#include "selectionstoretest.moc"
+TEST_MAIN

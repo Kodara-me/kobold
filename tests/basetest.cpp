@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 
+#include "base/archive.h"
+#include "base/database.h"
+#include "base/image.h"
+#include "base/logging.h"
+#include "base/xml.h"
 #include "base/checksum.h"
 #include "base/configfile.h"
 #include "base/datetime.h"
@@ -9,6 +14,8 @@
 #include "base/json.h"
 #include "base/processrunner.h"
 #include "support/check.h"
+#include "support/png.h"
+#include "support/testfiles.h"
 #include "support/fakehttpserver.h"
 
 #include <sys/stat.h>
@@ -483,6 +490,129 @@ TEST(httpReportsAnUnreachableServer)
     const HttpResponse response = fetch(client, request);
     EQUAL(response.status, 0);
     EQUAL(response.error, "Connection refused");
+}
+
+TEST(numbersSortByTheirValue)
+{
+    CHECK(Text::compareNaturally("Tome 2", "tome 10") < 0);
+    CHECK(Text::compareNaturally("Tome 10", "Tome 9") > 0);
+    EQUAL(Text::compareNaturally("page 003", "PAGE 003"), 0);
+}
+
+TEST(databaseKeepsTypes)
+{
+    const Files::TemporaryFolder folder;
+    const std::string path = folder.filePath("a.sqlite");
+    Database database;
+    CHECK(!database.open(path, Database::Mode::ReadWrite));
+    CHECK_WITH(database.open(path, Database::Mode::Create), database.lastError());
+    CHECK(database.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v); CREATE TABLE u (v)"));
+    const std::vector<SqlValue> values{std::monostate(), std::int64_t(1) << 40, 1.5, std::string("it's"), SqlBlob{std::string("a\0b", 3)}};
+    Query insert(database, "INSERT INTO t (v) VALUES (?)");
+    for (const SqlValue &value : values) {
+        CHECK(insert.bind(value).run());
+        insert.reset();
+    }
+    EQUAL(database.lastInsertedId(), 5);
+
+    Query query(database, "SELECT v FROM t ORDER BY id");
+    for (const SqlValue &value : values) {
+        CHECK(query.next());
+        CHECK(query.value(0) == value);
+    }
+    CHECK(!query.next());
+    CHECK(!query.failed());
+
+    Query wrong(database, "SELECT nothing FROM t");
+    CHECK(!wrong.next());
+    CHECK(wrong.failed());
+    CHECK(!database.lastError().empty());
+}
+
+TEST(databaseRollsBack)
+{
+    const Files::TemporaryFolder folder;
+    const std::string path = folder.filePath("a.sqlite");
+    Database database;
+    CHECK(database.open(path, Database::Mode::Create));
+    CHECK(database.execute("CREATE TABLE t (v)"));
+    CHECK(database.begin());
+    CHECK(database.execute("INSERT INTO t VALUES (1)"));
+    CHECK(database.rollback());
+    CHECK(database.begin());
+    CHECK(database.execute("INSERT INTO t VALUES (2)"));
+    CHECK(database.commit());
+    database.close();
+    EQUAL(selected(path, "SELECT group_concat(v) FROM t"), "2");
+
+    Database reader;
+    CHECK(reader.open(path, Database::Mode::ReadOnly));
+    CHECK(!reader.execute("DELETE FROM t"));
+}
+
+TEST(archivesKeepTheirFiles)
+{
+    const Files::TemporaryFolder folder;
+    const std::string path = folder.filePath("a.zip");
+    const std::string large(300000, 'x');
+    ZipWriter writer(path);
+    writer.add("mimetype", "application/epub+zip", false);
+    writer.add("dossier/\u00e9t\u00e9.txt", large);
+    CHECK(writer.close());
+    // The media type of an EPUB is read at a fixed place, without unpacking.
+    EQUAL(readFile(path).substr(30, 28), "mimetypeapplication/epub+zip");
+    CHECK(Files::size(path) < 5000);
+
+    const ZipReader reader(path);
+    CHECK(reader.isValid());
+    EQUAL(reader.files(), StringList({"mimetype", "dossier/\u00e9t\u00e9.txt"}));
+    CHECK(reader.read("dossier/\u00e9t\u00e9.txt") == large);
+    CHECK(!reader.read("missing"));
+
+    writeFile(path, "not an archive");
+    CHECK(!ZipReader(path).isValid());
+}
+
+TEST(xmlIsReadWithoutItsSurroundings)
+{
+    const std::vector<XmlElement> elements = readXml("<a xmlns:o=\"urn:o\"><o:b o:c=\"1 &amp; 2\">x<i>y</i></o:b></a>");
+    EQUAL(elements.size(), 3);
+    EQUAL(elements.at(1).name, "b");
+    EQUAL(elements.at(1).attribute("o:c"), "1 & 2");
+    EQUAL(elements.at(1).text, "xy");
+    EQUAL(elements.at(1).attribute("none"), std::string());
+
+    // Neither files of the machine nor entities that grow without end.
+    const Files::TemporaryFolder folder;
+    writeFile(folder.filePath("secret"), "SECRET");
+    for (const XmlElement &element :
+         readXml("<!DOCTYPE a [<!ENTITY e SYSTEM \"file://" + folder.filePath("secret") + "\">]><a>&e;</a>")) {
+        CHECK(!Text::contains(element.text, "SECRET"));
+    }
+
+    CHECK(!readXml("<a><b>one</b><c").empty());
+    EQUAL(escapedXml("<\"&\">"), "&lt;&quot;&amp;&quot;&gt;");
+    EQUAL(textOfHtml("<p>One  <b>two</b></p><p>three &amp; four</p>"), "One two\nthree & four");
+}
+
+TEST(imagesAreDecodedAndScaled)
+{
+    const Image image = Image::decode(png(Red, 40, 60));
+    EQUAL(image.width, 40);
+    EQUAL(image.height, 60);
+    CHECK(shows(image, Red));
+    const Image small = image.scaledToHeight(30);
+    EQUAL(small.width, 20);
+    EQUAL(small.height, 30);
+    CHECK(shows(small, Red));
+    EQUAL(small.scaledToHeight(100).height, 30);
+    const std::string jpeg = small.toJpeg(90);
+    CHECK(jpeg.starts_with("\xff\xd8"));
+    CHECK(shows(Image::decode(jpeg), Red));
+
+    CHECK(Image::decode("not a picture").isEmpty());
+    CHECK(Image::decode(png(Red).substr(0, 40)).isEmpty());
+    CHECK(Image::decode(std::string()).isEmpty());
 }
 
 TEST_MAIN

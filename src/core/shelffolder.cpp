@@ -1,56 +1,55 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelffolder.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QSaveFile>
-#include <QStandardPaths>
+#include <string>
+#include <vector>
 
 #include <algorithm>
 
 namespace Kobold::ShelfFolder
 {
 
-QString defaultParent()
+std::string defaultParent()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return Files::documentsFolder();
 }
 
-std::optional<Shelf> createLibrary(ShelfDatabase *database, const QString &parent, QString *errorString)
+std::optional<Shelf> createLibrary(ShelfDatabase *database, const std::string &parent, std::string *errorString)
 {
-    const QString baseName = i18nc("@info folder and shelf name", "Kobold Library");
-    QString name = baseName;
-    QDir folder(QDir(parent).filePath(name));
+    const std::string baseName = i18nc("@info folder and shelf name", "Kobold Library");
+    std::string name = baseName;
+    std::string folder = Files::joined(parent, name);
+    const auto isTaken = [](const std::string &path) {
+        return Files::exists(path) && !Files::entries(path, {.files = true, .folders = true, .hidden = true}).empty();
+    };
     // An empty folder of that name is taken as it is; another one gets a number.
-    for (int number = 2; folder.exists() && !folder.isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot); ++number) {
-        name = QStringLiteral("%1 %2").arg(baseName).arg(number);
-        folder.setPath(QDir(parent).filePath(name));
+    for (int number = 2; isTaken(folder); ++number) {
+        name = formatted("%1 %2", baseName, number);
+        folder = Files::joined(parent, name);
     }
-    if (!QDir().mkpath(folder.path())) {
-        *errorString = i18n("cannot create %1", folder.path());
+    if (!Files::createFolders(folder)) {
+        *errorString = i18n("cannot create %1", folder);
         return std::nullopt;
     }
 
-    // Dolphin and the file dialogs read the folder's icon here.
-    QSaveFile directory(folder.filePath(QStringLiteral(".directory")));
-    if (directory.open(QIODevice::WriteOnly)) {
-        directory.write("[Desktop Entry]\nIcon=" + QByteArray(IconName.data(), IconName.size()) + "\n");
-        directory.commit();
-    }
+    // Dolphin and the KDE file dialogs read the folder's icon here.
+    Files::writeAtomically(Files::joined(folder, ".directory"), "[Desktop Entry]\nIcon=" + std::string(IconName) + "\n");
 
-    const QList<Shelf> shelves = database->shelves();
-    const auto taken = [&shelves](const QString &candidate) {
+    const std::vector<Shelf> shelves = database->shelves();
+    const auto taken = [&shelves](const std::string &candidate) {
         return std::any_of(shelves.cbegin(), shelves.cend(), [&candidate](const Shelf &shelf) {
-            return shelf.name.compare(candidate, Qt::CaseInsensitive) == 0;
+            return Text::compareIgnoringCase(shelf.name, candidate) == 0;
         });
     };
-    QString shelfName = name;
+    std::string shelfName = name;
     for (int number = 2; taken(shelfName); ++number) {
-        shelfName = QStringLiteral("%1 %2").arg(baseName).arg(number);
+        shelfName = formatted("%1 %2", baseName, number);
     }
-    return database->addShelf(shelfName, folder.path(), errorString);
+    return database->addShelf(shelfName, folder, errorString);
 }
 
 } // namespace Kobold::ShelfFolder

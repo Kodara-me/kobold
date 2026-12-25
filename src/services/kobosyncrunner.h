@@ -3,21 +3,24 @@
 #pragma once
 
 #include "kobotarget.h"
+#include "base/eventloop.h"
+#include "base/text.h"
+#include "base/url.h"
+
+#include <string>
+#include <vector>
 #include "komgaclient.h"
 #include "runner.h"
 
-#include <QObject>
-#include <QString>
-#include <QUrl>
-
 #include <functional>
+#include <memory>
 #include <optional>
 
-class QNetworkAccessManager;
 
 namespace Kobold
 {
 class ApiKeyStore;
+class HttpClient;
 class Settings;
 
 // State of the Komga Kobo sync endpoint on a Kobo (SPEC-KOBO-SYNC.md §6).
@@ -37,10 +40,10 @@ enum class KoboSyncState {
 struct KoboSyncStatus {
     KoboSyncState state = KoboSyncState::NotInstalled;
     // api_endpoint on the Kobo with the key masked, empty when unknown or absent.
-    QString endpoint;
+    std::string endpoint;
     // The message of SPEC-KOBO-SYNC.md §6, empty when there is nothing to report.
-    QString message;
-    QString keyId;
+    std::string message;
+    std::string keyId;
 
     // A problem the user should fix (Reinstall or Change Key).
     bool needsAction() const;
@@ -49,18 +52,16 @@ struct KoboSyncStatus {
 };
 
 // <Komga URL>/kobo/<key> (SPEC-KOBO-SYNC.md §5.1).
-QString koboSyncEndpoint(const QUrl &komgaUrl, const QString &key);
+std::string koboSyncEndpoint(const Url &komgaUrl, const std::string &key);
 // The endpoint with its key replaced by ****.
-QString maskKoboSyncEndpoint(const QString &endpoint);
+std::string maskKoboSyncEndpoint(const std::string &endpoint);
 // State from the file alone: Ok, Missing or Different.
-KoboSyncState koboSyncFileState(const std::optional<QString> &current, const QString &expected);
+KoboSyncState koboSyncFileState(const std::optional<std::string> &current, const std::string &expected);
 
 // `kobold kobo-sync status|install|uninstall|reinstall|set-key|reset` and the same actions
 // in the application (SPEC-KOBO-SYNC.md §4–§7).
 class KoboSyncRunner : public Runner
 {
-    Q_OBJECT
-
 public:
     enum class Action {
         Status,
@@ -80,11 +81,11 @@ public:
         Action action = Action::Status;
         bool dryRun = false;
         // Empty: detect the Kobo.
-        QString devicePath;
+        std::string devicePath;
         // --kobo: name or serial number.
-        QString kobo;
+        std::string kobo;
         // A key given by the user (install --key-from-stdin, set-key).
-        QString pastedKey;
+        std::string pastedKey;
         // set-key --create
         bool createKey = false;
         // set-key --delete-old
@@ -94,10 +95,11 @@ public:
     };
 
     // Creates the keychain store of a Kobo's sync key; tests replace it.
-    using KeyStoreFactory = std::function<ApiKeyStore *(const QString &serial, QObject *parent)>;
+    using KeyStoreFactory = std::function<std::unique_ptr<ApiKeyStore>(const std::string &serial)>;
 
-    KoboSyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent = nullptr);
+    KoboSyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient);
 
+    ~KoboSyncRunner();
     void setKeyStoreFactory(KeyStoreFactory factory);
 
     // Emits finished() exactly once, possibly after credentialsNeeded().
@@ -105,7 +107,7 @@ public:
 
     // After credentialsNeeded(): creates the key with HTTP basic authentication. The
     // password is used for that one request and not kept.
-    void provideCredentials(const QString &email, const QString &password);
+    void provideCredentials(const std::string &email, const std::string &password);
     void cancelCredentials();
 
     // The status found by the last Status run.
@@ -113,9 +115,9 @@ public:
     // The Kobo the last run worked on.
     KnownKobo kobo() const;
 
-Q_SIGNALS:
+    // Signals.
     // Komga refused to create a key with the API key: ask for the email and password.
-    void credentialsNeeded();
+    Signal<> credentialsNeeded;
 
 private:
     void runStatus();
@@ -129,37 +131,41 @@ private:
     // Reads the conf of the connected Kobo into m_conf; fails the run when it cannot.
     bool readConf();
     // Writes api_endpoint=value (or prints it in a dry run).
-    bool writeEndpoint(const QString &value);
+    bool writeEndpoint(const std::string &value);
     // The Kobo's key from the keychain; std::nullopt (and the run failed) on keychain error.
-    void readKoboKey(std::function<void(const std::optional<QString> &key)> callback);
+    void readKoboKey(std::function<void(const std::optional<std::string> &key)> callback);
     // A new key: the pasted one (checked) or a created one. Stores it with its id.
-    void obtainNewKey(std::function<void(const QString &key)> callback);
-    void verifyPastedKey(std::function<void(const QString &key)> callback);
-    void createKey(std::function<void(const QString &key)> callback);
+    void obtainNewKey(std::function<void(const std::string &key)> callback);
+    void verifyPastedKey(std::function<void(const std::string &key)> callback);
+    void createKey(std::function<void(const std::string &key)> callback);
     void requestKey(KomgaClient *client, int attempt, bool withCredentials);
-    void storeKey(const QString &key, const QString &keyId, std::function<void()> callback);
+    void storeKey(const std::string &key, const std::string &keyId, std::function<void()> callback);
     void withMainClient(std::function<void(KomgaClient *client)> callback);
+    // Lives as long as the runner, or until release().
     KomgaClient *newClient();
+    // Destroys a client, and the credentials it holds, on the next turn of the loop.
+    void release(KomgaClient *client);
     ApiKeyStore *koboKeyStore();
 
     void finish(int exitCode);
-    void fail(int exitCode, const QString &message);
+    void fail(int exitCode, const std::string &message);
 
     Settings *m_settings;
     ApiKeyStore *m_apiKeyStore;
-    QNetworkAccessManager *m_network;
+    HttpClient *m_httpClient;
     KeyStoreFactory m_keyStoreFactory;
     // Store of the current Kobo's key, created on first use in a run.
-    ApiKeyStore *m_koboKeyStore = nullptr;
+    std::unique_ptr<ApiKeyStore> m_koboKeyStore;
+    std::vector<std::shared_ptr<KomgaClient>> m_clients;
     Options m_options;
     KoboTarget m_target;
-    QByteArray m_conf;
+    std::string m_conf;
     KoboSyncStatus m_status;
     bool m_finished = false;
 
     // Pending key creation, while credentials are asked.
-    std::function<void(const QString &key)> m_keyCallback;
-    QString m_keyComment;
+    std::function<void(const std::string &key)> m_keyCallback;
+    std::string m_keyComment;
 };
 
 } // namespace Kobold

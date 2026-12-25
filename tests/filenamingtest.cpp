@@ -1,113 +1,116 @@
 // SPDX-License-Identifier: MIT
 
 #include "filenaming.h"
-#include "testbooks.h"
+#include "support/check.h"
 
-#include <QTest>
+#include <string>
+#include "testbooks.h"
 
 using namespace Kobold;
 using namespace Kobold::Testing;
 
-class FileNamingTest : public QObject
+static std::string repeated(const std::string &text, int times)
 {
-    Q_OBJECT
-
-private Q_SLOTS:
-    void primaryAuthorPrefersWriter()
-    {
-        KomgaBook book = makeBook(QStringLiteral("A"), QString(), QStringLiteral("T"));
-        book.authors = {{QStringLiteral("Penciller Person"), QStringLiteral("penciller")}, {QStringLiteral("Writer Person"), QStringLiteral("writer")}};
-        QCOMPARE(FileNaming::primaryAuthor(book), QStringLiteral("Writer Person"));
-
-        book.authors = {{QStringLiteral("Penciller Person"), QStringLiteral("penciller")}};
-        QCOMPARE(FileNaming::primaryAuthor(book), QStringLiteral("Penciller Person"));
-
-        book.authors.clear();
-        QCOMPARE(FileNaming::primaryAuthor(book), QStringLiteral("Series"));
+    std::string result;
+    for (int i = 0; i < times; ++i) {
+        result += text;
     }
+    return result;
+}
 
-    void sanitize_data()
-    {
-        QTest::addColumn<QString>("input");
-        QTest::addColumn<QString>("expected");
-        QTest::newRow("plain") << QStringLiteral("Le Guin") << QStringLiteral("Le Guin");
-        QTest::newRow("forbidden") << QStringLiteral("a/b\\c:d*e?f\"g<h>i|j") << QStringLiteral("a_b_c_d_e_f_g_h_i_j");
-        QTest::newRow("control") << QStringLiteral("a\tb\nc") << QStringLiteral("a_b_c");
-        QTest::newRow("trim") << QStringLiteral(" ..Title.. ") << QStringLiteral("Title");
-        QTest::newRow("empty") << QString() << QStringLiteral("_");
-        QTest::newRow("only dots") << QStringLiteral("...") << QStringLiteral("_");
-        QTest::newRow("unicode kept") << QStringLiteral("Élise — 東京") << QStringLiteral("Élise — 東京");
+TEST(primaryAuthorPrefersWriter)
+{
+    KomgaBook book = makeBook("A", std::string(), "T");
+    book.authors = {{"Penciller Person", "penciller"}, {"Writer Person", "writer"}};
+    EQUAL(FileNaming::primaryAuthor(book), "Writer Person");
+
+    book.authors = {{"Penciller Person", "penciller"}};
+    EQUAL(FileNaming::primaryAuthor(book), "Penciller Person");
+
+    book.authors.clear();
+    EQUAL(FileNaming::primaryAuthor(book), "Series");
+}
+
+TEST(sanitize)
+{
+    const struct {
+        const char *label;
+        std::string input;
+        std::string expected;
+    } rows[] = {
+        {"plain", "Le Guin", "Le Guin"},
+        {"forbidden", "a/b\\c:d*e?f\"g<h>i|j", "a_b_c_d_e_f_g_h_i_j"},
+        {"control", "a\tb\nc", "a_b_c"},
+        {"trim", " ..Title.. ", "Title"},
+        {"empty", std::string(), "_"},
+        {"only dots", "...", "_"},
+        {"unicode kept", "Élise — 東京", "Élise — 東京"},
+    };
+    for (const auto &[label, input, expected] : rows) {
+        currentCase() = label;
+        EQUAL(FileNaming::sanitize(input), expected);
     }
+}
 
-    void sanitize()
-    {
-        QFETCH(QString, input);
-        QFETCH(QString, expected);
-        QCOMPARE(FileNaming::sanitize(input), expected);
+TEST(extensions)
+{
+    EQUAL(FileNaming::extensionFor("application/epub+zip"), "kepub.epub");
+    EQUAL(FileNaming::extensionFor("application/pdf"), "pdf");
+    EQUAL(FileNaming::extensionFor("application/zip"), "kepub.epub");
+    CHECK(FileNaming::extensionFor("application/x-mobipocket-ebook").empty());
+}
+
+TEST(truncateUtf8DoesNotSplitCharacters)
+{
+    const std::string text = "aé東😀";
+    EQUAL(FileNaming::truncateUtf8(text, 100), text);
+    EQUAL(FileNaming::truncateUtf8(text, 1), "a");
+    EQUAL(FileNaming::truncateUtf8(text, 2), "a");
+    EQUAL(FileNaming::truncateUtf8(text, 3), "aé");
+    EQUAL(FileNaming::truncateUtf8(text, 6), "aé東");
+    EQUAL(FileNaming::truncateUtf8(text, 9), "aé東");
+    EQUAL(FileNaming::truncateUtf8(text, 10), text);
+}
+
+TEST(candidates)
+{
+    const KomgaBook book = makeBook("0ABCDEFGH", "Ursula K. Le Guin", "The Dispossessed");
+    EQUAL(FileNaming::candidateFileNames(book),
+             StringList({"Ursula K. Le Guin - The Dispossessed.kepub.epub",
+                          "Ursula K. Le Guin - The Dispossessed [0ABCDE].kepub.epub",
+                          "Ursula K. Le Guin - The Dispossessed [0ABCDEFGH].kepub.epub"}));
+}
+
+TEST(pdfKeepsPdfExtension)
+{
+    const KomgaBook book = makeBook("P", "A", "T", "application/pdf");
+    EQUAL(FileNaming::candidateFileNames(book).front(), "A - T.pdf");
+}
+
+TEST(unsupportedHasNoCandidates)
+{
+    const KomgaBook book = makeBook("C", "A", "T", "application/x-mobipocket-ebook");
+    CHECK(FileNaming::candidateFileNames(book).empty());
+}
+
+TEST(titleFallsBackToNameThenId)
+{
+    KomgaBook book = makeBook("ID", "A", std::string());
+    book.name = "file-name";
+    EQUAL(FileNaming::candidateFileNames(book).front(), "A - file-name.kepub.epub");
+    book.name.clear();
+    EQUAL(FileNaming::candidateFileNames(book).front(), "A - ID.kepub.epub");
+}
+
+TEST(longNamesAreTruncated)
+{
+    const KomgaBook book = makeBook("0ABCDEFGH", "Auteur", repeated("\u00e9", 300));
+    const StringList names = FileNaming::candidateFileNames(book);
+    for (const std::string &name : names) {
+        CHECK_WITH(name.size() <= FileNaming::MaxFileNameBytes, name);
+        CHECK(name.ends_with(".kepub.epub"));
     }
+    CHECK(names.at(1).ends_with(" [0ABCDE].kepub.epub"));
+}
 
-    void extensions()
-    {
-        QCOMPARE(FileNaming::extensionFor(QStringLiteral("application/epub+zip")), QStringLiteral("kepub.epub"));
-        QCOMPARE(FileNaming::extensionFor(QStringLiteral("application/pdf")), QStringLiteral("pdf"));
-        QCOMPARE(FileNaming::extensionFor(QStringLiteral("application/zip")), QStringLiteral("kepub.epub"));
-        QVERIFY(FileNaming::extensionFor(QStringLiteral("application/x-mobipocket-ebook")).isEmpty());
-    }
-
-    void truncateUtf8DoesNotSplitCharacters()
-    {
-        const QString text = QStringLiteral("aé東😀");
-        QCOMPARE(FileNaming::truncateUtf8(text, 100), text);
-        QCOMPARE(FileNaming::truncateUtf8(text, 1), QStringLiteral("a"));
-        QCOMPARE(FileNaming::truncateUtf8(text, 2), QStringLiteral("a"));
-        QCOMPARE(FileNaming::truncateUtf8(text, 3), QStringLiteral("aé"));
-        QCOMPARE(FileNaming::truncateUtf8(text, 6), QStringLiteral("aé東"));
-        QCOMPARE(FileNaming::truncateUtf8(text, 9), QStringLiteral("aé東"));
-        QCOMPARE(FileNaming::truncateUtf8(text, 10), text);
-    }
-
-    void candidates()
-    {
-        const KomgaBook book = makeBook(QStringLiteral("0ABCDEFGH"), QStringLiteral("Ursula K. Le Guin"), QStringLiteral("The Dispossessed"));
-        QCOMPARE(FileNaming::candidateFileNames(book),
-                 QStringList({QStringLiteral("Ursula K. Le Guin - The Dispossessed.kepub.epub"),
-                              QStringLiteral("Ursula K. Le Guin - The Dispossessed [0ABCDE].kepub.epub"),
-                              QStringLiteral("Ursula K. Le Guin - The Dispossessed [0ABCDEFGH].kepub.epub")}));
-    }
-
-    void pdfKeepsPdfExtension()
-    {
-        const KomgaBook book = makeBook(QStringLiteral("P"), QStringLiteral("A"), QStringLiteral("T"), QStringLiteral("application/pdf"));
-        QCOMPARE(FileNaming::candidateFileNames(book).first(), QStringLiteral("A - T.pdf"));
-    }
-
-    void unsupportedHasNoCandidates()
-    {
-        const KomgaBook book = makeBook(QStringLiteral("C"), QStringLiteral("A"), QStringLiteral("T"), QStringLiteral("application/x-mobipocket-ebook"));
-        QVERIFY(FileNaming::candidateFileNames(book).isEmpty());
-    }
-
-    void titleFallsBackToNameThenId()
-    {
-        KomgaBook book = makeBook(QStringLiteral("ID"), QStringLiteral("A"), QString());
-        book.name = QStringLiteral("file-name");
-        QCOMPARE(FileNaming::candidateFileNames(book).first(), QStringLiteral("A - file-name.kepub.epub"));
-        book.name.clear();
-        QCOMPARE(FileNaming::candidateFileNames(book).first(), QStringLiteral("A - ID.kepub.epub"));
-    }
-
-    void longNamesAreTruncated()
-    {
-        const KomgaBook book = makeBook(QStringLiteral("0ABCDEFGH"), QStringLiteral("Auteur"), QString(300, QChar(0x00e9)));
-        const QStringList names = FileNaming::candidateFileNames(book);
-        for (const QString &name : names) {
-            QVERIFY2(name.toUtf8().size() <= FileNaming::MaxFileNameBytes, qPrintable(name));
-            QVERIFY(name.endsWith(QLatin1String(".kepub.epub")));
-        }
-        QVERIFY(names.at(1).endsWith(QLatin1String(" [0ABCDE].kepub.epub")));
-    }
-};
-
-QTEST_GUILESS_MAIN(FileNamingTest)
-
-#include "filenamingtest.moc"
+TEST_MAIN

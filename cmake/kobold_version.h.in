@@ -1,4 +1,4 @@
-// Version header for builds without extra-cmake-modules, with the names ecm_setup_version gives.
+// The version of the project, from CMakeLists.txt.
 #pragma once
 
 #define KOBOLD_VERSION_STRING "@PROJECT_VERSION@"

@@ -3,20 +3,24 @@
 #pragma once
 
 #include "runner.h"
+#include "base/eventloop.h"
+#include "base/text.h"
 
-#include <QObject>
-#include <QString>
+#include <memory>
+#include <string>
 
 #include "comicsetup.h"
 
-class QNetworkAccessManager;
 
 namespace Kobold
 {
 class ApiKeyStore;
+class HttpClient;
+class ComicConverter;
 class Converter;
 class KomgaClient;
 class Settings;
+class SyncExecutor;
 }
 
 namespace Kobold
@@ -27,15 +31,15 @@ namespace Kobold
 // pending sync plan.
 class DiagnosticsRunner : public Runner
 {
-    Q_OBJECT
-
 public:
     enum class Mode {
         Doctor,
         Status,
     };
 
-    DiagnosticsRunner(Mode mode, Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent = nullptr);
+    DiagnosticsRunner(Mode mode, Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient);
+
+    ~DiagnosticsRunner();
 
     // Emits finished() exactly once.
     // The parental PIN was given: name adult series (SPEC-PARENTAL.md §4).
@@ -44,11 +48,11 @@ public:
         m_unlocked = unlocked;
     }
 
-    void run(const QString &devicePath, const QString &kobo = QString());
+    void run(const std::string &devicePath, const std::string &kobo = std::string());
 
-Q_SIGNALS:
+    // Signals.
     // Each check as it completes; level: 0 ok, 1 warning, 2 error.
-    void check(int level, const QString &message, const QString &hint);
+    Signal<int, const std::string &, const std::string &> check;
 
 private:
     enum class Level {
@@ -57,30 +61,34 @@ private:
         Error,
     };
 
-    void report(Level level, const QString &message, const QString &hint = QString(), int exitCode = 0);
+    void report(Level level, const std::string &message, const std::string &hint = std::string(), int exitCode = 0);
     void checkConverter();
     void checkSqlite();
     void checkKeychain();
-    void checkKomga(const QString &apiKey);
+    void checkKomga(const std::string &apiKey);
     void checkDevice();
     void checkComics();
     void finishChecks();
     void reportStatus();
-    void reportDevicePlan(const QStringList &selection);
+    void reportDevicePlan(const StringList &selection);
     void done();
 
     Mode m_mode;
     Settings *m_settings;
     bool m_unlocked = false;
     ApiKeyStore *m_apiKeyStore;
-    QNetworkAccessManager *m_network;
-    Converter *m_converter = nullptr;
-    KomgaClient *m_client = nullptr;
-    QString m_devicePath;
-    QString m_kobo;
-    QString m_deviceRoot;
+    HttpClient *m_httpClient;
+    std::unique_ptr<Converter> m_converter;
+    std::unique_ptr<ComicConverter> m_comicConverter;
+    std::unique_ptr<KomgaClient> m_client;
+    std::unique_ptr<SyncExecutor> m_executor;
+    std::string m_devicePath;
+    std::string m_kobo;
+    std::string m_deviceRoot;
     ComicSetup m_comics;
     int m_exitCode = 0;
+    // Komga refused the key or did not answer: only the local checks go on.
+    bool m_komgaFailed = false;
 };
 
 } // namespace Kobold

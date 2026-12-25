@@ -6,7 +6,7 @@ exit code 0
 files on KOBOeReader:
   .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
   .kobo/version: 83 bytes, 69f83075a115
-  .kobold/hidden.json: 45 bytes, 0ae930d53301
+  .kobold/hidden.json: JSON {"entries": [], "version": 1}
 library:
   0KOMGABOOK001 | Lanterns 1 | None | None | None | None | true | 2 | 100 | 2026-10-17T10:00:00Z | 0 | 11111111-1111-4111-8111-111111111111
 

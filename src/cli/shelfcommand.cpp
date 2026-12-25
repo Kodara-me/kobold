@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfcommand.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
+#include <vector>
 
 #include "apikeystore.h"
+#include "commandline.h"
 #include "console.h"
 #include "metadatalookup.h"
 #include "shelfcovers.h"
@@ -14,33 +23,26 @@
 #include "shelflibrary.h"
 #include "shelfscanner.h"
 
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QEventLoop>
-#include <QFileInfo>
-#include <QLocale>
-#include <QTimer>
 
 namespace Kobold::Cli
 {
 
 namespace
 {
-const QString Usage = QStringLiteral(
+const std::string Usage =
     "usage: kobold shelf add <name> <folder> | remove <shelf> | rename <shelf> <new name> | scan [<shelf>] | list | series [<shelf>] | books <series> | "
     "show <book or series> | edit <book or series>... --set <field>=<value> --unset <field> | lookup <book or series> [--pick <n>] [--fields <f,...>] | "
-    "export <file> | import <file> | create-library [<parent folder>] | set-comicvine-key");
+    "export <file> | import <file> | create-library [<parent folder>] | set-comicvine-key";
 
 // Fields several books can share in one edit (SPEC-SHELF.md §4.4).
-const QStringList SharedFields{QStringLiteral("series"),
-                               QStringLiteral("authors"),
-                               QStringLiteral("genres"),
-                               QStringLiteral("tags"),
-                               QStringLiteral("ageRating"),
-                               QStringLiteral("publisher"),
-                               QStringLiteral("language"),
-                               QStringLiteral("readingDirection")};
+const StringList SharedFields{"series",
+                               "authors",
+                               "genres",
+                               "tags",
+                               "ageRating",
+                               "publisher",
+                               "language",
+                               "readingDirection"};
 
 // What an id names: a book, or a series with its key (a one-shot is its book).
 struct Target {
@@ -53,7 +55,7 @@ struct Target {
     }
 };
 
-Target resolve(const ShelfLibrary &library, const QString &id)
+Target resolve(const ShelfLibrary &library, const std::string &id)
 {
     Target target;
     if (const auto found = library.findBook(id)) {
@@ -61,72 +63,71 @@ Target resolve(const ShelfLibrary &library, const QString &id)
         target.book = found->second;
     } else if (const auto series = library.findSeries(id)) {
         target.series = series;
-        if (series->key.isEmpty() && !series->books.isEmpty()) {
-            target.book = series->books.first();
+        if (series->key.empty() && !series->books.empty()) {
+            target.book = series->books.front();
         }
     }
     return target;
 }
 
-QString sourceLabel(const QString &source)
+std::string sourceLabel(const std::string &source)
 {
-    if (source == QLatin1String("manual")) {
+    if (source == "manual") {
         return i18nc("@info value source", "manual");
     }
-    if (source == QLatin1String("online")) {
+    if (source == "online") {
         return i18nc("@info value source", "online");
     }
-    if (source == QLatin1String("embedded")) {
+    if (source == "embedded") {
         return i18nc("@info value source", "file");
     }
-    if (source == QLatin1String("names")) {
+    if (source == "names") {
         return i18nc("@info value source", "file name");
     }
-    if (source == QLatin1String("books")) {
+    if (source == "books") {
         return i18nc("@info value source", "its books");
     }
     return {};
 }
 
-QString seriesValue(const ShelfLibrary &library, const ShelfSeries &series, const QString &field)
+std::string seriesValue(const ShelfLibrary &library, const ShelfSeries &series, const std::string &field)
 {
-    const QString edited = ShelfMetadata::fieldText(series.edits, field);
-    if (!edited.isEmpty()) {
+    const std::string edited = ShelfMetadata::fieldText(series.edits, field);
+    if (!edited.empty()) {
         return edited;
     }
     const KomgaSeries komga = library.toKomgaSeries(series);
-    if (field == QLatin1String("name")) {
+    if (field == "name") {
         return series.name;
     }
-    if (field == QLatin1String("genres")) {
-        return komga.genres.join(QLatin1String(", "));
+    if (field == "genres") {
+        return Text::join(komga.genres, ", ");
     }
-    if (field == QLatin1String("ageRating")) {
-        return komga.ageRating >= 0 ? QString::number(komga.ageRating) : QString();
+    if (field == "ageRating") {
+        return komga.ageRating >= 0 ? std::to_string(komga.ageRating) : std::string();
     }
-    if (field == QLatin1String("readingDirection")) {
-        return komga.readingDirection == QLatin1String("RIGHT_TO_LEFT") ? QStringLiteral("rtl") : QString();
+    if (field == "readingDirection") {
+        return komga.readingDirection == "RIGHT_TO_LEFT" ? "rtl" : std::string();
     }
     return {};
 }
 
-QString seriesSource(const ShelfDatabase &database, const ShelfSeries &series, const QString &field)
+std::string seriesSource(const ShelfDatabase &database, const ShelfSeries &series, const std::string &field)
 {
     const SeriesEdit edit = database.seriesEdit(series.shelfId, series.key);
     if (ShelfMetadata::hasField(edit.manual, field)) {
-        return QStringLiteral("manual");
+        return "manual";
     }
     if (ShelfMetadata::hasField(edit.online, field)) {
-        return QStringLiteral("online");
+        return "online";
     }
-    return QStringLiteral("books");
+    return "books";
 }
 
-void printField(const QString &field, const QString &value, const QString &source)
+void printField(const std::string &field, const std::string &value, const std::string &source)
 {
-    const QString text = value.size() > 100 ? value.left(97) + QStringLiteral("…") : value;
-    printLine(QStringLiteral("  %1 %2%3").arg(QString(field + QLatin1Char(':')).leftJustified(18), text.isEmpty() ? QStringLiteral("-") : text,
-                                              source.isEmpty() || value.isEmpty() ? QString() : QStringLiteral("  [%1]").arg(sourceLabel(source))));
+    const std::string text = Text::length(value) > 100 ? Text::left(value, 97) + "…" : value;
+    printLine(formatted("  %1 %2%3", Text::padded(std::string(field + ':'), 18), text.empty() ? "-" : text, source.empty() || value.empty() ? std::string() : formatted("  [%1]", sourceLabel(source))));
 }
 
 int show(const ShelfDatabase &database, const ShelfLibrary &library, const Target &target)
@@ -134,37 +135,37 @@ int show(const ShelfDatabase &database, const ShelfLibrary &library, const Targe
     if (target.book) {
         const ShelfBook &book = *target.book;
         const auto shelf = database.shelf(book.shelfId);
-        printLine(i18n("File: %1", QDir(shelf ? shelf->path : QString()).filePath(book.path)));
+        printLine(i18n("File: %1", Files::joined(shelf ? shelf->path : std::string(), book.path)));
         const BookMetadata metadata = book.effective();
-        for (const QString &field : ShelfMetadata::bookFields()) {
+        for (const std::string &field : ShelfMetadata::bookFields()) {
             printField(field, ShelfMetadata::fieldText(metadata, field), book.sourceOf(field));
         }
         return Success;
     }
     const ShelfSeries &series = *target.series;
     printLine(i18np("Series %2: 1 book", "Series %2: %1 books", series.books.size(), series.id));
-    for (const QString &field : ShelfMetadata::seriesFields()) {
+    for (const std::string &field : ShelfMetadata::seriesFields()) {
         printField(field, seriesValue(library, series, field), seriesSource(database, series, field));
     }
     return Success;
 }
 
-int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const QStringList &ids, const ShelfCommandOptions &options)
+int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const StringList &ids, const ShelfCommandOptions &options)
 {
-    if (ids.isEmpty() || (options.sets.isEmpty() && options.unsets.isEmpty())) {
+    if (ids.empty() || (options.sets.empty() && options.unsets.empty())) {
         printError(i18n("usage: kobold shelf edit <book or series>... --set <field>=<value> --unset <field>"));
         return UsageError;
     }
-    QList<Target> targets;
-    for (const QString &id : ids) {
+    std::vector<Target> targets;
+    for (const std::string &id : ids) {
         const Target target = resolve(library, id);
         if (!target.series) {
             printError(i18n("no book or series %1 (see kobold shelf series and books)", id));
             return UsageError;
         }
-        targets.append(target);
+        targets.push_back(target);
     }
-    const bool series = targets.first().isSeries();
+    const bool series = targets.front().isSeries();
     if (series && targets.size() > 1) {
         printError(i18n("edit one series at a time"));
         return UsageError;
@@ -175,16 +176,16 @@ int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const QStr
         printError(i18n("edit either books or one series"));
         return UsageError;
     }
-    const QStringList allowed = series ? ShelfMetadata::seriesFields() : targets.size() > 1 ? SharedFields : ShelfMetadata::bookFields();
+    const StringList allowed = series ? ShelfMetadata::seriesFields() : targets.size() > 1 ? SharedFields : ShelfMetadata::bookFields();
 
     BookMetadata bookValues;
     SeriesMetadata seriesValues;
-    QStringList fields;
-    for (const QString &set : options.sets) {
-        const QString field = set.section(QLatin1Char('='), 0, 0).trimmed();
-        const QString value = set.section(QLatin1Char('='), 1);
-        if (!set.contains(QLatin1Char('=')) || !allowed.contains(field)) {
-            printError(i18n("cannot set \"%1\"; the fields are: %2", field, allowed.join(QLatin1String(", "))));
+    StringList fields;
+    for (const std::string &set : options.sets) {
+        const std::string field = Text::trimmed(set.substr(0, set.find('=')));
+        const std::string value = contains(set, '=') ? set.substr(set.find('=') + 1) : std::string();
+        if (!contains(set, '=') || !contains(allowed, field)) {
+            printError(i18n("cannot set \"%1\"; the fields are: %2", field, Text::join(allowed, ", ")));
             return UsageError;
         }
         const bool valid = series ? ShelfMetadata::setFieldText(&seriesValues, field, value) : ShelfMetadata::setFieldText(&bookValues, field, value);
@@ -192,24 +193,24 @@ int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const QStr
             printError(i18n("\"%1\" is not a valid value for %2", value, field));
             return UsageError;
         }
-        fields.append(field);
+        fields.push_back(field);
     }
-    for (const QString &field : options.unsets) {
-        if (!allowed.contains(field)) {
-            printError(i18n("cannot set \"%1\"; the fields are: %2", field, allowed.join(QLatin1String(", "))));
+    for (const std::string &field : options.unsets) {
+        if (!contains(allowed, field)) {
+            printError(i18n("cannot set \"%1\"; the fields are: %2", field, Text::join(allowed, ", ")));
             return UsageError;
         }
     }
 
-    QString error;
+    std::string error;
     bool ok = false;
     if (series) {
-        const ShelfSeries &item = *targets.first().series;
+        const ShelfSeries &item = *targets.front().series;
         ok = ShelfEdits::setSeriesFields(database, item.shelfId, item.key, ShelfEdits::Layer::Manual, seriesValues, fields, options.unsets, &error);
     } else {
-        QList<qint64> bookIds;
-        for (const Target &target : std::as_const(targets)) {
-            bookIds.append(target.book->id);
+        std::vector<std::int64_t> bookIds;
+        for (const Target &target : targets) {
+            bookIds.push_back(target.book->id);
         }
         ok = ShelfEdits::setBookFields(database, bookIds, ShelfEdits::Layer::Manual, bookValues, fields, options.unsets, &error);
     }
@@ -217,7 +218,7 @@ int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const QStr
         printError(error);
         return UsageError;
     }
-    printLine(i18np("Saved for 1 book.", "Saved for %1 books.", series ? targets.first().series->books.size() : targets.size()));
+    printLine(i18np("Saved for 1 book.", "Saved for %1 books.", series ? targets.front().series->books.size() : targets.size()));
     printLine(i18n("Books already on a Kobo are copied again at the next sync when what the Kobo shows changed."));
     return Success;
 }
@@ -226,20 +227,14 @@ int editTargets(ShelfDatabase *database, const ShelfLibrary &library, const QStr
 template<typename Call>
 void waitFor(Call call)
 {
-    QEventLoop loop;
-    bool done = false;
-    QTimer::singleShot(0, &loop, [&]() {
-        call([&]() {
-            done = true;
-            loop.quit();
+    runToEnd([&call](const std::function<void(int)> &finished) {
+        call([finished]() {
+            finished(Success);
         });
     });
-    if (!done) {
-        loop.exec();
-    }
 }
 
-int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, const QString &id, const ShelfCommandOptions &options)
+int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, const std::string &id, const ShelfCommandOptions &options)
 {
     const Target target = resolve(library, id);
     if (!target.series) {
@@ -247,31 +242,31 @@ int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, con
         return UsageError;
     }
     const bool series = target.isSeries();
-    const ShelfBook sample = target.book ? *target.book : target.series->books.first();
+    const ShelfBook sample = target.book ? *target.book : target.series->books.front();
     const BookMetadata current = sample.effective();
     LookupQuery query;
     query.series = series;
-    query.comic = sample.mediaType != QLatin1String("application/epub+zip") && sample.mediaType != QLatin1String("application/pdf");
+    query.comic = sample.mediaType != "application/epub+zip" && sample.mediaType != "application/pdf";
     if (series) {
         query.title = target.series->name;
     } else {
         query.isbn = current.isbn;
-        query.title = query.comic && !current.series.isEmpty() && current.number
-            ? QStringLiteral("%1 %2").arg(current.series, QString::number(*current.number))
+        query.title = query.comic && !current.series.empty() && current.number
+            ? formatted("%1 %2", current.series, Text::fromDouble(*current.number))
             : current.title;
-        query.author = current.authors.value(0);
+        query.author = wordAt(current.authors, 0);
     }
 
-    MetadataLookup lookup(options.network);
-    const QString testUrl = qEnvironmentVariable("KOBOLD_LOOKUP_URL");
-    if (!testUrl.isEmpty()) {
-        for (const QString &source : {QStringLiteral("openlibrary"), QStringLiteral("openlibrary-covers"), QStringLiteral("google"), QStringLiteral("comicvine")}) {
-            lookup.setBaseUrl(source, QUrl(testUrl));
+    MetadataLookup lookup(options.httpClient);
+    const std::string testUrl = Files::environment("KOBOLD_LOOKUP_URL");
+    if (!testUrl.empty()) {
+        for (const char *source : {"openlibrary", "openlibrary-covers", "google", "comicvine"}) {
+            lookup.setBaseUrl(source, Url::parse(testUrl));
         }
     }
     // KOBOLD_COMICVINE_KEY, even empty, replaces the keychain (scripts and tests).
-    if (query.comic && qEnvironmentVariableIsSet("KOBOLD_COMICVINE_KEY")) {
-        lookup.setComicVineKey(qEnvironmentVariable("KOBOLD_COMICVINE_KEY"));
+    if (query.comic && Files::environmentIsSet("KOBOLD_COMICVINE_KEY")) {
+        lookup.setComicVineKey(Files::environment("KOBOLD_COMICVINE_KEY"));
     } else if (query.comic) {
         ApiKeyStore store(ApiKeyStore::DefaultService, ApiKeyStore::ComicVineKey);
         waitFor([&](auto done) {
@@ -286,22 +281,22 @@ int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, con
         });
     }
 
-    printLine(i18n("Searching for \"%1\"…", query.isbn.isEmpty() ? query.title : query.isbn));
-    QList<LookupResult> results;
-    QString error;
+    printLine(i18n("Searching for \"%1\"…", query.isbn.empty() ? query.title : query.isbn));
+    std::vector<LookupResult> results;
+    std::string error;
     waitFor([&](auto done) {
-        lookup.search(query, [&, done](const QList<LookupResult> &found, const QString &message) {
+        lookup.search(query, [&, done](const std::vector<LookupResult> &found, const std::string &message) {
             results = found;
             error = message;
             done();
         });
     });
-    if (results.isEmpty()) {
-        printError(error.isEmpty() ? i18n("nothing found") : error);
+    if (results.empty()) {
+        printError(error.empty() ? i18n("nothing found") : error);
         return KomgaFailure;
     }
-    for (qsizetype i = 0; i < results.size(); ++i) {
-        printLine(QStringLiteral("  %1. %2").arg(i + 1).arg(results.at(i).label));
+    for (std::size_t i = 0; i < results.size(); ++i) {
+        printLine(formatted("  %1. %2", i + 1, results.at(i).label));
     }
     int pick = options.pick;
     if (pick == 0) {
@@ -309,76 +304,76 @@ int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, con
             printError(i18n("pass --pick <n> to choose a result"));
             return UsageError;
         }
-        pick = readLine(i18n("Result to use (1-%1, empty to cancel): ", results.size())).toInt();
+        pick = int(Text::toInteger(readLine(i18n("Result to use (1-%1, empty to cancel): ", results.size()))).value_or(0));
         if (pick == 0) {
             printLine(i18n("Nothing was changed."));
             return Success;
         }
     }
-    if (pick < 1 || pick > results.size()) {
+    if (pick < 1 || std::size_t(pick) > results.size()) {
         printError(i18n("there is no result %1", pick));
         return UsageError;
     }
-    const LookupResult &result = results.at(pick - 1);
+    const LookupResult &result = results.at(std::size_t(pick) - 1);
 
     // Field by field: current value, found value (SPEC-SHELF.md §4.3).
-    QStringList offered;
-    const QStringList candidates = series ? ShelfMetadata::seriesFields() : ShelfMetadata::bookFields();
-    for (const QString &field : candidates) {
-        const QString found = field == QLatin1String("cover") ? (result.coverUrl.isValid() ? result.coverUrl.toString() : QString())
+    StringList offered;
+    const StringList candidates = series ? ShelfMetadata::seriesFields() : ShelfMetadata::bookFields();
+    for (const std::string &field : candidates) {
+        const std::string found = field == "cover" ? (result.coverUrl.isValid() ? result.coverUrl.toString() : std::string())
             : series                                          ? ShelfMetadata::fieldText(result.series, field)
                                                               : ShelfMetadata::fieldText(result.metadata, field);
-        if (found.isEmpty()) {
+        if (found.empty()) {
             continue;
         }
-        const QString now = series ? seriesValue(library, *target.series, field) : ShelfMetadata::fieldText(current, field);
-        offered.append(field);
-        printLine(QStringLiteral("  %1 %2").arg(QString(field + QLatin1Char(':')).leftJustified(18), now.isEmpty() ? QStringLiteral("-") : now.left(60)));
-        printLine(QStringLiteral("  %1 → %2").arg(QString().leftJustified(18), found.left(60)));
+        const std::string now = series ? seriesValue(library, *target.series, field) : ShelfMetadata::fieldText(current, field);
+        offered.push_back(field);
+        printLine(formatted("  %1 %2", Text::padded(std::string(field + ':'), 18), now.empty() ? "-" : Text::left(now, 60)));
+        printLine(formatted("  %1 → %2", Text::padded(std::string(), 18), Text::left(found, 60)));
     }
-    if (offered.isEmpty()) {
+    if (offered.empty()) {
         printLine(i18n("This result brings nothing new."));
         return Success;
     }
-    QStringList chosen = options.fields;
-    if (chosen.isEmpty()) {
+    StringList chosen = options.fields;
+    if (chosen.empty()) {
         if (!isInteractive()) {
             printError(i18n("pass --fields <field,...> or --fields all to choose the fields"));
             return UsageError;
         }
-        chosen = readLine(i18n("Fields to apply (names separated by commas, all, empty to cancel): ")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        chosen = Text::splitNonEmpty(readLine(i18n("Fields to apply (names separated by commas, all, empty to cancel): ")), ',');
     }
-    for (QString &field : chosen) {
-        field = field.trimmed();
+    for (std::string &field : chosen) {
+        field = Text::trimmed(field);
     }
-    if (chosen == QStringList{QStringLiteral("all")}) {
+    if (chosen == StringList{"all"}) {
         chosen = offered;
     }
-    for (const QString &field : std::as_const(chosen)) {
-        if (!offered.contains(field)) {
-            printError(i18n("this result has no %1; it offers: %2", field, offered.join(QLatin1String(", "))));
+    for (const std::string &field : chosen) {
+        if (!contains(offered, field)) {
+            printError(i18n("this result has no %1; it offers: %2", field, Text::join(offered, ", ")));
             return UsageError;
         }
     }
-    if (chosen.isEmpty()) {
+    if (chosen.empty()) {
         printLine(i18n("Nothing was changed."));
         return Success;
     }
 
     BookMetadata bookValues = result.metadata;
     SeriesMetadata seriesValues = result.series;
-    if (chosen.contains(QLatin1String("cover"))) {
-        QByteArray image;
+    if (contains(chosen, "cover")) {
+        std::string image;
         waitFor([&](auto done) {
-            lookup.fetchCover(result.coverUrl, [&, done](const QByteArray &data) {
+            lookup.fetchCover(result.coverUrl, [&, done](const std::string &data) {
                 image = data;
                 done();
             });
         });
-        const QString stored = ShelfCovers::storeImage(image, &error);
-        if (stored.isEmpty()) {
+        const std::string stored = ShelfCovers::storeImage(image, &error);
+        if (stored.empty()) {
             printWarning(i18n("the cover could not be downloaded: %1", error));
-            chosen.removeAll(QStringLiteral("cover"));
+            std::erase(chosen, "cover");
         }
         bookValues.coverImage = stored;
         bookValues.coverPage = -1;
@@ -390,20 +385,19 @@ int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, con
         const ShelfSeries &item = *target.series;
         ok = ShelfEdits::setSeriesFields(database, item.shelfId, item.key, ShelfEdits::Layer::Online, seriesValues, chosen, {}, &error);
         // The series' genres and age can go to every volume (SPEC-SHELF.md §4.3).
-        QStringList shared;
-        for (const QString &field : {QStringLiteral("genres"), QStringLiteral("ageRating")}) {
-            if (chosen.contains(field)) {
-                shared.append(field);
+        StringList shared;
+        for (const std::string field : {"genres", "ageRating"}) {
+            if (contains(chosen, field)) {
+                shared.push_back(field);
             }
         }
-        if (ok && !shared.isEmpty() && (options.yes || (isInteractive() && readLine(i18n("Copy %1 to every volume? [y/N] ", shared.join(QLatin1String(", "))))
-                                                                    .startsWith(i18nc("@info first letter of the answer yes", "y"), Qt::CaseInsensitive)))) {
+        if (ok && !shared.empty() && (options.yes || (isInteractive() && isYes(readLine(i18n("Copy %1 to every volume? [y/N] ", Text::join(shared, ", "))))))) {
             BookMetadata copied;
             copied.genres = seriesValues.genres;
             copied.ageRating = seriesValues.ageRating;
-            QList<qint64> bookIds;
+            std::vector<std::int64_t> bookIds;
             for (const ShelfBook &book : item.books) {
-                bookIds.append(book.id);
+                bookIds.push_back(book.id);
             }
             ok = ShelfEdits::setBookFields(database, bookIds, ShelfEdits::Layer::Online, copied, shared, {}, &error);
         }
@@ -414,13 +408,13 @@ int lookup(Settings *, ShelfDatabase *database, const ShelfLibrary &library, con
         printError(error);
         return UsageError;
     }
-    printLine(i18n("Applied: %1.", chosen.join(QLatin1String(", "))));
+    printLine(i18n("Applied: %1.", Text::join(chosen, ", ")));
     return Success;
 }
 
 int setComicVineKey()
 {
-    const QString key = (isInteractive() ? readSecret(i18n("ComicVine API key (empty to remove): ")) : readLine(QString())).trimmed();
+    const std::string key = Text::trimmed((isInteractive() ? readSecret(i18n("ComicVine API key (empty to remove): ")) : readLine(std::string())));
     ApiKeyStore store(ApiKeyStore::DefaultService, ApiKeyStore::ComicVineKey);
     int code = Success;
     waitFor([&](auto done) {
@@ -429,11 +423,11 @@ int setComicVineKey()
                 printError(result.errorString);
                 code = UsageError;
             } else {
-                printLine(key.isEmpty() ? i18n("ComicVine key removed.") : i18n("ComicVine key stored in the keychain."));
+                printLine(key.empty() ? i18n("ComicVine key removed.") : i18n("ComicVine key stored in the keychain."));
             }
             done();
         };
-        if (key.isEmpty()) {
+        if (key.empty()) {
             store.remove(finished);
         } else {
             store.write(key, finished);
@@ -442,19 +436,19 @@ int setComicVineKey()
     return code;
 }
 
-std::optional<Shelf> findShelf(const ShelfDatabase &database, const QString &nameOrId)
+std::optional<Shelf> findShelf(const ShelfDatabase &database, const std::string &nameOrId)
 {
     for (const Shelf &shelf : database.shelves()) {
-        if (shelf.name.compare(nameOrId, Qt::CaseInsensitive) == 0 || QString::number(shelf.id) == nameOrId) {
+        if (Text::compareIgnoringCase(shelf.name, nameOrId) == 0 || std::to_string(shelf.id) == nameOrId) {
             return shelf;
         }
     }
     return std::nullopt;
 }
 
-QString volume(const std::optional<double> &number)
+std::string volume(const std::optional<double> &number)
 {
-    return number ? QLocale().toString(*number, 'g', 6) : QStringLiteral("-");
+    return number ? Text::localNumber(*number) : "-";
 }
 
 // Scans one shelf, printing progress on one line; returns the exit code.
@@ -462,14 +456,14 @@ int scan(ShelfDatabase *database, const Shelf &shelf)
 {
     printLine(i18n("Scanning %1 (%2)…", shelf.name, shelf.path));
     ShelfScanner scanner(database);
-    QEventLoop loop;
     ShelfScanReport result;
-    QObject::connect(&scanner, &ShelfScanner::finished, &loop, [&](const ShelfScanReport &report) {
-        result = report;
-        loop.quit();
+    runToEnd([&](const std::function<void(int)> &finished) {
+        scanner.finished.connect([&result, finished](const ShelfScanReport &report) {
+            result = report;
+            finished(Success);
+        });
+        scanner.scan(shelf.id);
     });
-    scanner.scan(shelf.id);
-    loop.exec();
     if (!result.ok) {
         printError(result.errorString);
         return result.unavailable ? DeviceError : UsageError;
@@ -486,11 +480,11 @@ int scan(ShelfDatabase *database, const Shelf &shelf)
 }
 }
 
-int runShelfCommand(Settings *settings, const QStringList &arguments, const ShelfCommandOptions &options)
+int runShelfCommand(Settings *settings, const StringList &arguments, const ShelfCommandOptions &options)
 {
     const bool unlocked = options.unlocked;
     ShelfDatabase database;
-    QString error;
+    std::string error;
     if (!database.open(&error)) {
         printError(error);
         return UsageError;
@@ -501,10 +495,10 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         return !unlocked && rules.isAdult(library.toKomgaSeries(series));
     };
 
-    const QString action = arguments.value(0);
-    const QStringList rest = arguments.mid(1);
+    const std::string action = wordAt(arguments, 0);
+    const StringList rest = wordsFrom(arguments, 1);
 
-    if (action == QLatin1String("add") && rest.size() == 2) {
+    if (action == "add" && rest.size() == 2) {
         const auto shelf = database.addShelf(rest.at(0), rest.at(1), &error);
         if (!shelf) {
             printError(error);
@@ -513,13 +507,13 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printLine(i18n("Shelf %1 added.", shelf->name));
         return scan(&database, *shelf);
     }
-    if ((action == QLatin1String("remove") && rest.size() == 1) || (action == QLatin1String("rename") && rest.size() == 2)) {
+    if ((action == "remove" && rest.size() == 1) || (action == "rename" && rest.size() == 2)) {
         const auto shelf = findShelf(database, rest.at(0));
         if (!shelf) {
             printError(i18n("no shelf named \"%1\"", rest.at(0)));
             return UsageError;
         }
-        if (action == QLatin1String("remove")) {
+        if (action == "remove") {
             database.removeShelf(shelf->id);
             printLine(i18n("Shelf %1 removed; its files were not touched.", shelf->name));
             return Success;
@@ -531,9 +525,9 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printLine(i18n("Shelf %1 renamed to %2.", shelf->name, rest.at(1)));
         return Success;
     }
-    if (action == QLatin1String("scan") && rest.size() <= 1) {
-        QList<Shelf> shelves = database.shelves();
-        if (!rest.isEmpty()) {
+    if (action == "scan" && rest.size() <= 1) {
+        std::vector<Shelf> shelves = database.shelves();
+        if (!rest.empty()) {
             const auto shelf = findShelf(database, rest.at(0));
             if (!shelf) {
                 printError(i18n("no shelf named \"%1\"", rest.at(0)));
@@ -542,26 +536,26 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
             shelves = {*shelf};
         }
         int code = Success;
-        for (const Shelf &shelf : std::as_const(shelves)) {
+        for (const Shelf &shelf : shelves) {
             code = std::max(code, scan(&database, shelf));
         }
         return code;
     }
-    if (action == QLatin1String("list") && rest.isEmpty()) {
-        const QList<Shelf> shelves = database.shelves();
-        if (shelves.isEmpty()) {
+    if (action == "list" && rest.empty()) {
+        const std::vector<Shelf> shelves = database.shelves();
+        if (shelves.empty()) {
             printLine(i18n("No shelves. Add one with: kobold shelf add <name> <folder>"));
         }
         for (const Shelf &shelf : shelves) {
-            const QString state = QFileInfo(shelf.path).isDir() ? i18np("1 book", "%1 books", database.books(shelf.id).size())
+            const std::string state = Files::isFolder(shelf.path) ? i18np("1 book", "%1 books", database.books(shelf.id).size())
                                                                 : i18n("unavailable (is the share mounted?)");
-            printLine(QStringLiteral("  %1  %2  %3  %4").arg(QString::number(shelf.id).leftJustified(4), shelf.name.leftJustified(20), shelf.path, state));
+            printLine(formatted("  %1  %2  %3  %4", Text::padded(std::to_string(shelf.id), 4), Text::padded(shelf.name, 20), shelf.path, state));
         }
         return Success;
     }
-    if (action == QLatin1String("series") && rest.size() <= 1) {
-        QList<Shelf> shelves = database.shelves();
-        if (!rest.isEmpty()) {
+    if (action == "series" && rest.size() <= 1) {
+        std::vector<Shelf> shelves = database.shelves();
+        if (!rest.empty()) {
             const auto shelf = findShelf(database, rest.at(0));
             if (!shelf) {
                 printError(i18n("no shelf named \"%1\"", rest.at(0)));
@@ -569,32 +563,31 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
             }
             shelves = {*shelf};
         }
-        for (const Shelf &shelf : std::as_const(shelves)) {
-            printLine(QStringLiteral("## %1").arg(shelf.name));
+        for (const Shelf &shelf : shelves) {
+            printLine(formatted("## %1", shelf.name));
             for (const ShelfSeries &series : library.series(shelf.id)) {
                 if (hidden(series)) {
                     continue;
                 }
-                printLine(QStringLiteral("  %1  %2  %3").arg(series.id.leftJustified(28), series.name.leftJustified(40), i18np("1 book", "%1 books", series.books.size())));
+                printLine(formatted("  %1  %2  %3", Text::padded(series.id, 28), Text::padded(series.name, 40), i18np("1 book", "%1 books", series.books.size())));
             }
         }
         return Success;
     }
-    if (action == QLatin1String("books") && !rest.isEmpty()) {
-        const QString wanted = rest.join(QLatin1Char(' '));
+    if (action == "books" && !rest.empty()) {
+        const std::string wanted = Text::join(rest, " ");
         for (const Shelf &shelf : database.shelves()) {
             for (const ShelfSeries &series : library.series(shelf.id)) {
-                if (series.id != wanted && series.name.compare(wanted, Qt::CaseInsensitive) != 0) {
+                if (series.id != wanted && Text::compareIgnoringCase(series.name, wanted) != 0) {
                     continue;
                 }
                 if (hidden(series)) {
                     break;
                 }
-                printLine(QStringLiteral("## %1").arg(series.name));
+                printLine(formatted("## %1", series.name));
                 for (const ShelfBook &book : series.books) {
                     const BookMetadata metadata = book.effective();
-                    printLine(QStringLiteral("  %1  %2  %3")
-                                  .arg(ShelfLibrary::bookId(book.shelfId, book.id).leftJustified(14), volume(metadata.number).leftJustified(5), metadata.title));
+                    printLine(formatted("  %1  %2  %3", Text::padded(ShelfLibrary::bookId(book.shelfId, book.id), 14), Text::padded(volume(metadata.number), 5), metadata.title));
                 }
                 return Success;
             }
@@ -602,7 +595,7 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printError(i18n("no series named \"%1\"", wanted));
         return UsageError;
     }
-    if (action == QLatin1String("show") && rest.size() == 1) {
+    if (action == "show" && rest.size() == 1) {
         const Target target = resolve(library, rest.at(0));
         if (!target.series || hidden(*target.series)) {
             printError(i18n("no book or series %1 (see kobold shelf series and books)", rest.at(0)));
@@ -610,15 +603,15 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         }
         return show(database, library, target);
     }
-    if (action == QLatin1String("edit") || action == QLatin1String("lookup")) {
-        for (const QString &id : rest) {
+    if (action == "edit" || action == "lookup") {
+        for (const std::string &id : rest) {
             const Target target = resolve(library, id);
             if (target.series && hidden(*target.series)) {
                 printError(i18n("no book or series %1 (see kobold shelf series and books)", id));
                 return UsageError;
             }
         }
-        if (action == QLatin1String("edit")) {
+        if (action == "edit") {
             return editTargets(&database, library, rest, options);
         }
         if (rest.size() != 1) {
@@ -627,7 +620,7 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         }
         return lookup(settings, &database, library, rest.at(0), options);
     }
-    if (action == QLatin1String("export") && rest.size() == 1) {
+    if (action == "export" && rest.size() == 1) {
         if (!ShelfEdits::exportEdits(database, rest.at(0), &error)) {
             printError(error);
             return UsageError;
@@ -635,7 +628,7 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printLine(i18n("Edits exported to %1.", rest.at(0)));
         return Success;
     }
-    if (action == QLatin1String("import") && rest.size() == 1) {
+    if (action == "import" && rest.size() == 1) {
         const ShelfEdits::ImportReport report = ShelfEdits::importEdits(&database, rest.at(0));
         if (!report.ok) {
             printError(report.errorString);
@@ -644,8 +637,8 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printLine(i18n("Imported: %1 book(s), %2 series; %3 book(s) not found on these shelves.", report.books, report.series, report.unmatched));
         return Success;
     }
-    if (action == QLatin1String("create-library") && rest.size() <= 1) {
-        const auto shelf = ShelfFolder::createLibrary(&database, rest.isEmpty() ? ShelfFolder::defaultParent() : rest.at(0), &error);
+    if (action == "create-library" && rest.size() <= 1) {
+        const auto shelf = ShelfFolder::createLibrary(&database, rest.empty() ? ShelfFolder::defaultParent() : rest.at(0), &error);
         if (!shelf) {
             printError(error);
             return UsageError;
@@ -653,7 +646,7 @@ int runShelfCommand(Settings *settings, const QStringList &arguments, const Shel
         printLine(i18n("Shelf %1 created in %2. Put books there, then: kobold shelf scan", shelf->name, shelf->path));
         return Success;
     }
-    if (action == QLatin1String("set-comicvine-key") && rest.isEmpty()) {
+    if (action == "set-comicvine-key" && rest.empty()) {
         return setComicVineKey();
     }
     printError(Usage);

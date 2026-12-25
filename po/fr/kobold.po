@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kobold\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-02 11:23-0500\n"
+"POT-Creation-Date: 2026-12-25 15:00-0500\n"
 "PO-Revision-Date: 2026-10-17\n"
 "Last-Translator: Kira <kira@kodara.me>\n"
 "Language-Team: French\n"
@@ -62,7 +62,7 @@ msgstr[0] "%1 sélectionné"
 msgstr[1] "%1 sélectionnés"
 
 #: src/app/appcontroller.cpp:594 src/app/appcontroller.cpp:753
-#: src/cli/librarycommand.cpp:198 src/cli/librarycommand.cpp:301
+#: src/cli/librarycommand.cpp:205 src/cli/librarycommand.cpp:307
 #, kde-format
 msgid "1 series"
 msgid_plural "%1 series"
@@ -73,9 +73,9 @@ msgstr[1] "%1 séries"
 #: src/app/appcontroller.cpp:742 src/app/appcontroller.cpp:757
 #: src/app/shelfeditcontroller.cpp:157 src/app/widgets/kobobookswindow.cpp:424
 #: src/app/widgets/kobopane.cpp:209 src/app/widgets/shelvespage.cpp:201
-#: src/app/widgets/shelvespage.cpp:202 src/cli/librarycommand.cpp:227
-#: src/cli/librarycommand.cpp:369 src/cli/selectcommand.cpp:456
-#: src/cli/shelfcommand.cpp:556 src/cli/shelfcommand.cpp:578
+#: src/app/widgets/shelvespage.cpp:202 src/cli/librarycommand.cpp:233
+#: src/cli/librarycommand.cpp:374 src/cli/selectcommand.cpp:461
+#: src/cli/shelfcommand.cpp:550 src/cli/shelfcommand.cpp:572
 #, kde-format
 msgid "1 book"
 msgid_plural "%1 books"
@@ -128,7 +128,7 @@ msgstr "Tome %1 · %2"
 msgid "Invalid volume range; examples: 1-10, 5, 1-3,7,10-"
 msgstr "Plage de tomes non valable ; exemples : 1-10, 5, 1-3,7,10-"
 
-#: src/app/appcontroller.cpp:945 src/cli/devicecommand.cpp:175
+#: src/app/appcontroller.cpp:945 src/cli/devicecommand.cpp:176
 #, kde-format
 msgid "No Kobo known yet. Plug one in."
 msgstr "Aucun Kobo connu pour l'instant. Branchez-en un."
@@ -178,7 +178,7 @@ msgstr[1] ""
 msgid "This Kobo is not waiting to be mounted."
 msgstr "Ce Kobo n'attend pas d'être monté."
 
-#: src/app/appcontroller.cpp:1489 src/cli/devicecommand.cpp:112
+#: src/app/appcontroller.cpp:1489 src/cli/devicecommand.cpp:113
 #, kde-format
 msgid "Mounted at %1."
 msgstr "Monté à %1."
@@ -292,66 +292,66 @@ msgstr ""
 "(%1)."
 
 #: src/app/kobobookscontroller.cpp:41 src/app/widgets/kobobookswindow.cpp:292
-#: src/cli/kobobookscommand.cpp:60
+#: src/cli/kobobookscommand.cpp:62
 #, kde-format
 msgctxt "@info book origin"
 msgid "Kobo Store"
 msgstr "Boutique Kobo"
 
 #: src/app/kobobookscontroller.cpp:43 src/app/widgets/kobobookswindow.cpp:293
-#: src/cli/kobobookscommand.cpp:62
+#: src/cli/kobobookscommand.cpp:64
 #, kde-format
 msgctxt "@info book origin"
 msgid "Komga"
 msgstr "Komga"
 
 #: src/app/kobobookscontroller.cpp:45 src/app/widgets/kobobookswindow.cpp:294
-#: src/cli/kobobookscommand.cpp:64
+#: src/cli/kobobookscommand.cpp:66
 #, kde-format
 msgctxt "@info book origin"
 msgid "Kobold"
 msgstr "Kobold"
 
 #: src/app/kobobookscontroller.cpp:49 src/app/widgets/kobobookswindow.cpp:295
-#: src/cli/kobobookscommand.cpp:68
+#: src/cli/kobobookscommand.cpp:70
 #, kde-format
 msgctxt "@info book origin"
 msgid "Other file"
 msgstr "Autre fichier"
 
-#: src/app/kobobookscontroller.cpp:55 src/cli/kobobookscommand.cpp:74
+#: src/app/kobobookscontroller.cpp:55 src/cli/kobobookscommand.cpp:76
 #, kde-format
 msgctxt "@info read status"
 msgid "finished"
 msgstr "terminé"
 
-#: src/app/kobobookscontroller.cpp:58 src/cli/kobobookscommand.cpp:77
+#: src/app/kobobookscontroller.cpp:58 src/cli/kobobookscommand.cpp:79
 #, kde-format
 msgctxt "@info read status"
 msgid "reading (%1%)"
 msgstr "en cours (%1 %)"
 
-#: src/app/kobobookscontroller.cpp:60 src/cli/kobobookscommand.cpp:79
+#: src/app/kobobookscontroller.cpp:60 src/cli/kobobookscommand.cpp:81
 #, kde-format
 msgctxt "@info read status"
 msgid "unread"
 msgstr "non lu"
 
-#: src/app/kobobookscontroller.cpp:68 src/cli/kobobookscommand.cpp:170
+#: src/app/kobobookscontroller.cpp:68 src/cli/kobobookscommand.cpp:179
 #, kde-format
 msgctxt "@info book state"
 msgid "no series"
 msgstr "sans série"
 
 #: src/app/kobobookscontroller.cpp:70 src/app/kobobookscontroller.cpp:263
-#: src/cli/kobobookscommand.cpp:172
+#: src/cli/kobobookscommand.cpp:181
 #, kde-format
 msgctxt "@info series and number"
 msgid "%1 #%2"
 msgstr "%1 nº %2"
 
 #: src/app/kobobookscontroller.cpp:76 src/app/kobobookscontroller.cpp:79
-#: src/cli/kobobookscommand.cpp:175
+#: src/cli/kobobookscommand.cpp:184
 #, kde-format
 msgctxt "@info book state"
 msgid "on the Kobo"
@@ -363,35 +363,35 @@ msgctxt "@info book state"
 msgid "to be imported again"
 msgstr "à réimporter"
 
-#: src/app/kobobookscontroller.cpp:79 src/cli/kobobookscommand.cpp:175
+#: src/app/kobobookscontroller.cpp:79 src/cli/kobobookscommand.cpp:184
 #, kde-format
 msgctxt "@info book state"
 msgid "deleted"
 msgstr "supprimé"
 
 #: src/app/kobobookscontroller.cpp:82 src/app/kobobookscontroller.cpp:85
-#: src/cli/kobobookscommand.cpp:178 src/cli/kobobookscommand.cpp:181
-#: src/cli/kobobookscommand.cpp:223
+#: src/cli/kobobookscommand.cpp:187 src/cli/kobobookscommand.cpp:190
+#: src/cli/kobobookscommand.cpp:231
 #, kde-format
 msgctxt "@info visibility"
 msgid "hidden"
 msgstr "masqué"
 
 #: src/app/kobobookscontroller.cpp:82 src/app/kobobookscontroller.cpp:85
-#: src/cli/kobobookscommand.cpp:178 src/cli/kobobookscommand.cpp:181
-#: src/cli/kobobookscommand.cpp:223
+#: src/cli/kobobookscommand.cpp:187 src/cli/kobobookscommand.cpp:190
+#: src/cli/kobobookscommand.cpp:231
 #, kde-format
 msgctxt "@info visibility"
 msgid "shown"
 msgstr "affiché"
 
-#: src/app/kobobookscontroller.cpp:267 src/cli/kobobookscommand.cpp:228
+#: src/app/kobobookscontroller.cpp:267 src/cli/kobobookscommand.cpp:234
 #, kde-format
 msgid "in the cloud only"
 msgstr "dans le nuage seulement"
 
-#: src/app/kobobookscontroller.cpp:298 src/cli/kobobookscommand.cpp:321
-#: src/core/parental.cpp:29
+#: src/app/kobobookscontroller.cpp:298 src/cli/kobobookscommand.cpp:327
+#: src/core/parental.cpp:33
 #, kde-format
 msgid "a hidden book"
 msgstr "un livre caché"
@@ -451,12 +451,12 @@ msgstr[0] ""
 msgstr[1] ""
 "%1 livres modifiés. Éjecte le Kobo pour qu'il recharge sa bibliothèque."
 
-#: src/app/kobobookscontroller.cpp:432 src/cli/kobobookscommand.cpp:274
+#: src/app/kobobookscontroller.cpp:432 src/cli/kobobookscommand.cpp:280
 #, kde-format
 msgid "Nothing to change."
 msgstr "Rien à changer."
 
-#: src/app/kobobookscontroller.cpp:472 src/cli/kobobookscommand.cpp:378
+#: src/app/kobobookscontroller.cpp:472 src/cli/kobobookscommand.cpp:384
 #, kde-format
 msgid "Backup restored. Eject the Kobo so that it reloads its library."
 msgstr ""
@@ -565,31 +565,31 @@ msgctxt "@label:textbox"
 msgid "Sort name:"
 msgstr "Nom de tri :"
 
-#: src/app/shelfeditcontroller.cpp:56 src/cli/shelfcommand.cpp:74
+#: src/app/shelfeditcontroller.cpp:56 src/cli/shelfcommand.cpp:76
 #, kde-format
 msgctxt "@info value source"
 msgid "manual"
 msgstr "manuel"
 
-#: src/app/shelfeditcontroller.cpp:59 src/cli/shelfcommand.cpp:77
+#: src/app/shelfeditcontroller.cpp:59 src/cli/shelfcommand.cpp:79
 #, kde-format
 msgctxt "@info value source"
 msgid "online"
 msgstr "en ligne"
 
-#: src/app/shelfeditcontroller.cpp:62 src/cli/shelfcommand.cpp:80
+#: src/app/shelfeditcontroller.cpp:62 src/cli/shelfcommand.cpp:82
 #, kde-format
 msgctxt "@info value source"
 msgid "file"
 msgstr "fichier"
 
-#: src/app/shelfeditcontroller.cpp:65 src/cli/shelfcommand.cpp:83
+#: src/app/shelfeditcontroller.cpp:65 src/cli/shelfcommand.cpp:85
 #, kde-format
 msgctxt "@info value source"
 msgid "file name"
 msgstr "nom du fichier"
 
-#: src/app/shelfeditcontroller.cpp:68 src/cli/shelfcommand.cpp:86
+#: src/app/shelfeditcontroller.cpp:68 src/cli/shelfcommand.cpp:88
 #, kde-format
 msgctxt "@info value source"
 msgid "its books"
@@ -602,48 +602,47 @@ msgid "no book to edit"
 msgstr "aucun livre à modifier"
 
 #: src/app/shelfeditcontroller.cpp:168 src/app/shelfeditcontroller.cpp:195
-#: src/cli/shelfcommand.cpp:162 src/cli/shelfcommand.cpp:246
-#: src/cli/shelfcommand.cpp:608 src/cli/shelfcommand.cpp:617
+#: src/cli/shelfcommand.cpp:163 src/cli/shelfcommand.cpp:241
+#: src/cli/shelfcommand.cpp:601 src/cli/shelfcommand.cpp:610
 #, kde-format
 msgid "no book or series %1 (see kobold shelf series and books)"
 msgstr "aucun livre ni série %1 (voir kobold shelf series et books)"
 
 #: src/app/shelfeditcontroller.cpp:341 src/app/shelfeditcontroller.cpp:352
-#: src/cli/shelfcommand.cpp:192
+#: src/cli/shelfcommand.cpp:193
 #, kde-format
 msgid "\"%1\" is not a valid value for %2"
 msgstr "« %1 » n'est pas une valeur valide pour %2"
 
-#: src/app/shelfeditcontroller.cpp:497 src/cli/shelfcommand.cpp:300
-#: src/core/metadatalookup.cpp:325
+#: src/app/shelfeditcontroller.cpp:497 src/cli/shelfcommand.cpp:295
+#: src/core/metadatalookup.cpp:343
 #, kde-format
 msgid "nothing found"
 msgstr "rien trouvé"
 
-#: src/app/shelfeditcontroller.cpp:603 src/cli/shelfcommand.cpp:417
+#: src/app/shelfeditcontroller.cpp:603 src/cli/shelfcommand.cpp:411
 #, kde-format
 msgid "Applied: %1."
 msgstr "Appliqué : %1."
 
-#: src/app/shelfeditcontroller.cpp:636 src/cli/shelfcommand.cpp:644
+#: src/app/shelfeditcontroller.cpp:636 src/cli/shelfcommand.cpp:637
 #, kde-format
 msgid "Imported: %1 book(s), %2 series; %3 book(s) not found on these shelves."
 msgstr ""
 "Importé : %1 livre(s), %2 série(s) ; %3 livre(s) introuvable(s) sur ces "
 "étagères."
 
-#: src/app/shelfeditcontroller.cpp:669 src/cli/shelfcommand.cpp:432
+#: src/app/shelfeditcontroller.cpp:669 src/cli/shelfcommand.cpp:426
 #, kde-format
 msgid "ComicVine key removed."
 msgstr "Clé ComicVine retirée."
 
-#: src/app/shelfeditcontroller.cpp:669 src/cli/shelfcommand.cpp:432
+#: src/app/shelfeditcontroller.cpp:669 src/cli/shelfcommand.cpp:426
 #, kde-format
 msgid "ComicVine key stored in the keychain."
 msgstr "Clé ComicVine enregistrée dans le trousseau."
 
 #: src/app/widgets/aboutpage.cpp:37 src/app/widgets/mainwindow.cpp:60
-#: src/services/aboutdata.cpp:14
 #, kde-format
 msgid "Kobold"
 msgstr "Kobold"
@@ -654,7 +653,7 @@ msgctxt "@info version"
 msgid "Version %1"
 msgstr "Version %1"
 
-#: src/app/widgets/aboutpage.cpp:41 src/services/aboutdata.cpp:16
+#: src/app/widgets/aboutpage.cpp:41 src/cli/main.cpp:179
 #, kde-format
 msgid "Synchronize Komga books with a Kobo e-reader"
 msgstr "Synchroniser les livres de Komga avec une liseuse Kobo"
@@ -1000,7 +999,7 @@ msgctxt "@action:button"
 msgid "Eject Now"
 msgstr "Éjecter maintenant"
 
-#: src/app/widgets/kobobookswindow.cpp:462 src/cli/kobobookscommand.cpp:286
+#: src/app/widgets/kobobookswindow.cpp:462 src/cli/kobobookscommand.cpp:292
 #, kde-format
 msgid "The Kobo's database is backed up first."
 msgstr "La base de données du Kobo est d'abord sauvegardée."
@@ -1115,7 +1114,7 @@ msgstr[1] "%1 livres sélectionnés"
 msgid "Plug in a Kobo to start."
 msgstr "Branchez un Kobo pour commencer."
 
-#: src/app/widgets/kobopane.cpp:159 src/cli/selectcommand.cpp:471
+#: src/app/widgets/kobopane.cpp:159 src/cli/selectcommand.cpp:476
 #, kde-format
 msgid "1 item hidden"
 msgid_plural "%1 items hidden"
@@ -1128,7 +1127,7 @@ msgctxt "@title:group"
 msgid "Followed"
 msgstr "Suivis"
 
-#: src/app/widgets/kobopane.cpp:206 src/cli/selectcommand.cpp:454
+#: src/app/widgets/kobopane.cpp:206 src/cli/selectcommand.cpp:459
 #, kde-format
 msgid "volumes %1"
 msgstr "tomes %1"
@@ -2407,7 +2406,7 @@ msgstr "Synchronisation terminée."
 msgid "Eject the Kobo"
 msgstr "Éjecter le Kobo"
 
-#: src/app/widgets/syncresultdialog.cpp:122 src/services/syncrunner.cpp:364
+#: src/app/widgets/syncresultdialog.cpp:122 src/services/syncrunner.cpp:375
 #, kde-format
 msgid "Eject the Kobo so that it indexes the changes."
 msgstr "Éjectez le Kobo pour qu'il indexe les changements."
@@ -2458,13 +2457,49 @@ msgstr ""
 "3. Synchronisez-la de nouveau, puis éjectez-la une dernière fois : les "
 "séries sont regroupées."
 
-#: src/cli/configcommand.cpp:40
+#: src/cli/commandline.cpp:53
+#, kde-format
+msgctxt "@info first letter of the answer yes"
+msgid "y"
+msgstr "o"
+
+#: src/cli/commandline.cpp:106 src/cli/commandline.cpp:117
+#, kde-format
+msgid "Unknown option '%1'."
+msgstr "Option « %1 » inconnue."
+
+#: src/cli/commandline.cpp:123
+#, kde-format
+msgid "Unexpected value after '%1'."
+msgstr "Valeur inattendue après « %1 »."
+
+#: src/cli/commandline.cpp:131
+#, kde-format
+msgid "Missing value after '%1'."
+msgstr "Valeur manquante après « %1 »."
+
+#: src/cli/commandline.cpp:171
+#, kde-format
+msgid "Options:"
+msgstr "Options :"
+
+#: src/cli/commandline.cpp:171
+#, kde-format
+msgid "Usage: %1 [options] <command> [arguments]"
+msgstr "Utilisation : %1 [options] <commande> [arguments]"
+
+#: src/cli/commandline.cpp:175
+#, kde-format
+msgid "Arguments:"
+msgstr "Arguments :"
+
+#: src/cli/configcommand.cpp:45
 #, kde-format
 msgid ""
 "missing action, expected one of: set-url, set-api-key, show, set-profile"
 msgstr "action manquante, attendu : set-url, set-api-key, show ou set-profile"
 
-#: src/cli/configcommand.cpp:41
+#: src/cli/configcommand.cpp:46
 #, kde-format
 msgid ""
 "unknown action \"%1\", expected one of: set-url, set-api-key, show, set-"
@@ -2472,201 +2507,201 @@ msgid ""
 msgstr ""
 "action « %1 » inconnue, attendu : set-url, set-api-key, show ou set-profile"
 
-#: src/cli/configcommand.cpp:49
+#: src/cli/configcommand.cpp:54
 #, kde-format
 msgid "usage: kobold config set-url <url>"
 msgstr "utilisation : kobold config set-url <url>"
 
-#: src/cli/configcommand.cpp:61 src/cli/configcommand.cpp:160
-#: src/cli/devicecommand.cpp:210
+#: src/cli/configcommand.cpp:66 src/cli/configcommand.cpp:165
+#: src/cli/devicecommand.cpp:211
 #, kde-format
 msgid "cannot write the configuration file"
 msgstr "impossible d'écrire le fichier de configuration"
 
-#: src/cli/configcommand.cpp:65
+#: src/cli/configcommand.cpp:70
 #, kde-format
 msgid "Komga URL set to %1"
 msgstr "URL de Komga définie à %1"
 
-#: src/cli/configcommand.cpp:71
+#: src/cli/configcommand.cpp:76
 #, kde-format
 msgid "Komga API key: "
 msgstr "Clé d'API Komga : "
 
-#: src/cli/configcommand.cpp:73 src/cli/kobosynccommand.cpp:54
+#: src/cli/configcommand.cpp:78 src/cli/kobosynccommand.cpp:56
 #, kde-format
 msgid "no API key read from standard input"
 msgstr "aucune clé d'API lue sur l'entrée standard"
 
-#: src/cli/configcommand.cpp:92
+#: src/cli/configcommand.cpp:97
 #, kde-format
 msgid "the API key was refused by %1; it was not stored"
 msgstr "la clé d'API a été refusée par %1 ; elle n'a pas été enregistrée"
 
-#: src/cli/configcommand.cpp:96
+#: src/cli/configcommand.cpp:101
 #, kde-format
 msgid "could not verify the API key (%1); storing it anyway"
 msgstr ""
 "impossible de vérifier la clé d'API (%1) ; elle est enregistrée quand même"
 
-#: src/cli/configcommand.cpp:107
+#: src/cli/configcommand.cpp:112
 #, kde-format
 msgid "cannot store the API key: %1"
 msgstr "impossible d'enregistrer la clé d'API : %1"
 
-#: src/cli/configcommand.cpp:111
+#: src/cli/configcommand.cpp:116
 #, kde-format
 msgid "API key stored in the system keychain."
 msgstr "Clé d'API enregistrée dans le trousseau du système."
 
-#: src/cli/configcommand.cpp:113
+#: src/cli/configcommand.cpp:118
 #, kde-format
 msgid "Connected to %1 as %2."
 msgstr "Connecté à %1 en tant que %2."
 
-#: src/cli/configcommand.cpp:122
+#: src/cli/configcommand.cpp:127
 #, kde-format
 msgid "usage: kobold config set-profile <profile> | --clear [--device <path>]"
 msgstr ""
 "utilisation : kobold config set-profile <profil> | --clear [--device "
 "<chemin>]"
 
-#: src/cli/configcommand.cpp:135
+#: src/cli/configcommand.cpp:140
 #, kde-format
 msgid "unknown KCC profile \"%1\"; Kobo profiles: %2"
 msgstr "profil KCC « %1 » inconnu ; profils Kobo : %2"
 
-#: src/cli/configcommand.cpp:166
+#: src/cli/configcommand.cpp:171
 #, kde-format
 msgid "Kobo %1 (%2): comic profile %3"
 msgstr "Kobo %1 (%2) : profil BD %3"
 
-#: src/cli/configcommand.cpp:169 src/services/kobotarget.cpp:30
+#: src/cli/configcommand.cpp:174 src/services/kobotarget.cpp:34
 #, kde-format
 msgid "none"
 msgstr "aucun"
 
-#: src/cli/configcommand.cpp:175
+#: src/cli/configcommand.cpp:180
 #, kde-format
 msgid "Komga URL:          %1"
 msgstr "URL de Komga :          %1"
 
-#: src/cli/configcommand.cpp:176
+#: src/cli/configcommand.cpp:181
 #, kde-format
 msgid "Books folder:       %1"
 msgstr "Dossier des livres :    %1"
 
-#: src/cli/configcommand.cpp:177
+#: src/cli/configcommand.cpp:182
 #, kde-format
 msgid "Conversion timeout: %1 s"
 msgstr "Délai de conversion :   %1 s"
 
-#: src/cli/configcommand.cpp:182
+#: src/cli/configcommand.cpp:187
 #, kde-format
 msgid "API key:            stored in the system keychain"
 msgstr "Clé d'API :             enregistrée dans le trousseau du système"
 
-#: src/cli/configcommand.cpp:186
+#: src/cli/configcommand.cpp:191
 #, kde-format
 msgid "API key:            not set (kobold config set-api-key)"
 msgstr "Clé d'API :             non définie (kobold config set-api-key)"
 
-#: src/cli/configcommand.cpp:190
+#: src/cli/configcommand.cpp:195
 #, kde-format
 msgid "API key:            unknown (%1)"
 msgstr "Clé d'API :             inconnue (%1)"
 
-#: src/cli/devicecommand.cpp:31
+#: src/cli/devicecommand.cpp:34
 #, kde-format
 msgid "%1 book(s), %2 followed group(s)"
 msgstr "%1 livre(s), %2 groupe(s) suivi(s)"
 
-#: src/cli/devicecommand.cpp:39 src/services/comicsetup.cpp:16
+#: src/cli/devicecommand.cpp:42 src/services/comicsetup.cpp:19
 #, kde-format
 msgid "unknown model"
 msgstr "modèle inconnu"
 
-#: src/cli/devicecommand.cpp:39 src/services/comicsetup.cpp:21
+#: src/cli/devicecommand.cpp:42 src/services/comicsetup.cpp:24
 #, kde-format
 msgid "unknown model (%1)"
 msgstr "modèle inconnu (%1)"
 
-#: src/cli/devicecommand.cpp:49
+#: src/cli/devicecommand.cpp:52
 #, kde-format
 msgid "no comic profile"
 msgstr "aucun profil BD"
 
-#: src/cli/devicecommand.cpp:60
+#: src/cli/devicecommand.cpp:63
 #, kde-format
 msgid "  Name:      %1"
 msgstr "  Nom :         %1"
 
-#: src/cli/devicecommand.cpp:61
+#: src/cli/devicecommand.cpp:64
 #, kde-format
 msgid "  Serial:    %1"
 msgstr "  N° de série : %1"
 
-#: src/cli/devicecommand.cpp:62
+#: src/cli/devicecommand.cpp:65
 #, kde-format
 msgid "  Model:     %1"
 msgstr "  Modèle :      %1"
 
-#: src/cli/devicecommand.cpp:63
+#: src/cli/devicecommand.cpp:66
 #, kde-format
 msgid "  Comics:    %1"
 msgstr "  BD :          %1"
 
-#: src/cli/devicecommand.cpp:64
+#: src/cli/devicecommand.cpp:67
 #, kde-format
 msgid "  Selection: %1"
 msgstr "  Sélection :   %1"
 
-#: src/cli/devicecommand.cpp:94
+#: src/cli/devicecommand.cpp:95
 #, kde-format
 msgid "no Kobo waiting to be mounted"
 msgstr "aucun Kobo n'attend d'être monté"
 
-#: src/cli/devicecommand.cpp:102
+#: src/cli/devicecommand.cpp:103
 #, kde-format
 msgid "several Kobos are not mounted (%1); pass --kobo <name>"
 msgstr "plusieurs Kobo ne sont pas montés (%1) ; indiquez --kobo <nom>"
 
-#: src/cli/devicecommand.cpp:142 src/cli/main.cpp:327
+#: src/cli/devicecommand.cpp:143 src/cli/main.cpp:297
 #, kde-format
 msgid "no Kobo connected"
 msgstr "aucun Kobo connecté"
 
-#: src/cli/devicecommand.cpp:171
+#: src/cli/devicecommand.cpp:172
 #, kde-format
 msgid "A Kobo is connected but not mounted: kobold device mount"
 msgstr "Un Kobo est branché mais pas monté : kobold device mount"
 
-#: src/cli/devicecommand.cpp:179
+#: src/cli/devicecommand.cpp:180
 #, kde-format
 msgid "not connected"
 msgstr "non connecté"
 
-#: src/cli/devicecommand.cpp:187
+#: src/cli/devicecommand.cpp:188
 #, kde-format
 msgid "connected, not mounted (kobold device mount)"
 msgstr "branché, non monté (kobold device mount)"
 
-#: src/cli/devicecommand.cpp:191
+#: src/cli/devicecommand.cpp:192
 #, kde-format
 msgid "    model %1, comics %2"
 msgstr "    modèle %1, BD %2"
 
-#: src/cli/devicecommand.cpp:192
+#: src/cli/devicecommand.cpp:193
 #, kde-format
 msgid "    %1; selection: %2"
 msgstr "    %1 ; sélection : %2"
 
-#: src/cli/devicecommand.cpp:213
+#: src/cli/devicecommand.cpp:214
 #, kde-format
 msgid "Kobo %1 renamed from \"%2\" to \"%3\"."
 msgstr "Kobo %1 renommé de « %2 » en « %3 »."
 
-#: src/cli/devicecommand.cpp:236
+#: src/cli/devicecommand.cpp:237
 #, kde-format
 msgid ""
 "usage: kobold device [list | rename <name> | mount | eject [--all]] [--kobo "
@@ -2675,7 +2710,7 @@ msgstr ""
 "utilisation : kobold device [list | rename <nom> | mount | eject [--all]] [--"
 "kobo <kobo>] [--device <chemin>]"
 
-#: src/cli/kobobookscommand.cpp:127
+#: src/cli/kobobookscommand.cpp:130
 #, kde-format
 msgid ""
 "parental control is on and Komga could not be reached: Komga and Kobold "
@@ -2684,39 +2719,32 @@ msgstr ""
 "le contrôle parental est actif et Komga est injoignable : les livres Komga "
 "et Kobold sont masqués (--unlock les affiche)"
 
-#: src/cli/kobobookscommand.cpp:138
+#: src/cli/kobobookscommand.cpp:141
 #, kde-format
 msgid "this changes the Kobo and asks for confirmation; pass --yes to skip it"
 msgstr ""
 "ceci modifie le Kobo et demande une confirmation ; passe --yes pour la sauter"
 
-#: src/cli/kobobookscommand.cpp:142 src/cli/kobosynccommand.cpp:67
-#: src/cli/parentalcommand.cpp:131 src/cli/shelfcommand.cpp:400
-#, kde-format
-msgctxt "@info first letter of the answer yes"
-msgid "y"
-msgstr "o"
-
-#: src/cli/kobobookscommand.cpp:143 src/cli/kobosynccommand.cpp:68
-#: src/cli/parentalcommand.cpp:132 src/cli/shelfcommand.cpp:314
-#: src/cli/shelfcommand.cpp:364
+#: src/cli/kobobookscommand.cpp:146 src/cli/kobosynccommand.cpp:70
+#: src/cli/parentalcommand.cpp:133 src/cli/shelfcommand.cpp:309
+#: src/cli/shelfcommand.cpp:359
 #, kde-format
 msgid "Nothing was changed."
 msgstr "Rien n'a été modifié."
 
-#: src/cli/kobobookscommand.cpp:152
+#: src/cli/kobobookscommand.cpp:155
 #, kde-format
 msgid "Backup: %1"
 msgstr "Sauvegarde : %1"
 
-#: src/cli/kobobookscommand.cpp:158
+#: src/cli/kobobookscommand.cpp:161
 #, kde-format
 msgid "1 book changed."
 msgid_plural "%1 books changed."
 msgstr[0] "%1 livre modifié."
 msgstr[1] "%1 livres modifiés."
 
-#: src/cli/kobobookscommand.cpp:160
+#: src/cli/kobobookscommand.cpp:163
 #, kde-format
 msgid ""
 "Eject the Kobo so that it reloads its library (kobold device eject). Undo "
@@ -2725,78 +2753,78 @@ msgstr ""
 "Éjecte le Kobo pour qu'il recharge sa bibliothèque (kobold device eject). "
 "Pour annuler : kobold device undo"
 
-#: src/cli/kobobookscommand.cpp:190
+#: src/cli/kobobookscommand.cpp:199
 #, kde-format
 msgid "--origin is one of store, komga, kobold, other"
 msgstr "--origin vaut store, komga, kobold ou other"
 
-#: src/cli/kobobookscommand.cpp:232
+#: src/cli/kobobookscommand.cpp:238
 #, kde-format
 msgid "1 book, %2 hidden"
 msgid_plural "%1 books, %2 hidden"
 msgstr[0] "%1 livre, %2 masqué(s)"
 msgstr[1] "%1 livres, %2 masqué(s)"
 
-#: src/cli/kobobookscommand.cpp:234
+#: src/cli/kobobookscommand.cpp:240
 #, kde-format
 msgid "1 book left out by parental control"
 msgid_plural "%1 books left out by parental control"
 msgstr[0] "%1 livre écarté par le contrôle parental"
 msgstr[1] "%1 livres écartés par le contrôle parental"
 
-#: src/cli/kobobookscommand.cpp:242
+#: src/cli/kobobookscommand.cpp:248
 #, kde-format
 msgid "usage: kobold device %1 <id>... (ids from kobold device books)"
 msgstr "usage : kobold device %1 <id>... (identifiants de kobold device books)"
 
-#: src/cli/kobobookscommand.cpp:257
+#: src/cli/kobobookscommand.cpp:263
 #, kde-format
 msgid "no book with the id %1 on this Kobo (see kobold device books)"
 msgstr "aucun livre d'identifiant %1 sur ce Kobo (voir kobold device books)"
 
-#: src/cli/kobobookscommand.cpp:267
+#: src/cli/kobobookscommand.cpp:273
 #, kde-format
 msgid "%1 is a Kobo Store book: the store would bring it back; hide it instead"
 msgstr ""
 "%1 est un livre de la boutique Kobo : la boutique le remettrait ; masque-le "
 "plutôt"
 
-#: src/cli/kobobookscommand.cpp:277
+#: src/cli/kobobookscommand.cpp:283
 #, kde-format
 msgid "1 book will be hidden:"
 msgid_plural "%1 books will be hidden:"
 msgstr[0] "%1 livre sera masqué :"
 msgstr[1] "%1 livres seront masqués :"
 
-#: src/cli/kobobookscommand.cpp:278
+#: src/cli/kobobookscommand.cpp:284
 #, kde-format
 msgid "1 book will be shown:"
 msgid_plural "%1 books will be shown:"
 msgstr[0] "%1 livre sera affiché :"
 msgstr[1] "%1 livres seront affichés :"
 
-#: src/cli/kobobookscommand.cpp:279
+#: src/cli/kobobookscommand.cpp:285
 #, kde-format
 msgid "1 book will be marked as read:"
 msgid_plural "%1 books will be marked as read:"
 msgstr[0] "%1 livre sera marqué comme lu :"
 msgstr[1] "%1 livres seront marqués comme lus :"
 
-#: src/cli/kobobookscommand.cpp:280
+#: src/cli/kobobookscommand.cpp:286
 #, kde-format
 msgid "1 book will be deleted from the Kobo:"
 msgid_plural "%1 books will be deleted from the Kobo:"
 msgstr[0] "%1 livre sera supprimé du Kobo :"
 msgstr[1] "%1 livres seront supprimés du Kobo :"
 
-#: src/cli/kobobookscommand.cpp:281
+#: src/cli/kobobookscommand.cpp:287
 #, kde-format
 msgid "1 book will be marked as unread:"
 msgid_plural "%1 books will be marked as unread:"
 msgstr[0] "%1 livre sera marqué comme non lu :"
 msgstr[1] "%1 livres seront marqués comme non lus :"
 
-#: src/cli/kobobookscommand.cpp:288
+#: src/cli/kobobookscommand.cpp:294
 #, kde-format
 msgid ""
 "Their files are kept with the backup, so that undo can bring them back. A "
@@ -2807,40 +2835,40 @@ msgstr ""
 "les remettre. Un livre encore sélectionné dans Kobold, ou synchronisé par "
 "Komga, revient à la prochaine synchronisation."
 
-#: src/cli/kobobookscommand.cpp:291 src/cli/kobobookscommand.cpp:370
-#: src/cli/kobobookscommand.cpp:420
+#: src/cli/kobobookscommand.cpp:297 src/cli/kobobookscommand.cpp:376
+#: src/cli/kobobookscommand.cpp:426
 #, kde-format
 msgid "Continue?"
 msgstr "Continuer ?"
 
-#: src/cli/kobobookscommand.cpp:301
+#: src/cli/kobobookscommand.cpp:307
 #, kde-format
 msgid "No change yet."
 msgstr "Aucun changement pour l'instant."
 
-#: src/cli/kobobookscommand.cpp:310
+#: src/cli/kobobookscommand.cpp:316
 #, kde-format
 msgid "(undo of %1)"
 msgstr "(annulation de %1)"
 
-#: src/cli/kobobookscommand.cpp:312
+#: src/cli/kobobookscommand.cpp:318
 #, kde-format
 msgid "(undone)"
 msgstr "(annulé)"
 
-#: src/cli/kobobookscommand.cpp:351
+#: src/cli/kobobookscommand.cpp:357
 #, kde-format
 msgid "No backup yet."
 msgstr "Aucune sauvegarde pour l'instant."
 
-#: src/cli/kobobookscommand.cpp:365
+#: src/cli/kobobookscommand.cpp:371
 #, kde-format
 msgid ""
 "usage: kobold device restore <backup> (names from kobold device backups)"
 msgstr ""
 "usage : kobold device restore <sauvegarde> (noms de kobold device backups)"
 
-#: src/cli/kobobookscommand.cpp:368
+#: src/cli/kobobookscommand.cpp:374
 #, kde-format
 msgid ""
 "The Kobo's database will be replaced by the backup of %1; the current one is "
@@ -2849,24 +2877,24 @@ msgstr ""
 "La base de données du Kobo sera remplacée par la sauvegarde du %1 ; "
 "l'actuelle est d'abord sauvegardée."
 
-#: src/cli/kobobookscommand.cpp:408 src/core/kobobooks.cpp:684
+#: src/cli/kobobookscommand.cpp:414 src/core/kobobooks.cpp:666
 #, kde-format
 msgid "this change was already undone"
 msgstr "ce changement a déjà été annulé"
 
-#: src/cli/kobobookscommand.cpp:416 src/core/kobobooks.cpp:695
+#: src/cli/kobobookscommand.cpp:422 src/core/kobobooks.cpp:677
 #, kde-format
 msgid "nothing to undo"
 msgstr "rien à annuler"
 
-#: src/cli/kobobookscommand.cpp:419
+#: src/cli/kobobookscommand.cpp:425
 #, kde-format
 msgid "1 change of %2 will be undone."
 msgid_plural "%1 changes of %2 will be undone."
 msgstr[0] "%1 changement de %2 sera annulé."
 msgstr[1] "%1 changements de %2 seront annulés."
 
-#: src/cli/kobobookscommand.cpp:429
+#: src/cli/kobobookscommand.cpp:435
 #, kde-format
 msgid ""
 "usage: kobold device books | hide <id>... | show <id>... | mark-read <id>... "
@@ -2877,7 +2905,7 @@ msgstr ""
 "<id>... | mark-unread <id>... | delete <id>... | history | undo [<lot>] | "
 "backups | restore <sauvegarde>"
 
-#: src/cli/kobosynccommand.cpp:35
+#: src/cli/kobosynccommand.cpp:37
 #, kde-format
 msgid ""
 "usage: kobold kobo-sync status | install [--key-from-stdin] | uninstall [--"
@@ -2888,23 +2916,23 @@ msgstr ""
 "uninstall [--delete-key] | reinstall | set-key [--create] [--delete-old] | "
 "reset [--yes] | sideload-on | sideload-off"
 
-#: src/cli/kobosynccommand.cpp:52
+#: src/cli/kobosynccommand.cpp:54
 #, kde-format
 msgid "Komga API key for the Kobo: "
 msgstr "Clé d'API Komga pour le Kobo : "
 
-#: src/cli/kobosynccommand.cpp:63
+#: src/cli/kobosynccommand.cpp:65
 #, kde-format
 msgid "kobo-sync reset asks for confirmation; pass --yes to skip it"
 msgstr ""
 "kobo-sync reset demande une confirmation ; indiquez --yes pour l'éviter"
 
-#: src/cli/kobosynccommand.cpp:66
+#: src/cli/kobosynccommand.cpp:68
 #, kde-format
 msgid "Every book will be downloaded again by the Kobo. Continue? [y/N] "
 msgstr "Le Kobo téléchargera de nouveau tous les livres. Continuer ? [o/N] "
 
-#: src/cli/kobosynccommand.cpp:90
+#: src/cli/kobosynccommand.cpp:92
 #, kde-format
 msgid ""
 "Komga does not let the API key create keys; run this in a terminal to sign "
@@ -2913,7 +2941,7 @@ msgstr ""
 "Komga ne permet pas à la clé d'API de créer des clés ; lancez la commande "
 "dans un terminal pour vous connecter, ou indiquez --key-from-stdin"
 
-#: src/cli/kobosynccommand.cpp:94
+#: src/cli/kobosynccommand.cpp:96
 #, kde-format
 msgid ""
 "Komga asks for your email and password to create the Kobo's key. They are "
@@ -2922,96 +2950,96 @@ msgstr ""
 "Komga demande votre courriel et votre mot de passe pour créer la clé du "
 "Kobo. Ils servent une seule fois et ne sont pas gardés."
 
-#: src/cli/kobosynccommand.cpp:95
+#: src/cli/kobosynccommand.cpp:97
 #, kde-format
 msgid "Komga email: "
 msgstr "Courriel Komga : "
 
-#: src/cli/kobosynccommand.cpp:96
+#: src/cli/kobosynccommand.cpp:98
 #, kde-format
 msgid "Komga password: "
 msgstr "Mot de passe Komga : "
 
-#: src/cli/librarycommand.cpp:34 src/cli/selectcommand.cpp:311
+#: src/cli/librarycommand.cpp:42 src/cli/selectcommand.cpp:317
 #, kde-format
 msgid "no %1 named \"%2\""
 msgstr "aucun élément de type %1 nommé « %2 »"
 
-#: src/cli/librarycommand.cpp:40 src/cli/selectcommand.cpp:317
+#: src/cli/librarycommand.cpp:48 src/cli/selectcommand.cpp:323
 #, kde-format
 msgid "several %1 named \"%2\": %3; pass an id or --library"
 msgstr ""
 "plusieurs éléments de type %1 nommés « %2 » : %3 ; indiquez un identifiant "
 "ou --library"
 
-#: src/cli/librarycommand.cpp:72 src/cli/selectcommand.cpp:63
+#: src/cli/librarycommand.cpp:79 src/cli/selectcommand.cpp:69
 #, kde-format
 msgid "Note: no selection markers (%1)"
 msgstr "Remarque : pas de marques de sélection (%1)"
 
-#: src/cli/librarycommand.cpp:75 src/cli/librarycommand.cpp:95
+#: src/cli/librarycommand.cpp:82 src/cli/librarycommand.cpp:102
 #, kde-format
 msgid "%1; books are shown without selection markers"
 msgstr "%1 ; les livres sont affichés sans marques de sélection"
 
-#: src/cli/librarycommand.cpp:130
+#: src/cli/librarycommand.cpp:137
 #, kde-format
 msgid "library"
 msgstr "bibliothèque"
 
-#: src/cli/librarycommand.cpp:163
+#: src/cli/librarycommand.cpp:170
 #, kde-format
 msgid "No libraries."
 msgstr "Aucune bibliothèque."
 
-#: src/cli/librarycommand.cpp:212 src/cli/librarycommand.cpp:335
+#: src/cli/librarycommand.cpp:219 src/cli/librarycommand.cpp:341
 #, kde-format
 msgid "No series."
 msgstr "Aucune série."
 
-#: src/cli/librarycommand.cpp:229
+#: src/cli/librarycommand.cpp:235
 #, kde-format
 msgid "(%1 selected)"
 msgstr "(%1 sélectionné(s))"
 
-#: src/cli/librarycommand.cpp:262 src/cli/selectcommand.cpp:330
+#: src/cli/librarycommand.cpp:268 src/cli/selectcommand.cpp:336
 #, kde-format
 msgid "series"
 msgstr "série"
 
-#: src/cli/librarycommand.cpp:290
+#: src/cli/librarycommand.cpp:296
 #, kde-format
 msgid "No collections."
 msgstr "Aucune collection."
 
-#: src/cli/librarycommand.cpp:315 src/cli/selectcommand.cpp:344
+#: src/cli/librarycommand.cpp:321 src/cli/selectcommand.cpp:350
 #, kde-format
 msgid "collection"
 msgstr "collection"
 
-#: src/cli/librarycommand.cpp:365
+#: src/cli/librarycommand.cpp:371
 #, kde-format
 msgid "No read lists."
 msgstr "Aucune liste de lecture."
 
-#: src/cli/librarycommand.cpp:383 src/cli/selectcommand.cpp:358
+#: src/cli/librarycommand.cpp:388 src/cli/selectcommand.cpp:364
 #, kde-format
 msgid "read list"
 msgstr "liste de lecture"
 
-#: src/cli/librarycommand.cpp:414
+#: src/cli/librarycommand.cpp:419
 #, kde-format
 msgid "1 book, %2 selected."
 msgid_plural "%1 books, %2 selected."
 msgstr[0] "%1 livre, %2 sélectionné(s)."
 msgstr[1] "%1 livres, %2 sélectionné(s)."
 
-#: src/cli/librarycommand.cpp:415
+#: src/cli/librarycommand.cpp:420
 #, kde-format
 msgid "Add books with: kobold select add <id>..."
 msgstr "Ajoutez des livres avec : kobold select add <id>..."
 
-#: src/cli/main.cpp:80
+#: src/cli/main.cpp:73
 #, kde-format
 msgid ""
 "Commands:\n"
@@ -3176,23 +3204,28 @@ msgstr ""
 "  shelf set-comicvine-key  Lire la clé d'API ComicVine sur l'entrée standard "
 "et l'enregistrer"
 
-#: src/cli/main.cpp:133
+#: src/cli/main.cpp:135
 #, kde-format
-msgid "Command to run, see above."
-msgstr "Commande à exécuter, voir ci-dessus."
+msgid "Show this help."
+msgstr "Afficher cette aide."
 
-#: src/cli/main.cpp:134
+#: src/cli/main.cpp:136
+#, kde-format
+msgid "Show the version."
+msgstr "Afficher la version."
+
+#: src/cli/main.cpp:137
 #, kde-format
 msgid "config set-api-key: store the key without checking it against Komga."
 msgstr ""
 "config set-api-key : enregistrer la clé sans la vérifier auprès de Komga."
 
-#: src/cli/main.cpp:136
+#: src/cli/main.cpp:138
 #, kde-format
 msgid "config set-profile: remove the comic profile override of the Kobo."
 msgstr "config set-profile : retirer le profil BD imposé au Kobo."
 
-#: src/cli/main.cpp:138
+#: src/cli/main.cpp:139
 #, kde-format
 msgid "Use the Kobo mounted at <path> instead of detecting it."
 msgstr "Utiliser le Kobo monté à <path> au lieu de le détecter."
@@ -3202,7 +3235,7 @@ msgstr "Utiliser le Kobo monté à <path> au lieu de le détecter."
 msgid "Print debug messages."
 msgstr "Afficher les messages de débogage."
 
-#: src/cli/main.cpp:142
+#: src/cli/main.cpp:141
 #, kde-format
 msgid ""
 "sync, pull-progress, kobo-sync: print the planned changes without modifying "
@@ -3211,13 +3244,13 @@ msgstr ""
 "sync, pull-progress, kobo-sync : afficher les changements prévus sans rien "
 "modifier."
 
-#: src/cli/main.cpp:144
+#: src/cli/main.cpp:142
 #, kde-format
 msgid "sync: accept a Kobo previously synced from another Komga server."
 msgstr ""
 "sync : accepter un Kobo synchronisé auparavant depuis un autre serveur Komga."
 
-#: src/cli/main.cpp:147
+#: src/cli/main.cpp:143
 #, kde-format
 msgid ""
 "library, select search: only consider the Komga library <library> (id or "
@@ -3226,7 +3259,7 @@ msgstr ""
 "library, select search : ne considérer que la bibliothèque Komga <library> "
 "(identifiant ou nom)."
 
-#: src/cli/main.cpp:151
+#: src/cli/main.cpp:144
 #, kde-format
 msgid ""
 "select add/remove: follow or stop following the series <series> (id or name)."
@@ -3234,20 +3267,20 @@ msgstr ""
 "select add/remove : suivre ou ne plus suivre la série <series> (identifiant "
 "ou nom)."
 
-#: src/cli/main.cpp:155
+#: src/cli/main.cpp:145
 #, kde-format
 msgid ""
 "select add/remove: follow or stop following the collection <collection>."
 msgstr ""
 "select add/remove : suivre ou ne plus suivre la collection <collection>."
 
-#: src/cli/main.cpp:159
+#: src/cli/main.cpp:146
 #, kde-format
 msgid "select add/remove: follow or stop following the read list <readlist>."
 msgstr ""
 "select add/remove : suivre ou ne plus suivre la liste de lecture <readlist>."
 
-#: src/cli/main.cpp:163
+#: src/cli/main.cpp:147
 #, kde-format
 msgid ""
 "select add --series: only the volumes in <range>, e.g. 1-10 or 1-3,7,10-."
@@ -3255,34 +3288,34 @@ msgstr ""
 "select add --series : seulement les tomes de <range>, par exemple 1-10 ou "
 "1-3,7,10-."
 
-#: src/cli/main.cpp:167
+#: src/cli/main.cpp:148
 #, kde-format
 msgid "The Kobo to work on, by name or serial number (see kobold device list)."
 msgstr ""
 "Le Kobo à utiliser, par nom ou numéro de série (voir kobold device list)."
 
-#: src/cli/main.cpp:170
+#: src/cli/main.cpp:149
 #, kde-format
 msgid "kobo-sync install: read the Kobo's Komga key from standard input."
 msgstr "kobo-sync install : lire la clé Komga du Kobo sur l'entrée standard."
 
-#: src/cli/main.cpp:172
+#: src/cli/main.cpp:150
 #, kde-format
 msgid "kobo-sync set-key: create a new Komga key instead of reading one."
 msgstr ""
 "kobo-sync set-key : créer une nouvelle clé Komga au lieu d'en lire une."
 
-#: src/cli/main.cpp:174
+#: src/cli/main.cpp:151
 #, kde-format
 msgid "kobo-sync set-key: delete the former key in Komga."
 msgstr "kobo-sync set-key : supprimer l'ancienne clé dans Komga."
 
-#: src/cli/main.cpp:176
+#: src/cli/main.cpp:152
 #, kde-format
 msgid "kobo-sync uninstall: also delete the Kobo's key in Komga."
 msgstr "kobo-sync uninstall : supprimer aussi la clé du Kobo dans Komga."
 
-#: src/cli/main.cpp:178
+#: src/cli/main.cpp:153
 #, kde-format
 msgid ""
 "sync, kobo-sync reset, device hide/show/undo/restore: answer every question "
@@ -3291,12 +3324,12 @@ msgstr ""
 "sync, kobo-sync reset, device hide/show/undo/restore : répondre à chaque "
 "question par défaut."
 
-#: src/cli/main.cpp:181
+#: src/cli/main.cpp:154
 #, kde-format
 msgid "sync: remove the books that left the selection without asking."
 msgstr "sync : retirer sans demander les livres sortis de la sélection."
 
-#: src/cli/main.cpp:183
+#: src/cli/main.cpp:155
 #, kde-format
 msgid ""
 "sync: remove the books their library (Komga or a shelf) no longer has, "
@@ -3305,32 +3338,32 @@ msgstr ""
 "sync : retirer sans demander les livres que leur bibliothèque (Komga ou une "
 "étagère) n'a plus."
 
-#: src/cli/main.cpp:185
+#: src/cli/main.cpp:156
 #, kde-format
 msgid "sync: eject the Kobo afterwards when the sync changed it."
 msgstr "sync : éjecter ensuite le Kobo si la synchronisation l'a modifié."
 
-#: src/cli/main.cpp:187
+#: src/cli/main.cpp:157
 #, kde-format
 msgid "Ask for the parental PIN and show adult content."
 msgstr "Demander le NIP parental et afficher le contenu adulte."
 
-#: src/cli/main.cpp:189
+#: src/cli/main.cpp:158
 #, kde-format
 msgid "parental disable: forget a lost PIN."
 msgstr "parental disable : oublier un NIP perdu."
 
-#: src/cli/main.cpp:191
+#: src/cli/main.cpp:159
 #, kde-format
 msgid "device books: only the hidden books."
 msgstr "device books : seulement les livres masqués."
 
-#: src/cli/main.cpp:193
+#: src/cli/main.cpp:160
 #, kde-format
 msgid "device books: only the books shown on the Kobo."
 msgstr "device books : seulement les livres affichés sur le Kobo."
 
-#: src/cli/main.cpp:195
+#: src/cli/main.cpp:161
 #, kde-format
 msgid ""
 "device books: only the books from <origin>: store, komga, kobold or other."
@@ -3338,7 +3371,7 @@ msgstr ""
 "device books : seulement les livres de <origine> : store, komga, kobold ou "
 "other."
 
-#: src/cli/main.cpp:197
+#: src/cli/main.cpp:162
 #, kde-format
 msgid ""
 "device books: only the books whose title, author or series contains <text>."
@@ -3346,13 +3379,13 @@ msgstr ""
 "device books : seulement les livres dont le titre, l'auteur ou la série "
 "contient <texte>."
 
-#: src/cli/main.cpp:199
+#: src/cli/main.cpp:163
 #, kde-format
 msgid "shelf edit: set <field>=<value> (repeat for several fields)."
 msgstr ""
 "shelf edit : définir <champ>=<valeur> (à répéter pour plusieurs champs)."
 
-#: src/cli/main.cpp:201
+#: src/cli/main.cpp:164
 #, kde-format
 msgid ""
 "shelf edit: clear the manual value of <field>, falling back to the next "
@@ -3361,169 +3394,174 @@ msgstr ""
 "shelf edit : effacer la valeur manuelle de <champ>, pour revenir à la source "
 "suivante."
 
-#: src/cli/main.cpp:203
+#: src/cli/main.cpp:165
 #, kde-format
 msgid "shelf lookup: use result <n> (1 is the first)."
 msgstr "shelf lookup : utiliser le résultat <n> (1 est le premier)."
 
-#: src/cli/main.cpp:205
+#: src/cli/main.cpp:166
 #, kde-format
 msgid "shelf lookup: apply these fields (comma separated, or all)."
 msgstr ""
 "shelf lookup : appliquer ces champs (séparés par des virgules, ou all)."
 
-#: src/cli/main.cpp:207
+#: src/cli/main.cpp:167
 #, kde-format
 msgid "sync, pull-progress: run for every connected Kobo."
 msgstr "sync, pull-progress : exécuter pour chaque Kobo connecté."
 
-#: src/cli/main.cpp:220
+#: src/cli/main.cpp:179
+#, kde-format
+msgid "Command to run, see above."
+msgstr "Commande à exécuter, voir ci-dessus."
+
+#: src/cli/main.cpp:193
 #, kde-format
 msgid "--all only applies to sync, pull-progress and device eject"
 msgstr "--all ne s'applique qu'à sync, pull-progress et device eject"
 
-#: src/cli/main.cpp:322
+#: src/cli/main.cpp:292
 #, kde-format
 msgid "--all cannot be combined with --kobo or --device"
 msgstr "--all ne peut pas être combiné avec --kobo ou --device"
 
-#: src/cli/main.cpp:442
+#: src/cli/main.cpp:406
 #, kde-format
 msgid "unknown command \"%1\"; see kobold --help"
 msgstr "commande « %1 » inconnue ; voir kobold --help"
 
-#: src/cli/parentalcommand.cpp:48
+#: src/cli/parentalcommand.cpp:49
 #, kde-format
 msgid "Parental control: off"
 msgstr "Contrôle parental : désactivé"
 
-#: src/cli/parentalcommand.cpp:51
+#: src/cli/parentalcommand.cpp:52
 #, kde-format
 msgid "Parental control: on"
 msgstr "Contrôle parental : activé"
 
-#: src/cli/parentalcommand.cpp:52
+#: src/cli/parentalcommand.cpp:53
 #, kde-format
 msgid "  Age rating from: %1"
 msgstr "  Classification à partir de : %1"
 
-#: src/cli/parentalcommand.cpp:52
+#: src/cli/parentalcommand.cpp:53
 #, kde-format
 msgid "  Age rule: off"
 msgstr "  Règle d'âge : désactivée"
 
-#: src/cli/parentalcommand.cpp:53
+#: src/cli/parentalcommand.cpp:54
 #, kde-format
 msgid "  Genre rule: off"
 msgstr "  Règle des genres : désactivée"
 
-#: src/cli/parentalcommand.cpp:53
+#: src/cli/parentalcommand.cpp:54
 #, kde-format
 msgid "  Genres containing: %1"
 msgstr "  Genres contenant : %1"
 
-#: src/cli/parentalcommand.cpp:63
+#: src/cli/parentalcommand.cpp:64
 #, kde-format
 msgid "--unlock needs a terminal to type the parental PIN"
 msgstr "--unlock a besoin d'un terminal pour saisir le NIP parental"
 
-#: src/cli/parentalcommand.cpp:68 src/cli/parentalcommand.cpp:141
-#: src/cli/parentalcommand.cpp:154
+#: src/cli/parentalcommand.cpp:69 src/cli/parentalcommand.cpp:142
+#: src/cli/parentalcommand.cpp:155
 #, kde-format
 msgid "Parental PIN: "
 msgstr "NIP parental : "
 
-#: src/cli/parentalcommand.cpp:97
+#: src/cli/parentalcommand.cpp:98
 #, kde-format
 msgid "kobold parental %1 needs a terminal to type the PIN"
 msgstr "kobold parental %1 a besoin d'un terminal pour saisir le NIP"
 
-#: src/cli/parentalcommand.cpp:103
+#: src/cli/parentalcommand.cpp:104
 #, kde-format
 msgid "Parental control is already on."
 msgstr "Le contrôle parental est déjà activé."
 
-#: src/cli/parentalcommand.cpp:106
+#: src/cli/parentalcommand.cpp:107
 #, kde-format
 msgid "New parental PIN (4 to 8 digits): "
 msgstr "Nouveau NIP parental (4 à 8 chiffres) : "
 
-#: src/cli/parentalcommand.cpp:107
+#: src/cli/parentalcommand.cpp:108
 #, kde-format
 msgid "New parental PIN again: "
 msgstr "Nouveau NIP parental de nouveau : "
 
-#: src/cli/parentalcommand.cpp:108
+#: src/cli/parentalcommand.cpp:109
 #, kde-format
 msgid "the two PINs differ"
 msgstr "les deux NIP sont différents"
 
-#: src/cli/parentalcommand.cpp:118
+#: src/cli/parentalcommand.cpp:119
 #, kde-format
 msgid "Parental control is on; adult series are hidden until the PIN is given."
 msgstr ""
 "Le contrôle parental est activé ; les séries adultes sont cachées tant que "
 "le NIP n'est pas donné."
 
-#: src/cli/parentalcommand.cpp:124
+#: src/cli/parentalcommand.cpp:125
 #, kde-format
 msgid "parental control is off; turn it on with: kobold parental enable"
 msgstr ""
 "le contrôle parental est désactivé ; activez-le avec : kobold parental enable"
 
-#: src/cli/parentalcommand.cpp:130
+#: src/cli/parentalcommand.cpp:131
 #, kde-format
 msgid "Forget the parental PIN and turn parental control off? [y/N] "
 msgstr "Oublier le NIP parental et désactiver le contrôle parental ? [o/N] "
 
-#: src/cli/parentalcommand.cpp:138 src/cli/parentalcommand.cpp:149
+#: src/cli/parentalcommand.cpp:139 src/cli/parentalcommand.cpp:150
 #, kde-format
 msgid "Parental control is off."
 msgstr "Le contrôle parental est désactivé."
 
-#: src/cli/removalprompt.cpp:18
+#: src/cli/removalprompt.cpp:22
 #, kde-format
 msgctxt "@info answer letter for remove"
 msgid "r"
 msgstr "r"
 
-#: src/cli/removalprompt.cpp:19
+#: src/cli/removalprompt.cpp:23
 #, kde-format
 msgctxt "@info answer letter for keep"
 msgid "k"
 msgstr "g"
 
-#: src/cli/removalprompt.cpp:20
+#: src/cli/removalprompt.cpp:24
 #, kde-format
 msgctxt "@info answer letter for remove all"
 msgid "a"
 msgstr "t"
 
-#: src/cli/removalprompt.cpp:21
+#: src/cli/removalprompt.cpp:25
 #, kde-format
 msgctxt "@info answer letter for keep all"
 msgid "l"
 msgstr "d"
 
-#: src/cli/removalprompt.cpp:22
+#: src/cli/removalprompt.cpp:26
 #, kde-format
 msgctxt "@info answer letter for cancel"
 msgid "c"
 msgstr "a"
 
-#: src/cli/removalprompt.cpp:33
+#: src/cli/removalprompt.cpp:37
 #, kde-format
 msgid "These books left the selection; Komga still has them:"
 msgstr "Ces livres sont sortis de la sélection ; Komga les a toujours :"
 
-#: src/cli/removalprompt.cpp:36
+#: src/cli/removalprompt.cpp:40
 #, kde-format
 msgid "These local files left the selection; the computer still has them:"
 msgstr ""
 "Ces fichiers locaux sont sortis de la sélection ; l'ordinateur les a "
 "toujours :"
 
-#: src/cli/removalprompt.cpp:39
+#: src/cli/removalprompt.cpp:43
 #, kde-format
 msgid ""
 "Their library (Komga or a shelf) no longer has these books; the Kobo has the "
@@ -3532,7 +3570,7 @@ msgstr ""
 "Leur bibliothèque (Komga ou une étagère) n'a plus ces livres ; le Kobo en a "
 "la seule copie :"
 
-#: src/cli/removalprompt.cpp:42
+#: src/cli/removalprompt.cpp:46
 #, kde-format
 msgid ""
 "These local files are gone from the computer; the Kobo has the only copy:"
@@ -3540,24 +3578,24 @@ msgstr ""
 "Ces fichiers locaux ont disparu de l'ordinateur ; le Kobo en a la seule "
 "copie :"
 
-#: src/cli/removalprompt.cpp:53
+#: src/cli/removalprompt.cpp:57
 #, kde-format
 msgid "  %1 (%2) — [R]emove, [k]eep, remove [a]ll, keep a[l]l, [c]ancel? "
 msgstr ""
 "  %1 (%2) — [R]etirer, [g]arder, [t]out retirer, tout gar[d]er, [a]nnuler ? "
 
-#: src/cli/removalprompt.cpp:54
+#: src/cli/removalprompt.cpp:58
 #, kde-format
 msgid "  %1 (%2) — [r]emove, [K]eep, remove [a]ll, keep a[l]l, [c]ancel? "
 msgstr ""
 "  %1 (%2) — [r]etirer, [G]arder, [t]out retirer, tout gar[d]er, [a]nnuler ? "
 
-#: src/cli/selectcommand.cpp:60 src/services/diagnosticsrunner.cpp:221
+#: src/cli/selectcommand.cpp:66 src/services/diagnosticsrunner.cpp:221
 #, kde-format
 msgid "Selection of %1:"
 msgstr "Sélection de %1 :"
 
-#: src/cli/selectcommand.cpp:69
+#: src/cli/selectcommand.cpp:75
 #, kde-format
 msgid ""
 "usage: kobold select add <id>... | add --series <series> [--volumes <range>] "
@@ -3574,69 +3612,69 @@ msgstr ""
 "              kobold select add-file <chemin>... | remove-file <chemin>...\n"
 "              kobold select list | search <texte> [--library <bibliothèque>]"
 
-#: src/cli/selectcommand.cpp:100
+#: src/cli/selectcommand.cpp:106
 #, kde-format
 msgid "invalid volume range \"%1\"; examples: 1-10, 5, 1-3,7,10-"
 msgstr "plage de tomes « %1 » non valable ; exemples : 1-10, 5, 1-3,7,10-"
 
-#: src/cli/selectcommand.cpp:135
+#: src/cli/selectcommand.cpp:141
 #, kde-format
 msgid "unknown book id %1"
 msgstr "identifiant de livre inconnu : %1"
 
-#: src/cli/selectcommand.cpp:141
+#: src/cli/selectcommand.cpp:147
 #, kde-format
 msgid "the selection was not changed"
 msgstr "la sélection n'a pas été modifiée"
 
-#: src/cli/selectcommand.cpp:148 src/cli/selectcommand.cpp:386
+#: src/cli/selectcommand.cpp:154 src/cli/selectcommand.cpp:391
 #, kde-format
 msgid "Already selected: %1"
 msgstr "Déjà sélectionné : %1"
 
-#: src/cli/selectcommand.cpp:151
+#: src/cli/selectcommand.cpp:157
 #, kde-format
 msgid "Added: %1 (%2)"
 msgstr "Ajouté : %1 (%2)"
 
-#: src/cli/selectcommand.cpp:153
+#: src/cli/selectcommand.cpp:159
 #, kde-format
 msgid "%1 is not supported yet and will be skipped by sync"
 msgstr "%1 n'est pas encore pris en charge et sera ignoré par sync"
 
-#: src/cli/selectcommand.cpp:180
+#: src/cli/selectcommand.cpp:186
 #, kde-format
 msgid "Removed 1 book from the selection."
 msgid_plural "Removed %1 books from the selection."
 msgstr[0] "%1 livre retiré de la sélection."
 msgstr[1] "%1 livres retirés de la sélection."
 
-#: src/cli/selectcommand.cpp:184 src/cli/selectcommand.cpp:197
-#: src/cli/selectcommand.cpp:402
+#: src/cli/selectcommand.cpp:190 src/cli/selectcommand.cpp:203
+#: src/cli/selectcommand.cpp:407
 #, kde-format
 msgid "%1 is not in the selection"
 msgstr "%1 n'est pas dans la sélection"
 
-#: src/cli/selectcommand.cpp:195
+#: src/cli/selectcommand.cpp:201
 #, kde-format
 msgid "%1 is selected through the followed %2; use --volumes or remove the %2"
 msgstr ""
 "%1 est sélectionné par le suivi de %2 ; utilisez --volumes ou retirez le "
 "suivi de %2"
 
-#: src/cli/selectcommand.cpp:233
+#: src/cli/selectcommand.cpp:239
 #, kde-format
 msgid "Following %2: 1 book"
 msgid_plural "Following %2: %1 books"
 msgstr[0] "Suivi de %2 : %1 livre"
 msgstr[1] "Suivi de %2 : %1 livres"
 
-#: src/cli/selectcommand.cpp:235
+#: src/cli/selectcommand.cpp:241
 #, kde-format
 msgid " (volumes %1)"
 msgstr " (tomes %1)"
 
-#: src/cli/selectcommand.cpp:239
+#: src/cli/selectcommand.cpp:245
 #, kde-format
 msgid ""
 "1 of them will be skipped by sync (unsupported format or not analyzed by "
@@ -3651,19 +3689,19 @@ msgstr[1] ""
 "%1 d'entre eux seront ignorés par sync (format non pris en charge ou non "
 "analysé par Komga)"
 
-#: src/cli/selectcommand.cpp:244 src/cli/selectcommand.cpp:473
+#: src/cli/selectcommand.cpp:250 src/cli/selectcommand.cpp:478
 #, kde-format
 msgid "Effective selection: 1 book."
 msgid_plural "Effective selection: %1 books."
 msgstr[0] "Sélection effective : %1 livre."
 msgstr[1] "Sélection effective : %1 livres."
 
-#: src/cli/selectcommand.cpp:266
+#: src/cli/selectcommand.cpp:272
 #, kde-format
 msgid "\"%1\" is not followed"
 msgstr "« %1 » n'est pas suivi"
 
-#: src/cli/selectcommand.cpp:274
+#: src/cli/selectcommand.cpp:280
 #, kde-format
 msgid ""
 "Stopped following \"%1\". Books it selected leave the Kobo at the next sync, "
@@ -3672,44 +3710,44 @@ msgstr ""
 "« %1 » n'est plus suivi. Les livres qu'il sélectionnait quitteront le Kobo à "
 "la prochaine synchronisation, sauf s'ils sont sélectionnés autrement."
 
-#: src/cli/selectcommand.cpp:297 src/cli/shelfcommand.cpp:602
+#: src/cli/selectcommand.cpp:303 src/cli/shelfcommand.cpp:595
 #, kde-format
 msgid "no series named \"%1\""
 msgstr "aucune série nommée « %1 »"
 
-#: src/cli/selectcommand.cpp:376
+#: src/cli/selectcommand.cpp:381
 #, kde-format
 msgid "%1 is not a file"
 msgstr "%1 n'est pas un fichier"
 
-#: src/cli/selectcommand.cpp:380
+#: src/cli/selectcommand.cpp:385
 #, kde-format
 msgid "%1 is not an EPUB, PDF, CBZ or CBR file"
 msgstr "%1 n'est pas un fichier EPUB, PDF, CBZ ou CBR"
 
-#: src/cli/selectcommand.cpp:386
+#: src/cli/selectcommand.cpp:391
 #, kde-format
 msgid "Added: %1"
 msgstr "Ajouté : %1"
 
-#: src/cli/selectcommand.cpp:400
+#: src/cli/selectcommand.cpp:405
 #, kde-format
 msgid "Removed: %1 (it leaves the Kobo at the next sync, after confirmation)"
 msgstr ""
 "Retiré : %1 (il quittera le Kobo à la prochaine synchronisation, après "
 "confirmation)"
 
-#: src/cli/selectcommand.cpp:418
+#: src/cli/selectcommand.cpp:423
 #, kde-format
 msgid "Local files:"
 msgstr "Fichiers locaux :"
 
-#: src/cli/selectcommand.cpp:420
+#: src/cli/selectcommand.cpp:425
 #, kde-format
 msgid "%1 (missing on the computer)"
 msgstr "%1 (absent de l'ordinateur)"
 
-#: src/cli/selectcommand.cpp:432
+#: src/cli/selectcommand.cpp:437
 #, kde-format
 msgid ""
 "The selection is empty. Find books with: kobold select search <text> or "
@@ -3718,65 +3756,65 @@ msgstr ""
 "La sélection est vide. Trouvez des livres avec : kobold select search "
 "<texte> ou kobold library series"
 
-#: src/cli/selectcommand.cpp:459 src/cli/selectcommand.cpp:478
+#: src/cli/selectcommand.cpp:464 src/cli/selectcommand.cpp:483
 #, kde-format
 msgid "(none)"
 msgstr "(aucun)"
 
-#: src/cli/selectcommand.cpp:462
+#: src/cli/selectcommand.cpp:467
 #, kde-format
 msgid "Series:"
 msgstr "Séries :"
 
-#: src/cli/selectcommand.cpp:463
+#: src/cli/selectcommand.cpp:468
 #, kde-format
 msgid "Collections:"
 msgstr "Collections :"
 
-#: src/cli/selectcommand.cpp:464
+#: src/cli/selectcommand.cpp:469
 #, kde-format
 msgid "Read lists:"
 msgstr "Listes de lecture :"
 
-#: src/cli/selectcommand.cpp:476
+#: src/cli/selectcommand.cpp:481
 #, kde-format
 msgid "Books:"
 msgstr "Livres :"
 
-#: src/cli/selectcommand.cpp:513
+#: src/cli/selectcommand.cpp:518
 #, kde-format
 msgid "No book matches."
 msgstr "Aucun livre ne correspond."
 
-#: src/cli/selectcommand.cpp:522
+#: src/cli/selectcommand.cpp:527
 #, kde-format
 msgid "* = already selected. Add books with: kobold select add <id>..."
 msgstr ""
 "* = déjà sélectionné. Ajoutez des livres avec : kobold select add <id>..."
 
-#: src/cli/selectcommand.cpp:546
+#: src/cli/selectcommand.cpp:551
 #, kde-format
 msgid "no library named \"%1\""
 msgstr "aucune bibliothèque nommée « %1 »"
 
-#: src/cli/selectcommand.cpp:547
+#: src/cli/selectcommand.cpp:552
 #, kde-format
 msgid "several libraries named \"%1\"; pass an id"
 msgstr "plusieurs bibliothèques nommées « %1 » ; indiquez un identifiant"
 
-#: src/cli/shelfcommand.cpp:137
+#: src/cli/shelfcommand.cpp:138
 #, kde-format
 msgid "File: %1"
 msgstr "Fichier : %1"
 
-#: src/cli/shelfcommand.cpp:145
+#: src/cli/shelfcommand.cpp:146
 #, kde-format
 msgid "Series %2: 1 book"
 msgid_plural "Series %2: %1 books"
 msgstr[0] "Série %2 : %1 livre"
 msgstr[1] "Série %2 : %1 livres"
 
-#: src/cli/shelfcommand.cpp:155
+#: src/cli/shelfcommand.cpp:156
 #, kde-format
 msgid ""
 "usage: kobold shelf edit <book or series>... --set <field>=<value> --unset "
@@ -3785,29 +3823,29 @@ msgstr ""
 "usage : kobold shelf edit <livre ou série>... --set <champ>=<valeur> --unset "
 "<champ>"
 
-#: src/cli/shelfcommand.cpp:169
+#: src/cli/shelfcommand.cpp:170
 #, kde-format
 msgid "edit one series at a time"
 msgstr "modifie une série à la fois"
 
-#: src/cli/shelfcommand.cpp:175
+#: src/cli/shelfcommand.cpp:176
 #, kde-format
 msgid "edit either books or one series"
 msgstr "modifie soit des livres, soit une série"
 
-#: src/cli/shelfcommand.cpp:187 src/cli/shelfcommand.cpp:199
+#: src/cli/shelfcommand.cpp:188 src/cli/shelfcommand.cpp:200
 #, kde-format
 msgid "cannot set \"%1\"; the fields are: %2"
 msgstr "impossible de définir « %1 » ; les champs sont : %2"
 
-#: src/cli/shelfcommand.cpp:220
+#: src/cli/shelfcommand.cpp:221
 #, kde-format
 msgid "Saved for 1 book."
 msgid_plural "Saved for %1 books."
 msgstr[0] "Enregistré pour %1 livre."
 msgstr[1] "Enregistré pour %1 livres."
 
-#: src/cli/shelfcommand.cpp:221
+#: src/cli/shelfcommand.cpp:222
 #, kde-format
 msgid ""
 "Books already on a Kobo are copied again at the next sync when what the Kobo "
@@ -3816,7 +3854,7 @@ msgstr ""
 "Les livres déjà sur une Kobo sont recopiés à la prochaine synchronisation si "
 "ce que la Kobo affiche a changé."
 
-#: src/cli/shelfcommand.cpp:282
+#: src/cli/shelfcommand.cpp:277
 #, kde-format
 msgid ""
 "No ComicVine key (kobold shelf set-comicvine-key): searching book sources."
@@ -3824,68 +3862,68 @@ msgstr ""
 "Pas de clé ComicVine (kobold shelf set-comicvine-key) : recherche dans les "
 "sources de livres."
 
-#: src/cli/shelfcommand.cpp:289
+#: src/cli/shelfcommand.cpp:284
 #, kde-format
 msgid "Searching for \"%1\"…"
 msgstr "Recherche de « %1 »…"
 
-#: src/cli/shelfcommand.cpp:309
+#: src/cli/shelfcommand.cpp:304
 #, kde-format
 msgid "pass --pick <n> to choose a result"
 msgstr "passe --pick <n> pour choisir un résultat"
 
-#: src/cli/shelfcommand.cpp:312
+#: src/cli/shelfcommand.cpp:307
 #, kde-format
 msgid "Result to use (1-%1, empty to cancel): "
 msgstr "Résultat à utiliser (1-%1, vide pour annuler) : "
 
-#: src/cli/shelfcommand.cpp:319
+#: src/cli/shelfcommand.cpp:314
 #, kde-format
 msgid "there is no result %1"
 msgstr "il n'y a pas de résultat %1"
 
-#: src/cli/shelfcommand.cpp:340
+#: src/cli/shelfcommand.cpp:335
 #, kde-format
 msgid "This result brings nothing new."
 msgstr "Ce résultat n'apporte rien de nouveau."
 
-#: src/cli/shelfcommand.cpp:346
+#: src/cli/shelfcommand.cpp:341
 #, kde-format
 msgid "pass --fields <field,...> or --fields all to choose the fields"
 msgstr "passe --fields <champ,...> ou --fields all pour choisir les champs"
 
-#: src/cli/shelfcommand.cpp:349
+#: src/cli/shelfcommand.cpp:344
 #, kde-format
 msgid "Fields to apply (names separated by commas, all, empty to cancel): "
 msgstr ""
 "Champs à appliquer (noms séparés par des virgules, all, vide pour annuler) : "
 
-#: src/cli/shelfcommand.cpp:359
+#: src/cli/shelfcommand.cpp:354
 #, kde-format
 msgid "this result has no %1; it offers: %2"
 msgstr "ce résultat n'a pas de %1 ; il propose : %2"
 
-#: src/cli/shelfcommand.cpp:380
+#: src/cli/shelfcommand.cpp:375
 #, kde-format
 msgid "the cover could not be downloaded: %1"
 msgstr "la couverture n'a pas pu être téléchargée : %1"
 
-#: src/cli/shelfcommand.cpp:399
+#: src/cli/shelfcommand.cpp:394
 #, kde-format
 msgid "Copy %1 to every volume? [y/N] "
 msgstr "Copier %1 dans chaque tome ? [o/N] "
 
-#: src/cli/shelfcommand.cpp:423
+#: src/cli/shelfcommand.cpp:417
 #, kde-format
 msgid "ComicVine API key (empty to remove): "
 msgstr "Clé d'API ComicVine (vide pour la retirer) : "
 
-#: src/cli/shelfcommand.cpp:463
+#: src/cli/shelfcommand.cpp:457
 #, kde-format
 msgid "Scanning %1 (%2)…"
 msgstr "Scan de %1 (%2)…"
 
-#: src/cli/shelfcommand.cpp:477
+#: src/cli/shelfcommand.cpp:471
 #, kde-format
 msgid ""
 "%1: %2 new, %3 changed, %4 moved, %5 missing, %6 forgotten, %7 unchanged."
@@ -3893,277 +3931,281 @@ msgstr ""
 "%1 : %2 nouveaux, %3 modifiés, %4 déplacés, %5 absents, %6 oubliés, %7 "
 "inchangés."
 
-#: src/cli/shelfcommand.cpp:513
+#: src/cli/shelfcommand.cpp:507
 #, kde-format
 msgid "Shelf %1 added."
 msgstr "Étagère %1 ajoutée."
 
-#: src/cli/shelfcommand.cpp:519 src/cli/shelfcommand.cpp:539
-#: src/cli/shelfcommand.cpp:567
+#: src/cli/shelfcommand.cpp:513 src/cli/shelfcommand.cpp:533
+#: src/cli/shelfcommand.cpp:561
 #, kde-format
 msgid "no shelf named \"%1\""
 msgstr "aucune étagère nommée « %1 »"
 
-#: src/cli/shelfcommand.cpp:524
+#: src/cli/shelfcommand.cpp:518
 #, kde-format
 msgid "Shelf %1 removed; its files were not touched."
 msgstr "Étagère %1 retirée ; ses fichiers n'ont pas été touchés."
 
-#: src/cli/shelfcommand.cpp:531
+#: src/cli/shelfcommand.cpp:525
 #, kde-format
 msgid "Shelf %1 renamed to %2."
 msgstr "Étagère %1 renommée en %2."
 
-#: src/cli/shelfcommand.cpp:553
+#: src/cli/shelfcommand.cpp:547
 #, kde-format
 msgid "No shelves. Add one with: kobold shelf add <name> <folder>"
 msgstr "Aucune étagère. Ajoutez-en une avec : kobold shelf add <nom> <dossier>"
 
-#: src/cli/shelfcommand.cpp:557
+#: src/cli/shelfcommand.cpp:551
 #, kde-format
 msgid "unavailable (is the share mounted?)"
 msgstr "indisponible (le partage est-il monté ?)"
 
-#: src/cli/shelfcommand.cpp:635
+#: src/cli/shelfcommand.cpp:628
 #, kde-format
 msgid "Edits exported to %1."
 msgstr "Modifications exportées vers %1."
 
-#: src/cli/shelfcommand.cpp:653
+#: src/cli/shelfcommand.cpp:646
 #, kde-format
 msgid "Shelf %1 created in %2. Put books there, then: kobold shelf scan"
 msgstr "Étagère %1 créée dans %2. Mets-y des livres, puis : kobold shelf scan"
 
-#: src/core/apikeystore.cpp:31 src/core/apikeystore.cpp:45
+#: src/core/apikeystore.cpp:45
 #, kde-format
 msgid "keychain error: %1"
 msgstr "erreur du trousseau : %1"
 
-#: src/core/base/text.cpp:290
+#: src/core/apikeystore.cpp:67 src/core/apikeystore.cpp:94
+#, kde-format
+msgid "the keyring is locked"
+msgstr "le trousseau est verrouillé"
+
+#: src/core/base/text.cpp:302
 #, kde-format
 msgctxt "@info size in bytes"
 msgid "%1 bytes"
 msgstr "%1 octets"
 
-#: src/core/base/text.cpp:297
+#: src/core/base/text.cpp:309
 #, kde-format
 msgctxt "@info size in kibibytes"
 msgid "%1 KiB"
 msgstr "%1 Kio"
 
-#: src/core/base/text.cpp:299
+#: src/core/base/text.cpp:311
 #, kde-format
 msgctxt "@info size in mebibytes"
 msgid "%1 MiB"
 msgstr "%1 Mio"
 
-#: src/core/base/text.cpp:301
+#: src/core/base/text.cpp:313
 #, kde-format
 msgctxt "@info size in gibibytes"
 msgid "%1 GiB"
 msgstr "%1 Gio"
 
-#: src/core/base/text.cpp:303
+#: src/core/base/text.cpp:315
 #, kde-format
 msgctxt "@info size in tebibytes"
 msgid "%1 TiB"
 msgstr "%1 Tio"
 
-#: src/core/comicconverter.cpp:60 src/core/comicconverter.cpp:141
+#: src/core/comicconverter.cpp:54 src/core/comicconverter.cpp:138
 #, kde-format
 msgid "kcc-c2e not found in PATH"
 msgstr "kcc-c2e introuvable dans PATH"
 
-#: src/core/comicconverter.cpp:64 src/core/converter.cpp:54
-#: src/core/epubmetadatawriter.cpp:135 src/core/syncexecutor.cpp:882
+#: src/core/comicconverter.cpp:58 src/core/converter.cpp:48
+#: src/core/epubmetadatawriter.cpp:170 src/core/syncexecutor.cpp:844
 #, kde-format
 msgid "cannot replace %1"
 msgstr "impossible de remplacer %1"
 
-#: src/core/comicconverter.cpp:71
+#: src/core/comicconverter.cpp:65
 #, kde-format
 msgid "cannot create a work directory: %1"
 msgstr "impossible de créer un dossier de travail : %1"
 
-#: src/core/comicconverter.cpp:106 src/core/comicconverter.cpp:152
+#: src/core/comicconverter.cpp:100 src/core/comicconverter.cpp:149
 #, kde-format
 msgid "cannot start kcc-c2e: %1"
 msgstr "impossible de lancer kcc-c2e : %1"
 
-#: src/core/comicconverter.cpp:109
+#: src/core/comicconverter.cpp:103
 #, kde-format
 msgid "kcc-c2e timed out after %1 s"
 msgstr "kcc-c2e a dépassé le délai de %1 s"
 
-#: src/core/comicconverter.cpp:111
+#: src/core/comicconverter.cpp:105
 #, kde-format
 msgid "kcc-c2e crashed"
 msgstr "kcc-c2e a planté"
 
-#: src/core/comicconverter.cpp:115
+#: src/core/comicconverter.cpp:109
 #, kde-format
 msgid "kcc-c2e failed (exit code %1)"
 msgstr "kcc-c2e a échoué (code de sortie %1)"
 
-#: src/core/comicconverter.cpp:122
+#: src/core/comicconverter.cpp:119
 #, kde-format
 msgid "kcc-c2e produced %1 KEPUB files instead of one"
 msgstr "kcc-c2e a produit %1 fichiers KEPUB au lieu d'un seul"
 
-#: src/core/comicconverter.cpp:124 src/core/epubmetadatawriter.cpp:113
-#: src/core/epubmetadatawriter.cpp:129 src/core/shelfcovers.cpp:100
+#: src/core/comicconverter.cpp:121 src/core/epubmetadatawriter.cpp:164
+#: src/core/shelfcovers.cpp:93
 #, kde-format
 msgid "cannot write %1"
 msgstr "impossible d'écrire %1"
 
-#: src/core/comicconverter.cpp:159
+#: src/core/comicconverter.cpp:156
 #, kde-format
 msgid "kcc-c2e --help failed: %1"
 msgstr "kcc-c2e --help a échoué : %1"
 
-#: src/core/comicconverter.cpp:167
+#: src/core/comicconverter.cpp:164
 #, kde-format
 msgid "cannot read the kcc-c2e version"
 msgstr "impossible de lire la version de kcc-c2e"
 
-#: src/core/comicconverter.cpp:174
+#: src/core/comicconverter.cpp:171
 #, kde-format
 msgid "kcc-c2e %1 is too old, %2 or later is required"
 msgstr "kcc-c2e %1 est trop ancien, %2 ou plus récent est requis"
 
-#: src/core/converter.cpp:50 src/core/converter.cpp:94
+#: src/core/converter.cpp:44 src/core/converter.cpp:88
 #, kde-format
 msgid "kepubify not found in PATH"
 msgstr "kepubify introuvable dans PATH"
 
-#: src/core/converter.cpp:66 src/core/converter.cpp:105
+#: src/core/converter.cpp:60 src/core/converter.cpp:99
 #, kde-format
 msgid "cannot start kepubify: %1"
 msgstr "impossible de lancer kepubify : %1"
 
-#: src/core/converter.cpp:68
+#: src/core/converter.cpp:62
 #, kde-format
 msgid "kepubify timed out after %1 s"
 msgstr "kepubify a dépassé le délai de %1 s"
 
-#: src/core/converter.cpp:70
+#: src/core/converter.cpp:64
 #, kde-format
 msgid "kepubify crashed"
 msgstr "kepubify a planté"
 
-#: src/core/converter.cpp:73
+#: src/core/converter.cpp:67
 #, kde-format
 msgid "kepubify failed (exit code %1)"
 msgstr "kepubify a échoué (code de sortie %1)"
 
-#: src/core/converter.cpp:78
+#: src/core/converter.cpp:72
 #, kde-format
 msgid "kepubify did not produce %1"
 msgstr "kepubify n'a pas produit %1"
 
-#: src/core/converter.cpp:111
+#: src/core/converter.cpp:105
 #, kde-format
 msgid "kepubify --version failed"
 msgstr "kepubify --version a échoué"
 
-#: src/core/converter.cpp:119
+#: src/core/converter.cpp:113
 #, kde-format
 msgid "cannot read the kepubify version"
 msgstr "impossible de lire la version de kepubify"
 
-#: src/core/converter.cpp:126
+#: src/core/converter.cpp:120
 #, kde-format
 msgid "kepubify %1 is too old, %2 or later is required"
 msgstr "kepubify %1 est trop ancien, %2 ou plus récent est requis"
 
-#: src/core/deviceidentity.cpp:42 src/core/epubmetadatawriter.cpp:100
-#: src/core/komgaclient.cpp:590 src/core/shelfcovers.cpp:110
-#: src/core/syncexecutor.cpp:700
+#: src/core/deviceidentity.cpp:43 src/core/epubmetadatawriter.cpp:141
+#: src/core/komgaclient.cpp:552 src/core/shelfcovers.cpp:103
+#: src/core/syncexecutor.cpp:663
 #, kde-format
 msgid "cannot read %1"
 msgstr "impossible de lire %1"
 
-#: src/core/deviceidentity.cpp:53
+#: src/core/deviceidentity.cpp:54
 #, kde-format
 msgid "unexpected .kobo/version content"
 msgstr "contenu inattendu dans .kobo/version"
 
-#: src/core/devicelocator.cpp:34
+#: src/core/devicelocator.cpp:30
 #, kde-format
 msgid "%1 is not a Kobo: .kobo/KoboReader.sqlite not found"
 msgstr "%1 n'est pas un Kobo : .kobo/KoboReader.sqlite introuvable"
 
-#: src/core/devicelocator.cpp:57
+#: src/core/devicelocator.cpp:53
 #, kde-format
 msgid "no Kobo found; plug it in and unlock it, or pass --device <path>"
 msgstr ""
 "aucun Kobo trouvé ; branchez-le et déverrouillez-le, ou indiquez --device "
 "<chemin>"
 
-#: src/core/devicelocator.cpp:60
+#: src/core/devicelocator.cpp:56
 #, kde-format
 msgid "several Kobo devices found (%1); pass --device <path>"
 msgstr "plusieurs Kobo trouvés (%1) ; indiquez --device <chemin>"
 
-#: src/core/epubmetadatawriter.cpp:105
+#: src/core/epubmetadatawriter.cpp:146
 #, kde-format
 msgid "%1 has no package document"
 msgstr "%1 n'a pas de document de paquet (OPF)"
 
-#: src/core/jsonfile.cpp:28 src/core/koboconf.cpp:200
-#: src/core/syncexecutor.cpp:41 src/core/syncexecutor.cpp:52
+#: src/core/jsonfile.cpp:19 src/core/koboconf.cpp:201
+#: src/core/syncexecutor.cpp:36
 #, kde-format
 msgid "cannot read %1: %2"
 msgstr "impossible de lire %1 : %2"
 
-#: src/core/jsonfile.cpp:35
+#: src/core/jsonfile.cpp:25
 #, kde-format
 msgid "invalid JSON in %1 at offset %2: %3"
 msgstr "JSON non valable dans %1 à la position %2 : %3"
 
-#: src/core/jsonfile.cpp:39
+#: src/core/jsonfile.cpp:29
 #, kde-format
 msgid "invalid content in %1: expected a JSON object"
 msgstr "contenu non valable dans %1 : un objet JSON est attendu"
 
-#: src/core/jsonfile.cpp:52
+#: src/core/jsonfile.cpp:42
 #, kde-format
 msgid "cannot create directory %1"
 msgstr "impossible de créer le dossier %1"
 
-#: src/core/jsonfile.cpp:58 src/core/jsonfile.cpp:67 src/core/jsonfile.cpp:71
-#: src/core/koboconf.cpp:221 src/core/komgaclient.cpp:599
-#: src/core/komgaclient.cpp:623 src/core/komgaclient.cpp:626
-#: src/core/syncexecutor.cpp:46 src/core/syncexecutor.cpp:56
+#: src/core/jsonfile.cpp:46 src/core/koboconf.cpp:221
+#: src/core/komgaclient.cpp:36 src/core/komgaclient.cpp:569
+#: src/core/syncexecutor.cpp:40
 #, kde-format
 msgid "cannot write %1: %2"
 msgstr "impossible d'écrire %1 : %2"
 
-#: src/core/kobobooks.cpp:167 src/core/kobodatabase.cpp:27
-#: src/core/kobodatabase.cpp:34
+#: src/core/kobobooks.cpp:151 src/core/kobodatabase.cpp:25
+#: src/core/kobodatabase.cpp:32
 #, kde-format
 msgid "cannot copy %1"
 msgstr "impossible de copier %1"
 
-#: src/core/kobobooks.cpp:308 src/core/kobobooks.cpp:560
-#: src/core/kobobooks.cpp:606 src/core/kobobooks.cpp:724
-#: src/core/kobodatabase.cpp:73
+#: src/core/kobobooks.cpp:292 src/core/kobobooks.cpp:543
+#: src/core/kobobooks.cpp:588 src/core/kobobooks.cpp:736
+#: src/core/kobodatabase.cpp:60
 #, kde-format
 msgid "cannot open the Kobo database: %1"
 msgstr "impossible d'ouvrir la base de données du Kobo : %1"
 
-#: src/core/kobobooks.cpp:331 src/core/kobodatabase.cpp:80
+#: src/core/kobobooks.cpp:351 src/core/kobodatabase.cpp:78
 #, kde-format
 msgid "cannot read the Kobo database: %1"
 msgstr "impossible de lire la base de données du Kobo : %1"
 
-#: src/core/kobobooks.cpp:400 src/core/kobodatabase.cpp:60
-#: src/core/shelfedits.cpp:165
+#: src/core/kobobooks.cpp:383 src/core/kobodatabase.cpp:51
+#: src/core/shelfedits.cpp:166
 #, kde-format
 msgid "%1 not found"
 msgstr "%1 introuvable"
 
-#: src/core/kobobooks.cpp:409
+#: src/core/kobobooks.cpp:392
 #, kde-format
 msgid ""
 "the backup of the Kobo database failed its integrity check; nothing was "
@@ -4172,14 +4214,19 @@ msgstr ""
 "la sauvegarde de la base de données du Kobo a échoué à la vérification "
 "d'intégrité ; rien n'a été modifié"
 
-#: src/core/kobobooks.cpp:756
+#: src/core/kobobooks.cpp:767
 #, kde-format
 msgid "the backup of this deletion is gone; it cannot be undone"
 msgstr ""
 "la sauvegarde de cette suppression n'existe plus ; elle ne peut pas être "
 "annulée"
 
-#: src/core/kobobooks.cpp:818
+#: src/core/kobobooks.cpp:801
+#, kde-format
+msgid "the Kobo database could not be written"
+msgstr "la base de données du Kobo n'a pas pu être écrite"
+
+#: src/core/kobobooks.cpp:811
 #, kde-format
 msgid ""
 "the Kobo database failed its integrity check after the change; the backup "
@@ -4188,12 +4235,12 @@ msgstr ""
 "la base de données du Kobo a échoué à la vérification d'intégrité après la "
 "modification ; la sauvegarde a été remise en place"
 
-#: src/core/kobobooks.cpp:837 src/core/kobobooks.cpp:852
+#: src/core/kobobooks.cpp:832 src/core/kobobooks.cpp:845
 #, kde-format
 msgid "cannot move %1"
 msgstr "impossible de déplacer %1"
 
-#: src/core/kobobooks.cpp:898
+#: src/core/kobobooks.cpp:886
 #, kde-format
 msgid "this backup is damaged; nothing was changed"
 msgstr "cette sauvegarde est endommagée ; rien n'a été modifié"
@@ -4203,22 +4250,34 @@ msgstr "cette sauvegarde est endommagée ; rien n'a été modifié"
 msgid "%1 not found; start the Kobo once before plugging it in"
 msgstr "%1 introuvable ; démarrez le Kobo une fois avant de le brancher"
 
-#: src/core/koboconf.cpp:214
+#: src/core/koboconf.cpp:215
 #, kde-format
 msgid "cannot keep a copy of %1 in %2"
 msgstr "impossible de garder une copie de %1 dans %2"
 
-#: src/core/kobovolumes.cpp:67
+#: src/core/kobovolumes.cpp:30
+#, kde-format
+msgid "the Kobo cannot be powered off; unplug it"
+msgstr "le Kobo ne peut pas être mis hors tension ; débranchez-le"
+
+#: src/core/kobovolumes.cpp:34
+#, kde-format
+msgid "the Kobo is unmounted but could not be powered off (%1); unplug it"
+msgstr ""
+"le Kobo est démonté mais n'a pas pu être mis hors tension (%1) ; débranchez-"
+"le"
+
+#: src/core/kobovolumes.cpp:64
 #, kde-format
 msgid "this Kobo cannot be mounted"
 msgstr "ce Kobo ne peut pas être monté"
 
-#: src/core/kobovolumes.cpp:85
+#: src/core/kobovolumes.cpp:75
 #, kde-format
 msgid "this Kobo cannot be unmounted"
 msgstr "ce Kobo ne peut pas être démonté"
 
-#: src/core/kobovolumes.cpp:96
+#: src/core/kobovolumes.cpp:79
 #, kde-format
 msgid ""
 "the Kobo is busy: close the file manager or terminal using it, then try again"
@@ -4226,170 +4285,138 @@ msgstr ""
 "le Kobo est occupé : fermez le gestionnaire de fichiers ou le terminal qui "
 "l'utilise, puis réessayez"
 
-#: src/core/kobovolumes.cpp:108 src/core/kobovolumes.cpp:116
-#: src/core/kobovolumes.cpp:226
-#, kde-format
-msgid "the Kobo cannot be powered off; unplug it"
-msgstr "le Kobo ne peut pas être mis hors tension ; débranchez-le"
-
-#: src/core/kobovolumes.cpp:124
-#, kde-format
-msgid "the Kobo is unmounted but could not be powered off (%1); unplug it"
-msgstr ""
-"le Kobo est démonté mais n'a pas pu être mis hors tension (%1) ; débranchez-"
-"le"
-
-#: src/core/kobovolumes.cpp:182
-#, kde-format
-msgid "cannot open the Kobo's volume %1: %2"
-msgstr "impossible d'ouvrir le volume %1 du Kobo : %2"
-
-#: src/core/kobovolumes.cpp:197
-#, kde-format
-msgid ""
-"the Kobo is in use by another program; close its files and folders, then try "
-"again"
-msgstr ""
-"le Kobo est utilisé par un autre programme ; fermez ses fichiers et ses "
-"dossiers (une fenêtre de l'Explorateur, par exemple), puis réessayez"
-
-#: src/core/kobovolumes.cpp:216
-#, kde-format
-msgid "the Kobo is unmounted but could not be ejected (%1); unplug it"
-msgstr "le Kobo est démonté mais n'a pas pu être éjecté (%1) ; débranchez-le"
-
-#: src/core/komgaclient.cpp:45
+#: src/core/komgaclient.cpp:39
 #, kde-format
 msgid "authentication refused by Komga (HTTP %1)"
 msgstr "authentification refusée par Komga (HTTP %1)"
 
-#: src/core/komgaclient.cpp:48 src/core/komgaclient.cpp:422
+#: src/core/komgaclient.cpp:42 src/core/komgaclient.cpp:396
 #, kde-format
 msgid "not found in Komga"
 msgstr "introuvable dans Komga"
 
-#: src/core/komgaclient.cpp:51
-#, kde-format
-msgid "Komga returned HTTP %1"
-msgstr "Komga a répondu HTTP %1"
-
-#: src/core/komgaclient.cpp:54
+#: src/core/komgaclient.cpp:45
 #, kde-format
 msgid "request to Komga timed out or was cancelled"
 msgstr "la requête à Komga a expiré ou a été annulée"
 
-#: src/core/komgaclient.cpp:57
+#: src/core/komgaclient.cpp:48
+#, kde-format
+msgid "Komga returned HTTP %1"
+msgstr "Komga a répondu HTTP %1"
+
+#: src/core/komgaclient.cpp:52
 #, kde-format
 msgid "cannot reach Komga: %1"
 msgstr "impossible de joindre Komga : %1"
 
-#: src/core/komgaclient.cpp:77
+#: src/core/komgaclient.cpp:59
 #, kde-format
 msgid "invalid response from Komga: %1"
 msgstr "réponse non valable de Komga : %1"
 
-#: src/core/komgaclient.cpp:105
+#: src/core/komgaclient.cpp:95
 #, kde-format
 msgid "expected a JSON object"
 msgstr "un objet JSON est attendu"
 
-#: src/core/komgaclient.cpp:156
+#: src/core/komgaclient.cpp:145
 #, kde-format
 msgid "not found in the library"
 msgstr "introuvable dans la bibliothèque"
 
-#: src/core/komgaclient.cpp:249
+#: src/core/komgaclient.cpp:278
 #, kde-format
 msgid "book without id"
 msgstr "livre sans identifiant"
 
-#: src/core/komgaclient.cpp:359
+#: src/core/komgaclient.cpp:346
 #, kde-format
 msgid "expected a JSON array of libraries"
 msgstr "un tableau JSON de bibliothèques est attendu"
 
-#: src/core/komgaclient.cpp:400
+#: src/core/komgaclient.cpp:377
 #, kde-format
 msgid "object without id"
 msgstr "objet sans identifiant"
 
-#: src/core/komgaclient.cpp:662
+#: src/core/komgaclient.cpp:596
 #, kde-format
 msgid "expected a JSON array of genres"
 msgstr "un tableau JSON de genres est attendu"
 
-#: src/core/komgaclient.cpp:691
+#: src/core/komgaclient.cpp:609
 #, kde-format
 msgid "API key without id or value"
 msgstr "clé d'API sans identifiant ni valeur"
 
-#: src/core/komgaclient.cpp:710
+#: src/core/komgaclient.cpp:617
 #, kde-format
 msgid "expected a JSON array of API keys"
 msgstr "un tableau JSON de clés d'API est attendu"
 
-#: src/core/manifest.cpp:91
+#: src/core/manifest.cpp:90
 #, kde-format
 msgid "unsupported manifest format version in %1"
 msgstr "version du format de manifeste non prise en charge dans %1"
 
-#: src/core/manifest.cpp:97
+#: src/core/manifest.cpp:96
 #, kde-format
 msgid "invalid manifest %1: \"books\" must be an array"
 msgstr "manifeste %1 non valable : « books » doit être un tableau"
 
-#: src/core/manifest.cpp:123
+#: src/core/manifest.cpp:122
 #, kde-format
 msgid "invalid manifest %1: entry without book id or with an invalid path"
 msgstr ""
 "manifeste %1 non valable : entrée sans identifiant de livre ou avec un "
 "chemin non valable"
 
-#: src/core/manifest.cpp:130
+#: src/core/manifest.cpp:129
 #, kde-format
 msgid "invalid manifest %1: duplicate book id or path %2"
 msgstr "manifeste %1 non valable : identifiant de livre ou chemin %2 en double"
 
-#: src/core/manifest.cpp:145 src/core/selectionstore.cpp:200
+#: src/core/manifest.cpp:144 src/core/selectionstore.cpp:200
 #, kde-format
 msgid "refusing to write %1: it was not loaded successfully"
 msgstr "écriture de %1 refusée : il n'a pas été chargé correctement"
 
-#: src/core/metadatalookup.cpp:282
+#: src/core/metadatalookup.cpp:304
 #, kde-format
 msgid "give a title or an ISBN to search"
 msgstr "indique un titre ou un ISBN pour chercher"
 
-#: src/core/parental.cpp:34 src/services/diagnosticsrunner.cpp:248
+#: src/core/parental.cpp:38 src/services/diagnosticsrunner.cpp:248
 #, kde-format
 msgid "a hidden series"
 msgstr "une série cachée"
 
-#: src/core/selectionresolver.cpp:30
+#: src/core/selectionresolver.cpp:32
 #, kde-format
 msgctxt "@item followed group"
 msgid "series %1"
 msgstr "série %1"
 
-#: src/core/selectionresolver.cpp:32
+#: src/core/selectionresolver.cpp:34
 #, kde-format
 msgctxt "@item followed group"
 msgid "collection %1"
 msgstr "collection %1"
 
-#: src/core/selectionresolver.cpp:34
+#: src/core/selectionresolver.cpp:36
 #, kde-format
 msgctxt "@item followed group"
 msgid "read list %1"
 msgstr "liste de lecture %1"
 
-#: src/core/selectionresolver.cpp:105
+#: src/core/selectionresolver.cpp:107
 #, kde-format
 msgid "followed %1 no longer exists in Komga; run: kobold select remove %2 %3"
 msgstr ""
 "%1 (suivie) n'existe plus dans Komga ; lancez : kobold select remove %2 %3"
 
-#: src/core/selectionresolver.cpp:111
+#: src/core/selectionresolver.cpp:113
 #, kde-format
 msgid "cannot read followed %1: %2"
 msgstr "impossible de lire %1 (suivie) : %2"
@@ -4438,13 +4465,13 @@ msgstr ""
 "sélection non valable dans %1 : les fichiers locaux doivent être des chemins "
 "non vides"
 
-#: src/core/settings.cpp:44
+#: src/core/settings.cpp:64
 #, kde-format
 msgid "invalid Komga URL \"%1\": expected http(s)://host[:port][/path]"
 msgstr ""
 "URL de Komga « %1 » non valable : attendu http(s)://hôte[:port][/chemin]"
 
-#: src/core/settings.cpp:48
+#: src/core/settings.cpp:68
 #, kde-format
 msgid ""
 "invalid Komga URL \"%1\": credentials, query and fragment are not allowed"
@@ -4452,117 +4479,117 @@ msgstr ""
 "URL de Komga « %1 » non valable : identifiants, requête et fragment ne sont "
 "pas permis"
 
-#: src/core/settings.cpp:295
+#: src/core/settings.cpp:304
 #, kde-format
 msgid "invalid Kobo name \"%1\""
 msgstr "nom de Kobo « %1 » non valable"
 
-#: src/core/settings.cpp:300
+#: src/core/settings.cpp:309
 #, kde-format
 msgid "the name \"%1\" is already used by the Kobo %2"
 msgstr "le nom « %1 » est déjà utilisé par le Kobo %2"
 
-#: src/core/settings.cpp:305
+#: src/core/settings.cpp:314
 #, kde-format
 msgid "unknown Kobo %1"
 msgstr "Kobo %1 inconnu"
 
-#: src/core/shelfcovers.cpp:92
+#: src/core/shelfcovers.cpp:85
 #, kde-format
 msgid "this is not an image Kobold can read"
 msgstr "ce n'est pas une image que Kobold sait lire"
 
-#: src/core/shelfdatabase.cpp:95
+#: src/core/shelfdatabase.cpp:84
 #, kde-format
 msgid "cannot open %1: %2"
 msgstr "impossible d'ouvrir %1 : %2"
 
-#: src/core/shelfdatabase.cpp:103
+#: src/core/shelfdatabase.cpp:92
 #, kde-format
 msgid "%1 was written by a newer Kobold"
 msgstr "%1 a été écrit par une version plus récente de Kobold"
 
-#: src/core/shelfdatabase.cpp:117
+#: src/core/shelfdatabase.cpp:106
 #, kde-format
 msgid "cannot create %1: %2"
 msgstr "impossible de créer %1 : %2"
 
-#: src/core/shelfdatabase.cpp:135
+#: src/core/shelfdatabase.cpp:123
 #, kde-format
 msgid "cannot update %1: %2"
 msgstr "impossible de mettre à jour %1 : %2"
 
-#: src/core/shelfdatabase.cpp:173
+#: src/core/shelfdatabase.cpp:161
 #, kde-format
 msgid "a shelf needs a name"
 msgstr "une étagère doit avoir un nom"
 
-#: src/core/shelfdatabase.cpp:177
+#: src/core/shelfdatabase.cpp:165
 #, kde-format
 msgid "%1 is not a folder"
 msgstr "%1 n'est pas un dossier"
 
-#: src/core/shelfdatabase.cpp:185 src/core/shelfdatabase.cpp:199
+#: src/core/shelfdatabase.cpp:172 src/core/shelfdatabase.cpp:185
 #, kde-format
 msgid "a shelf named \"%1\" already exists"
 msgstr "une étagère nommée « %1 » existe déjà"
 
-#: src/core/shelfedits.cpp:82
+#: src/core/shelfedits.cpp:83
 #, kde-format
 msgid "no book %1"
 msgstr "aucun livre %1"
 
-#: src/core/shelfedits.cpp:94
+#: src/core/shelfedits.cpp:95
 #, kde-format
 msgid "cannot save the book %1"
 msgstr "impossible d'enregistrer le livre %1"
 
-#: src/core/shelfedits.cpp:125
+#: src/core/shelfedits.cpp:126
 #, kde-format
 msgid "cannot save the series"
 msgstr "impossible d'enregistrer la série"
 
-#: src/core/shelfedits.cpp:166 src/core/shelfedits.cpp:170
+#: src/core/shelfedits.cpp:167 src/core/shelfedits.cpp:171
 #, kde-format
 msgid "%1 is not a Kobold shelf edits file"
 msgstr "%1 n'est pas un fichier de modifications d'étagères Kobold"
 
-#: src/core/shelfedits.cpp:222
+#: src/core/shelfedits.cpp:223
 #, kde-format
 msgid "cannot save the imported values"
 msgstr "impossible d'enregistrer les valeurs importées"
 
-#: src/core/shelffolder.cpp:32
+#: src/core/shelffolder.cpp:35
 #, kde-format
 msgid "cannot create %1"
 msgstr "impossible de créer %1"
 
-#: src/core/shelfscanner.cpp:149
+#: src/core/shelfscanner.cpp:154
 #, kde-format
 msgid "unknown shelf"
 msgstr "étagère inconnue"
 
-#: src/core/shelfscanner.cpp:189
+#: src/core/shelfscanner.cpp:187
 #, kde-format
 msgid "the folder of this shelf cannot be read; is the share mounted?"
 msgstr "le dossier de cette étagère est illisible ; le partage est-il monté ?"
 
-#: src/core/syncexecutor.cpp:63
+#: src/core/syncexecutor.cpp:44
 #, kde-format
 msgid "cannot flush %1 to the device"
 msgstr "impossible d'écrire %1 jusqu'au bout sur l'appareil"
 
-#: src/core/syncexecutor.cpp:93
+#: src/core/syncexecutor.cpp:58
 #, kde-format
 msgid "cannot rename %1 to %2"
 msgstr "impossible de renommer %1 en %2"
 
-#: src/core/syncexecutor.cpp:125
+#: src/core/syncexecutor.cpp:90
 #, kde-format
 msgid "cannot delete %1"
 msgstr "impossible de supprimer %1"
 
-#: src/core/syncexecutor.cpp:190
+#: src/core/syncexecutor.cpp:159
 #, kde-format
 msgid ""
 "the Kobo was synced from %1, not %2; use --force-url-change to switch servers"
@@ -4570,30 +4597,30 @@ msgstr ""
 "le Kobo a été synchronisé depuis %1, pas %2 ; utilisez --force-url-change "
 "pour changer de serveur"
 
-#: src/core/syncexecutor.cpp:214
+#: src/core/syncexecutor.cpp:183
 #, kde-format
 msgid "missing on the computer"
 msgstr "absent de l'ordinateur"
 
-#: src/core/syncexecutor.cpp:236
+#: src/core/syncexecutor.cpp:205
 #, kde-format
 msgctxt "@info:progress"
 msgid "Fetching metadata from Komga"
 msgstr "Récupération des métadonnées depuis Komga"
 
-#: src/core/syncexecutor.cpp:237
+#: src/core/syncexecutor.cpp:206
 #, kde-format
 msgid "Fetching metadata of 1 book from Komga…"
 msgid_plural "Fetching metadata of %1 books from Komga…"
 msgstr[0] "Récupération des métadonnées de %1 livre depuis Komga…"
 msgstr[1] "Récupération des métadonnées de %1 livres depuis Komga…"
 
-#: src/core/syncexecutor.cpp:299
+#: src/core/syncexecutor.cpp:268
 #, kde-format
 msgid "cannot read the series reading direction: %1"
 msgstr "impossible de lire le sens de lecture de la série : %1"
 
-#: src/core/syncexecutor.cpp:328
+#: src/core/syncexecutor.cpp:295
 #, kde-format
 msgid ""
 "Kobold's record on this Kobo was empty (the Kobo was probably unplugged "
@@ -4604,135 +4631,135 @@ msgstr ""
 "débranchée pendant son écriture) ; ses livres trouvés dans leur dossier sont "
 "repris et copiés de nouveau."
 
-#: src/core/syncexecutor.cpp:467
+#: src/core/syncexecutor.cpp:431
 #, kde-format
 msgid "left on the Kobo for now"
 msgstr "laissé sur le Kobo pour l'instant"
 
-#: src/core/syncexecutor.cpp:480
+#: src/core/syncexecutor.cpp:444
 #, kde-format
 msgid "cannot create a temporary directory: %1"
 msgstr "impossible de créer un dossier temporaire : %1"
 
-#: src/core/syncexecutor.cpp:545
+#: src/core/syncexecutor.cpp:509
 #, kde-format
 msgid "The Kobo's library could not be refreshed for the updated books: %1"
 msgstr ""
 "La bibliothèque du Kobo n'a pas pu être mise à jour pour les livres "
 "modifiés : %1"
 
-#: src/core/syncexecutor.cpp:547
+#: src/core/syncexecutor.cpp:511
 #, kde-format
 msgid "1 updated book will be imported again by the Kobo."
 msgid_plural "%1 updated books will be imported again by the Kobo."
 msgstr[0] "%1 livre modifié sera réimporté par le Kobo."
 msgstr[1] "%1 livres modifiés seront réimportés par le Kobo."
 
-#: src/core/syncexecutor.cpp:597
+#: src/core/syncexecutor.cpp:561
 #, kde-format
 msgid "The series could not be set in the Kobo's library: %1"
 msgstr "La série n'a pas pu être définie dans la bibliothèque de la Kobo : %1"
 
-#: src/core/syncexecutor.cpp:606
+#: src/core/syncexecutor.cpp:570
 #, kde-format
 msgid "Series set for 1 book in the Kobo's library."
 msgid_plural "Series set for %1 books in the Kobo's library."
 msgstr[0] "Série définie pour %1 livre dans la bibliothèque de la Kobo."
 msgstr[1] "Série définie pour %1 livres dans la bibliothèque de la Kobo."
 
-#: src/core/syncexecutor.cpp:615
+#: src/core/syncexecutor.cpp:579
 #, kde-format
 msgctxt "@info:progress"
 msgid "Removing"
 msgstr "Suppression"
 
-#: src/core/syncexecutor.cpp:616
+#: src/core/syncexecutor.cpp:580
 #, kde-format
 msgid "Removing %1"
 msgstr "Suppression de %1"
 
-#: src/core/syncexecutor.cpp:618
+#: src/core/syncexecutor.cpp:582
 #, kde-format
 msgid "cannot delete the file"
 msgstr "impossible de supprimer le fichier"
 
-#: src/core/syncexecutor.cpp:651
+#: src/core/syncexecutor.cpp:614
 #, kde-format
 msgid "%1 is selected again"
 msgstr "%1 est de nouveau sélectionné"
 
-#: src/core/syncexecutor.cpp:653
+#: src/core/syncexecutor.cpp:616
 #, kde-format
 msgid "Renaming a hidden book"
 msgstr "Renommage d'un livre caché"
 
-#: src/core/syncexecutor.cpp:655
+#: src/core/syncexecutor.cpp:618
 #, kde-format
 msgctxt "@info:progress"
 msgid "Renaming"
 msgstr "Renommage"
 
-#: src/core/syncexecutor.cpp:656
+#: src/core/syncexecutor.cpp:619
 #, kde-format
 msgid "Renaming %1 to %2"
 msgstr "Renommage de %1 en %2"
 
-#: src/core/syncexecutor.cpp:683
+#: src/core/syncexecutor.cpp:646
 #, kde-format
 msgctxt "@info:progress"
 msgid "Downloading"
 msgstr "Téléchargement"
 
-#: src/core/syncexecutor.cpp:684
+#: src/core/syncexecutor.cpp:647
 #, kde-format
 msgid "Downloading %1"
 msgstr "Téléchargement de %1"
 
-#: src/core/syncexecutor.cpp:688
+#: src/core/syncexecutor.cpp:651
 #, kde-format
 msgctxt "@info:progress"
 msgid "Reading"
 msgstr "Lecture"
 
-#: src/core/syncexecutor.cpp:689
+#: src/core/syncexecutor.cpp:652
 #, kde-format
 msgid "Reading %1"
 msgstr "Lecture de %1"
 
-#: src/core/syncexecutor.cpp:715
+#: src/core/syncexecutor.cpp:678
 #, kde-format
 msgctxt "@info:progress"
 msgid "Converting with KCC (%1, left to right)"
 msgstr "Conversion avec KCC (%1, de gauche à droite)"
 
-#: src/core/syncexecutor.cpp:715
+#: src/core/syncexecutor.cpp:678
 #, kde-format
 msgctxt "@info:progress"
 msgid "Converting with KCC (%1, right to left)"
 msgstr "Conversion avec KCC (%1, de droite à gauche)"
 
-#: src/core/syncexecutor.cpp:716
+#: src/core/syncexecutor.cpp:679
 #, kde-format
 msgid "Converting %1 with KCC (%2, right to left)"
 msgstr "Conversion de %1 avec KCC (%2, de droite à gauche)"
 
-#: src/core/syncexecutor.cpp:717
+#: src/core/syncexecutor.cpp:680
 #, kde-format
 msgid "Converting %1 with KCC (%2, left to right)"
 msgstr "Conversion de %1 avec KCC (%2, de gauche à droite)"
 
-#: src/core/syncexecutor.cpp:771
+#: src/core/syncexecutor.cpp:734
 #, kde-format
 msgctxt "@info:progress"
 msgid "Converting"
 msgstr "Conversion"
 
-#: src/core/syncexecutor.cpp:772
+#: src/core/syncexecutor.cpp:735
 #, kde-format
 msgid "Converting %1"
 msgstr "Conversion de %1"
 
-#: src/core/syncexecutor.cpp:832
+#: src/core/syncexecutor.cpp:795
 #, kde-format
 msgid ""
 "The series could not be written into %1 (%2); the Kobo's library gets it at "
@@ -4741,194 +4768,155 @@ msgstr ""
 "La série n'a pas pu être écrite dans %1 (%2) ; la bibliothèque de la Kobo la "
 "recevra à la prochaine synchronisation."
 
-#: src/core/syncexecutor.cpp:850
+#: src/core/syncexecutor.cpp:812
 #, kde-format
 msgid "%1 already exists on the device"
 msgstr "%1 existe déjà sur l'appareil"
 
-#: src/core/syncexecutor.cpp:856
+#: src/core/syncexecutor.cpp:818
 #, kde-format
 msgid "cannot create the folder for %1"
 msgstr "impossible de créer le dossier de %1"
 
-#: src/core/syncexecutor.cpp:862
+#: src/core/syncexecutor.cpp:824
 #, kde-format
 msgid "not enough free space on the device (%1 needed)"
 msgstr "pas assez d'espace libre sur l'appareil (%1 nécessaires)"
 
-#: src/core/syncexecutor.cpp:867
+#: src/core/syncexecutor.cpp:829
 #, kde-format
 msgctxt "@info:progress"
 msgid "Copying"
 msgstr "Copie"
 
-#: src/core/syncexecutor.cpp:868
+#: src/core/syncexecutor.cpp:830
 #, kde-format
 msgid "Copying %1"
 msgstr "Copie de %1"
 
-#: src/core/syncexecutor.cpp:886
+#: src/core/syncexecutor.cpp:848
 #, kde-format
 msgid "cannot rename %1"
 msgstr "impossible de renommer %1"
 
-#: src/core/syncplanner.cpp:67
+#: src/core/syncplanner.cpp:74
 #, kde-format
 msgid "synced by Komga"
 msgstr "synchronisé par Komga"
 
-#: src/core/syncplanner.cpp:70
+#: src/core/syncplanner.cpp:77
 #, kde-format
 msgctxt "@item unknown media type"
 msgid "unknown"
 msgstr "inconnu"
 
-#: src/core/syncplanner.cpp:70
+#: src/core/syncplanner.cpp:77
 #, kde-format
 msgid "unsupported format (%1)"
 msgstr "format non pris en charge (%1)"
 
-#: src/core/syncplanner.cpp:73
+#: src/core/syncplanner.cpp:80
 #, kde-format
 msgid "not ready in Komga (status %1)"
 msgstr "pas prêt dans Komga (état %1)"
 
-#: src/core/syncplanner.cpp:73
+#: src/core/syncplanner.cpp:80
 #, kde-format
 msgctxt "@item unknown media status"
 msgid "unknown"
 msgstr "inconnu"
 
-#: src/core/syncplanner.cpp:76
+#: src/core/syncplanner.cpp:83
 #, kde-format
 msgid "comics cannot be converted for this device"
 msgstr "les BD ne peuvent pas être converties pour cet appareil"
 
-#: src/core/syncplanner.cpp:160
+#: src/core/syncplanner.cpp:167
 #, kde-format
 msgid "not in Komga"
 msgstr "absent de Komga"
 
-#: src/core/syncplanner.cpp:160
+#: src/core/syncplanner.cpp:167
 #, kde-format
 msgid "not on its shelf"
 msgstr "absent de son étagère"
 
-#: src/core/syncplanner.cpp:163
+#: src/core/syncplanner.cpp:170
 #, kde-format
 msgid "now synced by Komga"
 msgstr "désormais synchronisé par Komga"
 
-#: src/core/syncplanner.cpp:188 src/core/syncplanner.cpp:265
+#: src/core/syncplanner.cpp:195 src/core/syncplanner.cpp:272
 #, kde-format
 msgid "no free file name on the device"
 msgstr "aucun nom de fichier libre sur l'appareil"
 
-#: src/core/syncplanner.cpp:202
+#: src/core/syncplanner.cpp:209
 #, kde-format
 msgid "file changed in Komga"
 msgstr "fichier modifié dans Komga"
 
-#: src/core/syncplanner.cpp:205
+#: src/core/syncplanner.cpp:212
 #, kde-format
 msgid "profile changed"
 msgstr "profil modifié"
 
-#: src/core/syncplanner.cpp:210
+#: src/core/syncplanner.cpp:217
 #, kde-format
 msgid "reading direction changed"
 msgstr "sens de lecture modifié"
 
-#: src/core/syncplanner.cpp:213
+#: src/core/syncplanner.cpp:220
 #, kde-format
 msgid "file missing on the device"
 msgstr "fichier absent de l'appareil"
 
-#: src/core/syncplanner.cpp:215
+#: src/core/syncplanner.cpp:222
 #, kde-format
 msgid "file name changed"
 msgstr "nom de fichier modifié"
 
-#: src/core/syncplanner.cpp:217
+#: src/core/syncplanner.cpp:224
 #, kde-format
 msgid "selected again"
 msgstr "de nouveau sélectionné"
 
-#: src/core/syncplanner.cpp:236
+#: src/core/syncplanner.cpp:243
 #, kde-format
 msgid "metadata not available"
 msgstr "métadonnées non disponibles"
 
-#: src/services/aboutdata.cpp:21
+#: src/services/comicsetup.cpp:37
 #, kde-format
-msgctxt "@info:credit"
-msgid "Author and maintainer"
-msgstr "Auteur et mainteneur"
+msgid "kcc not installed; %1"
+msgstr "kcc n'est pas installé ; %1"
 
-#: src/services/aboutdata.cpp:26
-#, kde-format
-msgctxt "@info:credit"
-msgid "AI pair programmer: specifications and code"
-msgstr "Programmeuse IA en binôme : spécifications et code"
-
-#: src/services/aboutdata.cpp:30
-#, kde-format
-msgctxt "EMAIL OF TRANSLATORS"
-msgid "Your emails"
-msgstr "kira@kodara.me"
-
-#: src/services/aboutdata.cpp:30
-#, kde-format
-msgctxt "NAME OF TRANSLATORS"
-msgid "Your names"
-msgstr "Kira"
-
-#: src/services/comicsetup.cpp:36
-#, kde-format
-msgid "kcc not installed; run install-kobold.ps1 to install it"
-msgstr "kcc n'est pas installé ; lancez install-kobold.ps1 pour l'installer"
-
-#: src/services/comicsetup.cpp:38
-#, kde-format
-msgid "kcc not installed; install it with: paru -S kcc"
-msgstr "kcc n'est pas installé ; installez-le avec : paru -S kcc"
-
-#: src/services/comicsetup.cpp:49
+#: src/services/comicsetup.cpp:47
 #, kde-format
 msgid "unknown Kobo model %1; run: kobold config set-profile <profile>"
 msgstr ""
 "modèle de Kobo %1 inconnu ; lancez : kobold config set-profile <profil>"
 
-#: src/services/comicsetup.cpp:50
+#: src/services/comicsetup.cpp:48
 #, kde-format
 msgid "Kobo model unknown (%1); run: kobold config set-profile <profile>"
 msgstr ""
 "Modèle de Kobo inconnu (%1) ; lancez : kobold config set-profile <profil>"
 
-#: src/services/comicsetup.cpp:52
+#: src/services/comicsetup.cpp:50
 #, kde-format
 msgid "KCC %1 has no profile %2"
 msgstr "KCC %1 n'a pas de profil %2"
 
-#: src/services/diagnosticsrunner.cpp:73
+#: src/services/diagnosticsrunner.cpp:77
 #, kde-format
 msgid "kepubify not found"
 msgstr "kepubify introuvable"
 
-#: src/services/diagnosticsrunner.cpp:77
+#: src/services/diagnosticsrunner.cpp:81
 #, kde-format
 msgid "kepubify %1"
 msgstr "kepubify %1"
-
-#: src/services/diagnosticsrunner.cpp:86
-#, kde-format
-msgid "Qt SQLite driver"
-msgstr "Pilote SQLite de Qt"
-
-#: src/services/diagnosticsrunner.cpp:88
-#, kde-format
-msgid "Qt SQLite driver missing"
-msgstr "Pilote SQLite de Qt manquant"
 
 #: src/services/diagnosticsrunner.cpp:97
 #, kde-format
@@ -4957,8 +4945,10 @@ msgstr "aucune clé d'API enregistrée"
 
 #: src/services/diagnosticsrunner.cpp:113
 #, kde-format
-msgid "install and enable KWallet or another Secret Service provider"
-msgstr "installez et activez KWallet ou un autre fournisseur Secret Service"
+msgid "enable GNOME Keyring or another Secret Service provider, and unlock it"
+msgstr ""
+"activer GNOME Keyring ou un autre fournisseur Secret Service, puis le "
+"déverrouiller"
 
 #: src/services/diagnosticsrunner.cpp:116
 #, kde-format
@@ -5031,7 +5021,7 @@ msgid_plural "Selection: %1 books"
 msgstr[0] "Sélection : %1 livre"
 msgstr[1] "Sélection : %1 livres"
 
-#: src/services/diagnosticsrunner.cpp:249 src/services/syncrunner.cpp:151
+#: src/services/diagnosticsrunner.cpp:249 src/services/syncrunner.cpp:155
 #, kde-format
 msgid "  from the followed %2: 1 book"
 msgid_plural "  from the followed %2: %1 books"
@@ -5059,136 +5049,127 @@ msgstr ""
 "Synchronisation en attente : %1 à ajouter, %2 à mettre à jour, %3 à retirer "
 "(kobold sync --dry-run pour le détail)"
 
-#: src/services/installhint.h:18
+#: src/services/installhint.cpp:18
 #, kde-format
-msgid ""
-"Download kepubify-windows-64bit.exe from github.com/pgaskin/kepubify/"
-"releases and save it as %1"
+msgid "install it with: %1"
+msgstr "à installer avec : %1"
+
+#: src/services/installhint.cpp:50
+#, kde-format
+msgid "download it from %1 and put it in your PATH as \"kepubify\""
 msgstr ""
-"Téléchargez kepubify-windows-64bit.exe depuis github.com/pgaskin/kepubify/"
-"releases et enregistrez-le sous %1"
+"à télécharger depuis %1 et à placer dans le PATH sous le nom « kepubify »"
 
-#: src/services/installhint.h:36
+#: src/services/installhint.cpp:68
 #, kde-format
-msgid "Reinstall Kobold: the Qt SQLite plugin is missing"
-msgstr "Réinstallez Kobold : le module SQLite de Qt est manquant"
+msgid "install the package 7zip of your distribution"
+msgstr "installer le paquet 7zip de la distribution"
 
-#: src/services/installhint.h:45
+#: src/services/installhint.cpp:73
 #, kde-format
-msgid "Run install-kobold.ps1 again, or: winget install 7zip.7zip"
-msgstr "Relancez install-kobold.ps1, ou : winget install 7zip.7zip"
-
-#: src/services/installhint.h:54
-#, kde-format
-msgid ""
-"Run install-kobold.ps1 again: it installs kcc-c2e, or download "
-"tool_cli_c2e_*_AMD64.exe from github.com/ciromattia/kcc/releases and save it "
-"as %1"
-msgstr ""
-"Relancez install-kobold.ps1 : il installe kcc-c2e, ou téléchargez "
-"tool_cli_c2e_*_AMD64.exe depuis github.com/ciromattia/kcc/releases et "
-"enregistrez-le sous %1"
+msgid "install Kindle Comic Converter, with its command kcc-c2e, from %1"
+msgstr "installer Kindle Comic Converter, avec sa commande kcc-c2e, depuis %1"
 
 #: src/services/kobomounter.cpp:26
 #, kde-format
 msgid "Kobo (not mounted)"
 msgstr "Kobo (non monté)"
 
-#: src/services/kobomounter.cpp:70
+#: src/services/kobomounter.cpp:69
 #, kde-format
 msgid "the Kobo could not be mounted"
 msgstr "le Kobo n'a pas pu être monté"
 
-#: src/services/kobomounter.cpp:98
+#: src/services/kobomounter.cpp:97
 #, kde-format
 msgid "no mounted Kobo at %1"
 msgstr "aucun Kobo monté à %1"
 
-#: src/services/kobomounter.cpp:109
+#: src/services/kobomounter.cpp:108
 #, kde-format
 msgid "The Kobo was ejected; it indexes its books now and can be unplugged."
 msgstr "Le Kobo a été éjecté ; il indexe ses livres et peut être débranché."
 
-#: src/services/kobosyncrunner.cpp:155
+#: src/services/kobosyncrunner.cpp:168
 #, kde-format
 msgid "Komga sync on %1: installed; connect the Kobo to check it."
 msgstr ""
 "Synchronisation Komga sur %1 : installée ; branchez le Kobo pour la vérifier."
 
-#: src/services/kobosyncrunner.cpp:155 src/services/kobosyncrunner.cpp:167
+#: src/services/kobosyncrunner.cpp:168 src/services/kobosyncrunner.cpp:180
 #, kde-format
 msgid "Komga sync on %1: not installed."
 msgstr "Synchronisation Komga sur %1 : non installée."
 
-#: src/services/kobosyncrunner.cpp:169
+#: src/services/kobosyncrunner.cpp:182
 #, kde-format
 msgid "The Kobo points to %1, set up outside Kobold."
 msgstr "Le Kobo pointe vers %1, configuré en dehors de Kobold."
 
-#: src/services/kobosyncrunner.cpp:178
+#: src/services/kobosyncrunner.cpp:191
 #, kde-format
 msgid "The Komga sync key of %1 is missing."
 msgstr "La clé de synchronisation Komga de %1 est manquante."
 
-#: src/services/kobosyncrunner.cpp:186
+#: src/services/kobosyncrunner.cpp:199
 #, kde-format
 msgid "The Komga sync endpoint is missing on %1."
 msgstr "Le point d'accès de synchronisation Komga est absent de %1."
 
-#: src/services/kobosyncrunner.cpp:188
+#: src/services/kobosyncrunner.cpp:201
 #, kde-format
 msgid "The Komga sync endpoint on %1 does not match Kobold's settings."
 msgstr ""
 "Le point d'accès de synchronisation Komga de %1 ne correspond pas à la "
 "configuration de Kobold."
 
-#: src/services/kobosyncrunner.cpp:191 src/services/kobosyncrunner.cpp:202
+#: src/services/kobosyncrunner.cpp:204 src/services/kobosyncrunner.cpp:215
 #, kde-format
 msgid "Endpoint: %1"
 msgstr "Point d'accès : %1"
 
-#: src/services/kobosyncrunner.cpp:191 src/services/kobosyncrunner.cpp:626
+#: src/services/kobosyncrunner.cpp:204 src/services/kobosyncrunner.cpp:639
 #, kde-format
 msgctxt "@info no endpoint"
 msgid "none"
 msgstr "aucun"
 
-#: src/services/kobosyncrunner.cpp:205
+#: src/services/kobosyncrunner.cpp:218
 #, kde-format
 msgid "Komga refused the sync key of %1."
 msgstr "Komga a refusé la clé de synchronisation de %1."
 
-#: src/services/kobosyncrunner.cpp:210
+#: src/services/kobosyncrunner.cpp:223
 #, kde-format
 msgid "Komga sync on %1: installed; the key could not be checked (%2)."
 msgstr ""
 "Synchronisation Komga sur %1 : installée ; la clé n'a pas pu être vérifiée "
 "(%2)."
 
-#: src/services/kobosyncrunner.cpp:214
+#: src/services/kobosyncrunner.cpp:227
 #, kde-format
 msgid "Komga sync on %1: installed and working."
 msgstr "Synchronisation Komga sur %1 : installée et fonctionnelle."
 
-#: src/services/kobosyncrunner.cpp:240
+#: src/services/kobosyncrunner.cpp:253
 #, kde-format
 msgid "%1 uses plain http: the sync key travels in clear over the network."
 msgstr ""
 "%1 utilise http sans chiffrement : la clé de synchronisation circule en "
 "clair sur le réseau."
 
-#: src/services/kobosyncrunner.cpp:248
+#: src/services/kobosyncrunner.cpp:261
 #, kde-format
 msgid "Komga sync installed on %1. Eject the Kobo so that it uses it."
 msgstr ""
 "Synchronisation Komga installée sur %1. Éjectez le Kobo pour qu'il l'utilise."
 
-#: src/services/kobosyncrunner.cpp:264
+#: src/services/kobosyncrunner.cpp:277
 #, kde-format
 msgid "A Komga API key would be created for %1."
 msgstr "Une clé d'API Komga serait créée pour %1."
 
-#: src/services/kobosyncrunner.cpp:288
+#: src/services/kobosyncrunner.cpp:301
 #, kde-format
 msgid ""
 "Komga sync removed from %1. Eject the Kobo so that it uses the Kobo Store "
@@ -5197,7 +5178,7 @@ msgstr ""
 "Synchronisation Komga retirée de %1. Éjectez le Kobo pour qu'il utilise de "
 "nouveau la boutique Kobo."
 
-#: src/services/kobosyncrunner.cpp:293
+#: src/services/kobosyncrunner.cpp:306
 #, kde-format
 msgid ""
 "The sync key is kept for a later install; delete it with: kobold kobo-sync "
@@ -5206,12 +5187,12 @@ msgstr ""
 "La clé de synchronisation est gardée pour une installation future ; "
 "supprimez-la avec : kobold kobo-sync uninstall --delete-key"
 
-#: src/services/kobosyncrunner.cpp:303
+#: src/services/kobosyncrunner.cpp:316
 #, kde-format
 msgid "The sync key of %1 was deleted."
 msgstr "La clé de synchronisation de %1 a été supprimée."
 
-#: src/services/kobosyncrunner.cpp:308
+#: src/services/kobosyncrunner.cpp:321
 #, kde-format
 msgid ""
 "The id of the sync key is unknown; delete it in Komga under My Account, API "
@@ -5220,46 +5201,46 @@ msgstr ""
 "L'identifiant de la clé de synchronisation est inconnu ; supprimez-la dans "
 "Komga, sous Mon compte, Clés d'API."
 
-#: src/services/kobosyncrunner.cpp:314
+#: src/services/kobosyncrunner.cpp:327
 #, kde-format
 msgid "cannot delete the sync key in Komga: %1"
 msgstr "impossible de supprimer la clé de synchronisation dans Komga : %1"
 
-#: src/services/kobosyncrunner.cpp:329
+#: src/services/kobosyncrunner.cpp:342
 #, kde-format
 msgid "no sync key for %1; run: kobold kobo-sync set-key --create"
 msgstr ""
 "aucune clé de synchronisation pour %1 ; lancez : kobold kobo-sync set-key --"
 "create"
 
-#: src/services/kobosyncrunner.cpp:341
+#: src/services/kobosyncrunner.cpp:354
 #, kde-format
 msgid "Komga sync installed again on %1. Eject the Kobo so that it uses it."
 msgstr ""
 "Synchronisation Komga réinstallée sur %1. Éjectez le Kobo pour qu'il "
 "l'utilise."
 
-#: src/services/kobosyncrunner.cpp:365
+#: src/services/kobosyncrunner.cpp:378
 #, kde-format
 msgid "The Komga sync would be removed from %1."
 msgstr "La synchronisation Komga serait retirée de %1."
 
-#: src/services/kobosyncrunner.cpp:367
+#: src/services/kobosyncrunner.cpp:380
 #, kde-format
 msgid "New:     SideloadedMode=%1"
 msgstr "Nouveau : SideloadedMode=%1"
 
-#: src/services/kobosyncrunner.cpp:368 src/services/kobosyncrunner.cpp:628
+#: src/services/kobosyncrunner.cpp:381 src/services/kobosyncrunner.cpp:641
 #, kde-format
 msgid "Dry run: %1 was not changed."
 msgstr "Simulation : %1 n'a pas été modifié."
 
-#: src/services/kobosyncrunner.cpp:385
+#: src/services/kobosyncrunner.cpp:398
 #, kde-format
 msgid "Komga sync removed from %1."
 msgstr "Synchronisation Komga retirée de %1."
 
-#: src/services/kobosyncrunner.cpp:387
+#: src/services/kobosyncrunner.cpp:400
 #, kde-format
 msgid ""
 "Sideload mode is on for %1. Eject the Kobo: it then reads its own books "
@@ -5268,40 +5249,40 @@ msgstr ""
 "Le mode sideload est activé pour %1. Éjecte la Kobo : elle lira alors ses "
 "propres livres sans compte, et l’accueil deviendra Mes livres."
 
-#: src/services/kobosyncrunner.cpp:389
+#: src/services/kobosyncrunner.cpp:402
 #, kde-format
 msgid "Sideload mode is off for %1. Eject the Kobo so that it uses it."
 msgstr ""
 "Le mode sideload est désactivé pour %1. Éjecte la Kobo pour qu’elle en "
 "tienne compte."
 
-#: src/services/kobosyncrunner.cpp:399
+#: src/services/kobosyncrunner.cpp:412
 #, kde-format
 msgid "give the new key on standard input, or pass --create"
 msgstr "donnez la nouvelle clé sur l'entrée standard, ou indiquez --create"
 
-#: src/services/kobosyncrunner.cpp:405
+#: src/services/kobosyncrunner.cpp:418
 #, kde-format
 msgid "A new Komga API key would be created for %1."
 msgstr "Une nouvelle clé d'API Komga serait créée pour %1."
 
-#: src/services/kobosyncrunner.cpp:406
+#: src/services/kobosyncrunner.cpp:419
 #, kde-format
 msgid "The given key would be stored for %1."
 msgstr "La clé donnée serait enregistrée pour %1."
 
-#: src/services/kobosyncrunner.cpp:412
+#: src/services/kobosyncrunner.cpp:425
 #, kde-format
 msgid "New sync key stored for %1."
 msgstr "Nouvelle clé de synchronisation enregistrée pour %1."
 
-#: src/services/kobosyncrunner.cpp:415
+#: src/services/kobosyncrunner.cpp:428
 #, kde-format
 msgid "%1 is not connected: reinstall the endpoint once it is."
 msgstr ""
 "%1 n'est pas connecté : réinstallez le point d'accès une fois qu'il le sera."
 
-#: src/services/kobosyncrunner.cpp:426
+#: src/services/kobosyncrunner.cpp:439
 #, kde-format
 msgid ""
 "The former key still exists in Komga; delete it under My Account, API Keys, "
@@ -5310,17 +5291,17 @@ msgstr ""
 "L'ancienne clé existe toujours dans Komga ; supprimez-la sous Mon compte, "
 "Clés d'API, ou indiquez --delete-old."
 
-#: src/services/kobosyncrunner.cpp:433
+#: src/services/kobosyncrunner.cpp:446
 #, kde-format
 msgid "cannot delete the former key in Komga: %1"
 msgstr "impossible de supprimer l'ancienne clé dans Komga : %1"
 
-#: src/services/kobosyncrunner.cpp:436
+#: src/services/kobosyncrunner.cpp:449
 #, kde-format
 msgid "The former key was deleted in Komga."
 msgstr "L'ancienne clé a été supprimée dans Komga."
 
-#: src/services/kobosyncrunner.cpp:447
+#: src/services/kobosyncrunner.cpp:460
 #, kde-format
 msgid ""
 "the id of the sync key of %1 is unknown; force a full sync in Komga under My "
@@ -5329,34 +5310,34 @@ msgstr ""
 "l'identifiant de la clé de synchronisation de %1 est inconnu ; forcez une "
 "synchronisation complète dans Komga, sous Mon compte, Clés d'API"
 
-#: src/services/kobosyncrunner.cpp:451
+#: src/services/kobosyncrunner.cpp:464
 #, kde-format
 msgid "The sync points of %1 would be deleted."
 msgstr "Les points de synchronisation de %1 seraient supprimés."
 
-#: src/services/kobosyncrunner.cpp:458
+#: src/services/kobosyncrunner.cpp:471
 #, kde-format
 msgid "cannot reset the sync of %1: %2"
 msgstr "impossible de réinitialiser la synchronisation de %1 : %2"
 
-#: src/services/kobosyncrunner.cpp:461
+#: src/services/kobosyncrunner.cpp:474
 #, kde-format
 msgid "%1 will download every book again at its next sync."
 msgstr ""
 "%1 téléchargera de nouveau tous les livres à sa prochaine synchronisation."
 
-#: src/services/kobosyncrunner.cpp:484
+#: src/services/kobosyncrunner.cpp:497
 #, kde-format
 msgid "Komga refused this key; it was not stored"
 msgstr "Komga a refusé cette clé ; elle n'a pas été enregistrée"
 
-#: src/services/kobosyncrunner.cpp:501
+#: src/services/kobosyncrunner.cpp:514
 #, kde-format
 msgctxt "@info API key comment: Kobo name, serial number"
 msgid "Kobold – %1 (%2)"
 msgstr "Kobold – %1 (%2)"
 
-#: src/services/kobosyncrunner.cpp:516
+#: src/services/kobosyncrunner.cpp:529
 #, kde-format
 msgid ""
 "the Komga user %1 lacks the role %2 needed for Kobo sync; an administrator "
@@ -5365,158 +5346,145 @@ msgstr ""
 "il manque à l'utilisateur Komga %1 le rôle %2 nécessaire à la "
 "synchronisation Kobo ; un administrateur peut l'accorder dans Komga"
 
-#: src/services/kobosyncrunner.cpp:533
+#: src/services/kobosyncrunner.cpp:546
 #, kde-format
 msgid "Komga refused the email and password"
 msgstr "Komga a refusé le courriel et le mot de passe"
 
-#: src/services/kobosyncrunner.cpp:547
+#: src/services/kobosyncrunner.cpp:560
 #, kde-format
 msgid "cannot create a Komga API key: %1"
 msgstr "impossible de créer une clé d'API Komga : %1"
 
-#: src/services/kobosyncrunner.cpp:550
+#: src/services/kobosyncrunner.cpp:563
 #, kde-format
 msgid "Komga API key \"%1\" created."
 msgstr "Clé d'API Komga « %1 » créée."
 
-#: src/services/kobosyncrunner.cpp:574
+#: src/services/kobosyncrunner.cpp:587
 #, kde-format
 msgid "no Komga API key was created"
 msgstr "aucune clé d'API Komga n'a été créée"
 
-#: src/services/kobosyncrunner.cpp:582
+#: src/services/kobosyncrunner.cpp:595
 #, kde-format
 msgid "cannot store the sync key: %1"
 msgstr "impossible d'enregistrer la clé de synchronisation : %1"
 
-#: src/services/kobosyncrunner.cpp:626
+#: src/services/kobosyncrunner.cpp:639
 #, kde-format
 msgid "Current: api_endpoint=%1"
 msgstr "Actuel :  api_endpoint=%1"
 
-#: src/services/kobosyncrunner.cpp:627
+#: src/services/kobosyncrunner.cpp:640
 #, kde-format
 msgid "New:     api_endpoint=%1"
 msgstr "Nouveau : api_endpoint=%1"
 
-#: src/services/kobosyncrunner.cpp:638
+#: src/services/kobosyncrunner.cpp:651
 #, kde-format
 msgid "Sideload mode turned off on %1: it cannot be used with the Komga sync."
 msgstr ""
 "Mode sideload désactivé sur %1 : il ne peut pas être utilisé avec la "
 "synchronisation Komga."
 
-#: src/services/kobotarget.cpp:38
+#: src/services/kobotarget.cpp:42
 #, kde-format
 msgid "cannot identify the Kobo at %1: %2"
 msgstr "impossible d'identifier le Kobo à %1 : %2"
 
-#: src/services/kobotarget.cpp:86 src/services/kobotarget.cpp:124
+#: src/services/kobotarget.cpp:90 src/services/kobotarget.cpp:128
 #, kde-format
 msgid "unknown Kobo \"%1\"; known Kobos: %2"
 msgstr "Kobo « %1 » inconnu ; Kobo connus : %2"
 
-#: src/services/kobotarget.cpp:114
+#: src/services/kobotarget.cpp:118
 #, kde-format
 msgid "no Kobo known yet; plug one in, or pass --device <path>"
 msgstr ""
 "aucun Kobo connu pour l'instant ; branchez-en un, ou indiquez --device "
 "<chemin>"
 
-#: src/services/kobotarget.cpp:116
+#: src/services/kobotarget.cpp:120
 #, kde-format
 msgid "several Kobo devices; pass --kobo <name> (known Kobos: %1)"
 msgstr "plusieurs Kobo ; indiquez --kobo <nom> (Kobo connus : %1)"
 
-#: src/services/kobotarget.cpp:128
+#: src/services/kobotarget.cpp:132
 #, kde-format
 msgid "the Kobo \"%1\" is not connected"
 msgstr "le Kobo « %1 » n'est pas connecté"
 
-#: src/services/kobotarget.cpp:136
+#: src/services/kobotarget.cpp:140
 #, kde-format
 msgid ""
 "several Kobo devices connected; pass --kobo <name> or --all (known Kobos: %1)"
 msgstr ""
 "plusieurs Kobo connectés ; indiquez --kobo <nom> ou --all (Kobo connus : %1)"
 
-#: src/services/komgasession.cpp:77
+#: src/services/komgasession.cpp:71
 #, kde-format
 msgid "no Komga API key; run: kobold config set-api-key"
 msgstr "aucune clé d'API Komga ; lancez : kobold config set-api-key"
 
-#: src/services/parentallock.cpp:56
+#: src/services/parentallock.cpp:53
 #, kde-format
 msgid "Too many wrong PINs; try again in 1 second."
 msgid_plural "Too many wrong PINs; try again in %1 seconds."
 msgstr[0] "Trop de NIP erronés ; réessayez dans %1 seconde."
 msgstr[1] "Trop de NIP erronés ; réessayez dans %1 secondes."
 
-#: src/services/parentallock.cpp:62
+#: src/services/parentallock.cpp:59
 #, kde-format
 msgid "No parental PIN is set."
 msgstr "Aucun NIP parental n'est défini."
 
-#: src/services/parentallock.cpp:63
+#: src/services/parentallock.cpp:60
 #, kde-format
 msgid "Cannot read the parental PIN: %1"
 msgstr "Impossible de lire le NIP parental : %1"
 
-#: src/services/parentallock.cpp:71
+#: src/services/parentallock.cpp:68
 #, kde-format
 msgid "Wrong PIN."
 msgstr "NIP erroné."
 
-#: src/services/parentallock.cpp:120
+#: src/services/parentallock.cpp:119
 #, kde-format
 msgid "The PIN must have 4 to 8 digits."
 msgstr "Le NIP doit avoir de 4 à 8 chiffres."
 
-#: src/services/parentallock.cpp:125
+#: src/services/parentallock.cpp:124
 #, kde-format
 msgid "Cannot store the parental PIN: %1"
 msgstr "Impossible d'enregistrer le NIP parental : %1"
 
-#: src/services/parentallock.cpp:166
+#: src/services/parentallock.cpp:165
 #, kde-format
 msgid "Unlock with the PIN first."
 msgstr "Déverrouillez d'abord avec le NIP."
 
-#: src/services/parentallock.cpp:170
+#: src/services/parentallock.cpp:169
 #, kde-format
 msgid "The age must be between 1 and 21, or 0 to turn the age rule off."
 msgstr "L'âge doit être entre 1 et 21, ou 0 pour désactiver la règle d'âge."
 
-#: src/services/progressrunner.cpp:34
-#, kde-format
-msgid "the Qt SQLite driver is missing; reinstall Kobold"
-msgstr "le pilote SQLite de Qt est manquant ; réinstallez Kobold"
-
-#: src/services/progressrunner.cpp:36
-#, kde-format
-msgid ""
-"the Qt SQLite driver is missing; install it with: sudo pacman -S qt6-base"
-msgstr ""
-"le pilote SQLite de Qt est manquant ; installez-le avec : sudo pacman -S qt6-"
-"base"
-
-#: src/services/progressrunner.cpp:55
+#: src/services/progressrunner.cpp:51
 #, kde-format
 msgid "Kobo: %1 at %2"
 msgstr "Kobo : %1 à %2"
 
-#: src/services/progressrunner.cpp:76
+#: src/services/progressrunner.cpp:74
 #, kde-format
 msgid "finished"
 msgstr "terminé"
 
-#: src/services/progressrunner.cpp:76
+#: src/services/progressrunner.cpp:74
 #, kde-format
 msgid "page %1"
 msgstr "page %1"
 
-#: src/services/progressrunner.cpp:85
+#: src/services/progressrunner.cpp:83
 #, kde-format
 msgid ""
 "Dry run: %1 update(s) would be sent, %2 unchanged, %3 not placed by Kobold."
@@ -5524,13 +5492,13 @@ msgstr ""
 "Simulation : %1 mise(s) à jour serai(en)t envoyée(s), %2 inchangé(s), %3 non "
 "placé(s) par Kobold."
 
-#: src/services/progressrunner.cpp:87
+#: src/services/progressrunner.cpp:85
 #, kde-format
 msgid "Updated %1, unchanged %2, unmatched %3, failed %4."
 msgstr ""
 "Mis à jour : %1, inchangés : %2, sans correspondance : %3, échecs : %4."
 
-#: src/services/progressrunner.cpp:90
+#: src/services/progressrunner.cpp:88
 #, kde-format
 msgid "1 book from a shelf or the computer keeps its progress on the Kobo."
 msgid_plural ""
@@ -5540,65 +5508,54 @@ msgstr[0] ""
 msgstr[1] ""
 "%1 livres d'étagères ou de l'ordinateur gardent leur progression sur le Kobo."
 
-#: src/services/syncrunner.cpp:47
+#: src/services/syncrunner.cpp:55
 #, kde-format
 msgid "Kobo: %1 (%2)"
 msgstr "Kobo : %1 (%2)"
 
-#: src/services/syncrunner.cpp:65
-#, kde-format
-msgid "%1; download it from https://github.com/pgaskin/kepubify/releases"
-msgstr ""
-"%1 ; téléchargez-le depuis https://github.com/pgaskin/kepubify/releases"
-
-#: src/services/syncrunner.cpp:67
-#, kde-format
-msgid "%1; install it with: paru -S kepubify"
-msgstr "%1 ; installez-le avec : paru -S kepubify"
-
-#: src/services/syncrunner.cpp:133
+#: src/services/syncrunner.cpp:137
 #, kde-format
 msgid "Mount point: %1"
 msgstr "Point de montage : %1"
 
-#: src/services/syncrunner.cpp:139
+#: src/services/syncrunner.cpp:143
 #, kde-format
 msgid "cannot back up the Kobo's database: %1"
 msgstr "impossible de sauvegarder la base de données du Kobo : %1"
 
-#: src/services/syncrunner.cpp:143
+#: src/services/syncrunner.cpp:147
 #, kde-format
 msgid "Database backed up to %1"
 msgstr "Base de données sauvegardée dans %1"
 
-#: src/services/syncrunner.cpp:145
+#: src/services/syncrunner.cpp:149
 #, kde-format
 msgid "Komga: %1 (%2 selected book(s))"
 msgstr "Komga : %1 (%2 livre(s) sélectionné(s))"
 
-#: src/services/syncrunner.cpp:147
+#: src/services/syncrunner.cpp:151
 #, kde-format
 msgid "Local files: 1"
 msgid_plural "Local files: %1"
 msgstr[0] "Fichiers locaux : %1"
 msgstr[1] "Fichiers locaux : %1"
 
-#: src/services/syncrunner.cpp:154
+#: src/services/syncrunner.cpp:158
 #, kde-format
 msgid "Comics: skipped (%1)"
 msgstr "BD : ignorées (%1)"
 
-#: src/services/syncrunner.cpp:156
+#: src/services/syncrunner.cpp:160
 #, kde-format
 msgid "Comics: KCC %1, profile %2 for %3"
 msgstr "BD : KCC %1, profil %2 pour %3"
 
-#: src/services/syncrunner.cpp:160
+#: src/services/syncrunner.cpp:164
 #, kde-format
 msgid "EPUB books: synced by Komga"
 msgstr "Livres EPUB : synchronisés par Komga"
 
-#: src/services/syncrunner.cpp:187
+#: src/services/syncrunner.cpp:191
 #, kde-format
 msgid "Sending the reading progress of 1 EPUB book before Komga takes it over…"
 msgid_plural ""
@@ -5610,7 +5567,7 @@ msgstr[1] ""
 "Envoi de la progression de lecture de %1 livres EPUB avant que Komga les "
 "prenne en charge…"
 
-#: src/services/syncrunner.cpp:198
+#: src/services/syncrunner.cpp:201
 #, kde-format
 msgid ""
 "the reading progress could not be sent; EPUB books were left on the Kobo"
@@ -5618,67 +5575,67 @@ msgstr ""
 "la progression de lecture n'a pas pu être envoyée ; les livres EPUB sont "
 "restés sur le Kobo"
 
-#: src/services/syncrunner.cpp:199
+#: src/services/syncrunner.cpp:202
 #, kde-format
 msgid "%1; EPUB books were left on the Kobo"
 msgstr "%1 ; les livres EPUB sont restés sur le Kobo"
 
-#: src/services/syncrunner.cpp:262
+#: src/services/syncrunner.cpp:273
 #, kde-format
 msgid "Sync cancelled; nothing was changed."
 msgstr "Synchronisation annulée ; rien n'a été modifié."
 
-#: src/services/syncrunner.cpp:273
+#: src/services/syncrunner.cpp:284
 #, kde-format
 msgid "Nothing to do: the Kobo is up to date."
 msgstr "Rien à faire : le Kobo est à jour."
 
-#: src/services/syncrunner.cpp:275
+#: src/services/syncrunner.cpp:286
 #, kde-format
 msgid "Planned changes (dry run, nothing modified):"
 msgstr "Changements prévus (simulation, rien n'est modifié) :"
 
-#: src/services/syncrunner.cpp:303
+#: src/services/syncrunner.cpp:314
 #, kde-format
 msgid "Removals to confirm (default answer):"
 msgstr "Retraits à confirmer (réponse par défaut) :"
 
-#: src/services/syncrunner.cpp:308
+#: src/services/syncrunner.cpp:319
 #, kde-format
 msgid "  - %1: left the selection; Komga still has it (Remove)"
 msgstr "  - %1 : sorti de la sélection ; Komga l'a toujours (Retirer)"
 
-#: src/services/syncrunner.cpp:311
+#: src/services/syncrunner.cpp:322
 #, kde-format
 msgid "  - %1: left the selection; the computer still has it (Remove)"
 msgstr "  - %1 : sorti de la sélection ; l'ordinateur l'a toujours (Retirer)"
 
-#: src/services/syncrunner.cpp:314
+#: src/services/syncrunner.cpp:325
 #, kde-format
 msgid "  - %1: no longer on its shelf; this is the only copy (Keep)"
 msgstr "  - %1 : n'est plus sur son étagère ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:315
+#: src/services/syncrunner.cpp:326
 #, kde-format
 msgid "  - %1: no longer in Komga; this is the only copy (Keep)"
 msgstr "  - %1 : n'est plus dans Komga ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:318
+#: src/services/syncrunner.cpp:329
 #, kde-format
 msgid "  - %1: missing on the computer; this is the only copy (Keep)"
 msgstr "  - %1 : absent de l'ordinateur ; c'est la seule copie (Garder)"
 
-#: src/services/syncrunner.cpp:329
+#: src/services/syncrunner.cpp:340
 #, kde-format
 msgid "  Skipped %1: %2"
 msgstr "  Ignoré %1 : %2"
 
-#: src/services/syncrunner.cpp:341
+#: src/services/syncrunner.cpp:352
 #, kde-format
 msgid "Taken out of the selection: %1"
 msgstr "Retiré de la sélection : %1"
 
-#: src/services/syncrunner.cpp:349
+#: src/services/syncrunner.cpp:360
 #, kde-format
 msgid ""
 "Left on the Kobo for now (pass --remove-deselected or --remove-missing to "
@@ -5687,7 +5644,7 @@ msgstr ""
 "Laissés sur le Kobo pour l'instant (indiquez --remove-deselected ou --remove-"
 "missing pour les retirer) :"
 
-#: src/services/syncrunner.cpp:354
+#: src/services/syncrunner.cpp:365
 #, kde-format
 msgid "Added %1, updated %2, removed %3, kept %4, skipped %5, failed %6."
 msgstr ""
@@ -5994,3 +5951,98 @@ msgstr ""
 #: data/me.kodara.kobold.metainfo.xml:46
 msgid "Parental control, mount and eject, English and French"
 msgstr "Contrôle parental, montage et éjection, anglais et français"
+
+#, kde-format
+#~ msgid "cannot open the Kobo's volume %1: %2"
+#~ msgstr "impossible d'ouvrir le volume %1 du Kobo : %2"
+
+#, kde-format
+#~ msgid ""
+#~ "the Kobo is in use by another program; close its files and folders, then "
+#~ "try again"
+#~ msgstr ""
+#~ "le Kobo est utilisé par un autre programme ; fermez ses fichiers et ses "
+#~ "dossiers (une fenêtre de l'Explorateur, par exemple), puis réessayez"
+
+#, kde-format
+#~ msgid "the Kobo is unmounted but could not be ejected (%1); unplug it"
+#~ msgstr ""
+#~ "le Kobo est démonté mais n'a pas pu être éjecté (%1) ; débranchez-le"
+
+#, kde-format
+#~ msgctxt "@info:credit"
+#~ msgid "Author and maintainer"
+#~ msgstr "Auteur et mainteneur"
+
+#, kde-format
+#~ msgctxt "@info:credit"
+#~ msgid "AI pair programmer: specifications and code"
+#~ msgstr "Programmeuse IA en binôme : spécifications et code"
+
+#, kde-format
+#~ msgctxt "EMAIL OF TRANSLATORS"
+#~ msgid "Your emails"
+#~ msgstr "kira@kodara.me"
+
+#, kde-format
+#~ msgctxt "NAME OF TRANSLATORS"
+#~ msgid "Your names"
+#~ msgstr "Kira"
+
+#, kde-format
+#~ msgid "kcc not installed; run install-kobold.ps1 to install it"
+#~ msgstr "kcc n'est pas installé ; lancez install-kobold.ps1 pour l'installer"
+
+#, kde-format
+#~ msgid "kcc not installed; install it with: paru -S kcc"
+#~ msgstr "kcc n'est pas installé ; installez-le avec : paru -S kcc"
+
+#, kde-format
+#~ msgid "Qt SQLite driver"
+#~ msgstr "Pilote SQLite de Qt"
+
+#, kde-format
+#~ msgid "Qt SQLite driver missing"
+#~ msgstr "Pilote SQLite de Qt manquant"
+
+#, kde-format
+#~ msgid ""
+#~ "Download kepubify-windows-64bit.exe from github.com/pgaskin/kepubify/"
+#~ "releases and save it as %1"
+#~ msgstr ""
+#~ "Téléchargez kepubify-windows-64bit.exe depuis github.com/pgaskin/kepubify/"
+#~ "releases et enregistrez-le sous %1"
+
+#, kde-format
+#~ msgid "Reinstall Kobold: the Qt SQLite plugin is missing"
+#~ msgstr "Réinstallez Kobold : le module SQLite de Qt est manquant"
+
+#, kde-format
+#~ msgid "Run install-kobold.ps1 again, or: winget install 7zip.7zip"
+#~ msgstr "Relancez install-kobold.ps1, ou : winget install 7zip.7zip"
+
+#, kde-format
+#~ msgid ""
+#~ "Run install-kobold.ps1 again: it installs kcc-c2e, or download "
+#~ "tool_cli_c2e_*_AMD64.exe from github.com/ciromattia/kcc/releases and save "
+#~ "it as %1"
+#~ msgstr ""
+#~ "Relancez install-kobold.ps1 : il installe kcc-c2e, ou téléchargez "
+#~ "tool_cli_c2e_*_AMD64.exe depuis github.com/ciromattia/kcc/releases et "
+#~ "enregistrez-le sous %1"
+
+#, kde-format
+#~ msgid "the Qt SQLite driver is missing; reinstall Kobold"
+#~ msgstr "le pilote SQLite de Qt est manquant ; réinstallez Kobold"
+
+#, kde-format
+#~ msgid ""
+#~ "the Qt SQLite driver is missing; install it with: sudo pacman -S qt6-base"
+#~ msgstr ""
+#~ "le pilote SQLite de Qt est manquant ; installez-le avec : sudo pacman -S "
+#~ "qt6-base"
+
+#, kde-format
+#~ msgid "%1; download it from https://github.com/pgaskin/kepubify/releases"
+#~ msgstr ""
+#~ "%1 ; téléchargez-le depuis https://github.com/pgaskin/kepubify/releases"

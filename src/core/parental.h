@@ -3,11 +3,11 @@
 #pragma once
 
 #include "komgatypes.h"
+#include "base/containers.h"
+#include "base/text.h"
 
-#include <QByteArray>
-#include <QSet>
-#include <QString>
-#include <QStringList>
+#include <set>
+#include <string>
 
 namespace Kobold
 {
@@ -18,47 +18,47 @@ struct ParentalRules {
     // 0 turns the age rule off.
     int ageLimit = 18;
     // Empty turns the genre rule off.
-    QStringList keywords;
+    StringList keywords;
 
-    static QStringList defaultKeywords();
+    static StringList defaultKeywords();
 
     bool isAdult(const KomgaSeries &series) const;
     // True when the genre contains a keyword, ignoring case and accents.
-    bool genreMatches(const QString &genre) const;
+    bool genreMatches(const std::string &genre) const;
 };
 
 // Books and series whose names must not be shown while adult content is locked
 // (SPEC-PARENTAL.md §4). Empty: everything is shown.
 struct HiddenContent {
-    QSet<QString> seriesIds;
-    QSet<QString> bookIds;
+    std::set<std::string> seriesIds;
+    std::set<std::string> bookIds;
 
     bool isEmpty() const
     {
-        return seriesIds.isEmpty() && bookIds.isEmpty();
+        return seriesIds.empty() && bookIds.empty();
     }
-    bool hidesBook(const QString &bookId, const QString &seriesId = QString()) const
+    bool hidesBook(const std::string &bookId, const std::string &seriesId = std::string()) const
     {
-        return bookIds.contains(bookId) || (!seriesId.isEmpty() && seriesIds.contains(seriesId));
+        return contains(bookIds, bookId) || (!seriesId.empty() && contains(seriesIds, seriesId));
     }
     // text, or "a hidden book" when the book is hidden.
-    QString book(const QString &bookId, const QString &seriesId, const QString &text) const;
+    std::string book(const std::string &bookId, const std::string &seriesId, const std::string &text) const;
     // text, or "a hidden series" when the series is hidden.
-    QString series(const QString &seriesId, const QString &text) const;
+    std::string series(const std::string &seriesId, const std::string &text) const;
 };
 
 // Lower case without accents, for comparisons.
-QString foldForComparison(const QString &text);
+std::string foldForComparison(const std::string &text);
 
 // The parental PIN (SPEC-PARENTAL.md §3): 4 to 8 digits, kept as a salted PBKDF2-SHA256 hash.
 namespace ParentalPin
 {
 inline constexpr int Iterations = 100000;
 
-bool isValid(const QString &pin);
+bool isValid(const std::string &pin);
 // "pbkdf2-sha256$<iterations>$<salt base64>$<hash base64>"; a random salt when none is given.
-QString hash(const QString &pin, const QByteArray &salt = QByteArray(), int iterations = Iterations);
-bool verify(const QString &pin, const QString &stored);
+std::string hash(const std::string &pin, const std::string &salt = std::string(), int iterations = Iterations);
+bool verify(const std::string &pin, const std::string &stored);
 } // namespace ParentalPin
 
 } // namespace Kobold

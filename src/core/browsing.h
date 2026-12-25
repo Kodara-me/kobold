@@ -3,10 +3,11 @@
 #pragma once
 
 #include "komgabook.h"
-#include "komgatypes.h"
+#include "base/text.h"
 
-#include <QList>
-#include <QString>
+#include <string>
+#include <vector>
+#include "komgatypes.h"
 
 #include <algorithm>
 #include <functional>
@@ -26,16 +27,16 @@ struct Resolution {
 
     Status status = Status::NotFound;
     // One item when found, every candidate when ambiguous.
-    QList<T> matches;
+    std::vector<T> matches;
 };
 
 // An item whose id equals argument wins; otherwise items whose name equals argument,
 // ignoring case.
 template<typename T, typename IdOf, typename NameOf>
-Resolution<T> resolve(const QList<T> &items, const QString &argument, IdOf idOf, NameOf nameOf)
+Resolution<T> resolve(const std::vector<T> &items, const std::string &argument, IdOf idOf, NameOf nameOf)
 {
     Resolution<T> result;
-    const QString wanted = argument.trimmed();
+    const std::string wanted = Text::trimmed(argument);
     for (const T &item : items) {
         if (std::invoke(idOf, item) == wanted) {
             result.status = Resolution<T>::Status::Found;
@@ -44,8 +45,8 @@ Resolution<T> resolve(const QList<T> &items, const QString &argument, IdOf idOf,
         }
     }
     for (const T &item : items) {
-        if (std::invoke(nameOf, item).compare(wanted, Qt::CaseInsensitive) == 0) {
-            result.matches.append(item);
+        if (Text::compareIgnoringCase(std::invoke(nameOf, item), wanted) == 0) {
+            result.matches.push_back(item);
         }
     }
     if (result.matches.size() == 1) {
@@ -56,30 +57,30 @@ Resolution<T> resolve(const QList<T> &items, const QString &argument, IdOf idOf,
     return result;
 }
 
-Resolution<KomgaLibrary> resolveLibrary(const QList<KomgaLibrary> &libraries, const QString &argument);
-Resolution<KomgaSeries> resolveSeries(const QList<KomgaSeries> &series, const QString &argument);
-Resolution<KomgaCollection> resolveCollection(const QList<KomgaCollection> &collections, const QString &argument);
-Resolution<KomgaReadList> resolveReadList(const QList<KomgaReadList> &readLists, const QString &argument);
+Resolution<KomgaLibrary> resolveLibrary(const std::vector<KomgaLibrary> &libraries, const std::string &argument);
+Resolution<KomgaSeries> resolveSeries(const std::vector<KomgaSeries> &series, const std::string &argument);
+Resolution<KomgaCollection> resolveCollection(const std::vector<KomgaCollection> &collections, const std::string &argument);
+Resolution<KomgaReadList> resolveReadList(const std::vector<KomgaReadList> &readLists, const std::string &argument);
 
 // Sorts by name, ignoring case; ties keep their order.
 template<typename T, typename NameOf>
-QList<T> sortedByName(QList<T> items, NameOf nameOf)
+std::vector<T> sortedByName(std::vector<T> items, NameOf nameOf)
 {
     std::stable_sort(items.begin(), items.end(), [&nameOf](const T &a, const T &b) {
-        return std::invoke(nameOf, a).compare(std::invoke(nameOf, b), Qt::CaseInsensitive) < 0;
+        return Text::compareIgnoringCase(std::invoke(nameOf, a), std::invoke(nameOf, b)) < 0;
     });
     return items;
 }
 
 // Books of a series: by book number, then title.
-QList<KomgaBook> sortSeriesBooks(QList<KomgaBook> books);
+std::vector<KomgaBook> sortSeriesBooks(std::vector<KomgaBook> books);
 
 // Series of a collection: collection order when ordered (series missing from seriesIds
 // come last, by title), otherwise by title.
-QList<KomgaSeries> orderCollectionSeries(const KomgaCollection &collection, const QList<KomgaSeries> &series);
+std::vector<KomgaSeries> orderCollectionSeries(const KomgaCollection &collection, const std::vector<KomgaSeries> &series);
 
 // Books of a read list: read list order when ordered (books missing from bookIds come last,
 // by title), otherwise by title.
-QList<KomgaBook> orderReadListBooks(const KomgaReadList &readList, const QList<KomgaBook> &books);
+std::vector<KomgaBook> orderReadListBooks(const KomgaReadList &readList, const std::vector<KomgaBook> &books);
 
 } // namespace Kobold::Browsing

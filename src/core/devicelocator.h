@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <QString>
-#include <QStringList>
+#include "base/text.h"
+
+#include <string>
 
 namespace Kobold
 {
@@ -12,7 +13,7 @@ namespace Kobold
 namespace DeviceLocator
 {
 
-inline constexpr QLatin1StringView VolumeLabel("KOBOeReader");
+inline const std::string VolumeLabel = "KOBOeReader";
 
 struct Result {
     enum class Status {
@@ -25,9 +26,9 @@ struct Result {
 
     Status status = Status::NotFound;
     // Canonical mount point when found.
-    QString mountPoint;
-    QStringList candidates;
-    QString errorString;
+    std::string mountPoint;
+    StringList candidates;
+    std::string errorString;
 
     bool found() const
     {
@@ -36,29 +37,29 @@ struct Result {
 };
 
 // True when path contains .kobo/KoboReader.sqlite.
-bool isKoboRoot(const QString &path);
+bool isKoboRoot(const std::string &path);
 
 // Uses an explicit path (--device).
-Result fromPath(const QString &path);
+Result fromPath(const std::string &path);
 
 // Keeps valid candidates, removes duplicates (by canonical path) and requires exactly one.
-Result fromCandidates(const QStringList &mountPoints);
+Result fromCandidates(const StringList &mountPoints);
 
 // Mounted volumes labelled KOBOeReader, as reported by Solid.
-QStringList solidCandidates();
+StringList mountedCandidates();
 
 // Every directory directly under mediaRoot (normally /run/media/$USER).
-QStringList directoryCandidates(const QString &mediaRoot);
+StringList directoryCandidates(const std::string &mediaRoot);
 
 // /run/media/<user name>, or $KOBOLD_MEDIA_ROOT when set (tests).
-QString defaultMediaRoot();
+std::string defaultMediaRoot();
 
 // Solid candidates plus the default media root scan. When $KOBOLD_MEDIA_ROOT is set, only
 // that directory is scanned, so that tests never see real devices.
 Result locate();
 
 // Mount points of every connected Kobo (same sources as locate()), without duplicates.
-QStringList connected();
+StringList connected();
 
 } // namespace DeviceLocator
 

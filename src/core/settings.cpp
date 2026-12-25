@@ -1,179 +1,189 @@
 // SPDX-License-Identifier: MIT
 
 #include "settings.h"
+#include "base/files.h"
+#include "base/configfile.h"
+#include "base/containers.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
+#include <vector>
 #include "deviceidentity.h"
 
-#include <KConfigGroup>
-#include <KLocalizedString>
 
 namespace Kobold
 {
 
 namespace
 {
-const QString KomgaGroup = QStringLiteral("Komga");
-const QString DeviceGroup = QStringLiteral("Device");
-const QString ConversionGroup = QStringLiteral("Conversion");
+const std::string KomgaGroup = "Komga";
+const std::string DeviceGroup = "Device";
+const std::string ConversionGroup = "Conversion";
+const std::string ParentalGroup = "Parental";
+const std::string ApplicationGroup = "Application";
 
-QString deviceGroup(const QString &serial)
+std::string deviceGroup(const std::string &serial)
 {
-    return QStringLiteral("Device ") + serial;
+    return "Device " + serial;
+}
+
+// The user's file, shared by every Settings alive: one never hides what another changed.
+std::shared_ptr<ConfigFile> userConfig()
+{
+    static std::weak_ptr<ConfigFile> shared;
+    const std::string path = Files::joined(Files::configFolder(), "koboldrc");
+    std::shared_ptr<ConfigFile> config = shared.lock();
+    if (!config || config->path() != path) {
+        config = std::make_shared<ConfigFile>(path);
+        shared = config;
+    }
+    return config;
 }
 }
 
 Settings::Settings()
-    : Settings(KSharedConfig::openConfig(QStringLiteral("koboldrc"), KConfig::SimpleConfig))
+    : m_config(userConfig())
 {
 }
 
-Settings::Settings(KSharedConfigPtr config)
-    : m_config(std::move(config))
+Settings::Settings(const std::string &path)
+    : m_config(std::make_shared<ConfigFile>(path))
 {
 }
 
-QUrl Settings::komgaUrl() const
+Url Settings::komgaUrl() const
 {
-    return QUrl(m_config->group(KomgaGroup).readEntry("Url", DefaultKomgaUrl));
+    return Url::parse(m_config->text(KomgaGroup, "Url", DefaultKomgaUrl));
 }
 
-bool Settings::setKomgaUrl(const QString &url, QString *errorString)
+bool Settings::setKomgaUrl(const std::string &url, std::string *errorString)
 {
-    QUrl parsed(url.trimmed(), QUrl::StrictMode);
-    const QString scheme = parsed.scheme().toLower();
-    if (!parsed.isValid() || (scheme != QLatin1String("https") && scheme != QLatin1String("http")) || parsed.host().isEmpty()) {
+    Url parsed = Url::parse(Text::trimmed(url));
+    if (!parsed.isValid() || (parsed.scheme != "https" && parsed.scheme != "http")) {
         *errorString = i18n("invalid Komga URL \"%1\": expected http(s)://host[:port][/path]", url);
         return false;
     }
-    if (!parsed.userInfo().isEmpty() || parsed.hasQuery() || parsed.hasFragment()) {
+    if (!parsed.userInfo.empty() || !parsed.query.empty() || !parsed.fragment.empty()) {
         *errorString = i18n("invalid Komga URL \"%1\": credentials, query and fragment are not allowed", url);
         return false;
     }
-
-    QString path = parsed.path();
-    while (path.endsWith(QLatin1Char('/'))) {
-        path.chop(1);
-    }
-    parsed.setPath(path);
-    parsed.setScheme(scheme);
-    parsed.setHost(parsed.host().toLower());
-
-    m_config->group(KomgaGroup).writeEntry("Url", parsed.toString());
+    parsed.path.erase(parsed.path.find_last_not_of('/') + 1);
+    m_config->setText(KomgaGroup, "Url", parsed.toString());
     return true;
 }
 
-QString Settings::booksFolder() const
+std::string Settings::booksFolder() const
 {
-    return m_config->group(DeviceGroup).readEntry("BooksFolder", DefaultBooksFolder);
+    return m_config->text(DeviceGroup, "BooksFolder", DefaultBooksFolder);
 }
 
 std::chrono::seconds Settings::conversionTimeout() const
 {
-    const int seconds = m_config->group(ConversionGroup).readEntry("TimeoutSeconds", int(DefaultConversionTimeout.count()));
+    const int seconds = m_config->integer(ConversionGroup, "TimeoutSeconds", int(DefaultConversionTimeout.count()));
     return seconds > 0 ? std::chrono::seconds(seconds) : DefaultConversionTimeout;
 }
 
 std::chrono::seconds Settings::comicConversionTimeout() const
 {
-    const int seconds = m_config->group(ConversionGroup).readEntry("ComicTimeoutSeconds", int(DefaultComicConversionTimeout.count()));
+    const int seconds = m_config->integer(ConversionGroup, "ComicTimeoutSeconds", int(DefaultComicConversionTimeout.count()));
     return seconds > 0 ? std::chrono::seconds(seconds) : DefaultComicConversionTimeout;
 }
 
-QString Settings::comicProfileOverride(const QString &serial) const
+std::string Settings::comicProfileOverride(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("ComicProfile", QString());
+    return m_config->text(deviceGroup(serial), "ComicProfile");
 }
 
-void Settings::setComicProfileOverride(const QString &serial, const QString &profile)
+void Settings::setComicProfileOverride(const std::string &serial, const std::string &profile)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("ComicProfile", profile);
+    m_config->setText(deviceGroup(serial), "ComicProfile", profile);
 }
 
-void Settings::clearComicProfileOverride(const QString &serial)
+void Settings::clearComicProfileOverride(const std::string &serial)
 {
-    m_config->group(deviceGroup(serial)).deleteEntry("ComicProfile");
+    m_config->remove(deviceGroup(serial), "ComicProfile");
 }
 
-QString Settings::koboSyncKeyId(const QString &serial) const
+std::string Settings::koboSyncKeyId(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("KoboSyncKeyId", QString());
+    return m_config->text(deviceGroup(serial), "KoboSyncKeyId");
 }
 
-void Settings::setKoboSyncKeyId(const QString &serial, const QString &keyId)
+void Settings::setKoboSyncKeyId(const std::string &serial, const std::string &keyId)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("KoboSyncKeyId", keyId);
+    m_config->setText(deviceGroup(serial), "KoboSyncKeyId", keyId);
 }
 
-bool Settings::koboSyncInstalled(const QString &serial) const
+bool Settings::koboSyncInstalled(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("KoboSyncInstalled", false);
+    return m_config->boolean(deviceGroup(serial), "KoboSyncInstalled", false);
 }
 
-void Settings::setKoboSyncInstalled(const QString &serial, bool installed)
+void Settings::setKoboSyncInstalled(const std::string &serial, bool installed)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("KoboSyncInstalled", installed);
+    m_config->setBoolean(deviceGroup(serial), "KoboSyncInstalled", installed);
 }
 
-bool Settings::koboSideloaded(const QString &serial) const
+bool Settings::koboSideloaded(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("KoboSideloaded", false);
+    return m_config->boolean(deviceGroup(serial), "KoboSideloaded", false);
 }
 
-void Settings::setKoboSideloaded(const QString &serial, bool sideloaded)
+void Settings::setKoboSideloaded(const std::string &serial, bool sideloaded)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("KoboSideloaded", sideloaded);
+    m_config->setBoolean(deviceGroup(serial), "KoboSideloaded", sideloaded);
 }
 
-QString Settings::koboSyncOriginalEndpoint(const QString &serial) const
+std::string Settings::koboSyncOriginalEndpoint(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("KoboSyncOriginalEndpoint", QString());
+    return m_config->text(deviceGroup(serial), "KoboSyncOriginalEndpoint");
 }
 
-void Settings::setKoboSyncOriginalEndpoint(const QString &serial, const QString &endpoint)
+void Settings::setKoboSyncOriginalEndpoint(const std::string &serial, const std::string &endpoint)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("KoboSyncOriginalEndpoint", endpoint);
+    m_config->setText(deviceGroup(serial), "KoboSyncOriginalEndpoint", endpoint);
 }
 
 ParentalRules Settings::parentalRules() const
 {
-    const KConfigGroup group = m_config->group(QStringLiteral("Parental"));
     ParentalRules rules;
-    rules.enabled = group.readEntry("Enabled", false);
-    rules.ageLimit = group.readEntry("AgeLimit", 18);
-    rules.keywords = group.hasKey("Keywords") ? group.readEntry("Keywords", QStringList()) : ParentalRules::defaultKeywords();
+    rules.enabled = m_config->boolean(ParentalGroup, "Enabled", false);
+    rules.ageLimit = m_config->integer(ParentalGroup, "AgeLimit", 18);
+    rules.keywords = m_config->has(ParentalGroup, "Keywords") ? m_config->list(ParentalGroup, "Keywords") : ParentalRules::defaultKeywords();
     return rules;
 }
 
 void Settings::setParentalRules(const ParentalRules &rules)
 {
-    KConfigGroup group = m_config->group(QStringLiteral("Parental"));
-    group.writeEntry("Enabled", rules.enabled);
-    group.writeEntry("AgeLimit", rules.ageLimit);
-    group.writeEntry("Keywords", rules.keywords);
+    m_config->setBoolean(ParentalGroup, "Enabled", rules.enabled);
+    m_config->setInteger(ParentalGroup, "AgeLimit", rules.ageLimit);
+    m_config->setList(ParentalGroup, "Keywords", rules.keywords);
 }
 
 int Settings::parentalAutoLockMinutes() const
 {
-    return m_config->group(QStringLiteral("Parental")).readEntry("AutoLockMinutes", 15);
+    return m_config->integer(ParentalGroup, "AutoLockMinutes", 15);
 }
 
 void Settings::setParentalAutoLockMinutes(int minutes)
 {
-    m_config->group(QStringLiteral("Parental")).writeEntry("AutoLockMinutes", minutes);
+    m_config->setInteger(ParentalGroup, "AutoLockMinutes", minutes);
 }
 
-QString Settings::koboVolumeUuid(const QString &serial) const
+std::string Settings::koboVolumeUuid(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("VolumeUuid", QString());
+    return m_config->text(deviceGroup(serial), "VolumeUuid");
 }
 
-void Settings::setKoboVolumeUuid(const QString &serial, const QString &uuid)
+void Settings::setKoboVolumeUuid(const std::string &serial, const std::string &uuid)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("VolumeUuid", uuid);
+    m_config->setText(deviceGroup(serial), "VolumeUuid", uuid);
 }
 
-std::optional<KnownKobo> Settings::findKoboByVolumeUuid(const QString &uuid) const
+std::optional<KnownKobo> Settings::findKoboByVolumeUuid(const std::string &uuid) const
 {
-    if (uuid.isEmpty()) {
+    if (uuid.empty()) {
         return std::nullopt;
     }
     for (const KnownKobo &kobo : knownKobos()) {
@@ -184,114 +194,113 @@ std::optional<KnownKobo> Settings::findKoboByVolumeUuid(const QString &uuid) con
     return std::nullopt;
 }
 
-bool Settings::backupBeforeSync(const QString &serial) const
+bool Settings::backupBeforeSync(const std::string &serial) const
 {
-    return m_config->group(deviceGroup(serial)).readEntry("BackupBeforeSync", false);
+    return m_config->boolean(deviceGroup(serial), "BackupBeforeSync", false);
 }
 
-void Settings::setBackupBeforeSync(const QString &serial, bool backup)
+void Settings::setBackupBeforeSync(const std::string &serial, bool backup)
 {
-    m_config->group(deviceGroup(serial)).writeEntry("BackupBeforeSync", backup);
+    m_config->setBoolean(deviceGroup(serial), "BackupBeforeSync", backup);
 }
 
 bool Settings::refreshChangedBooks() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("RefreshChangedBooks", false);
+    return m_config->boolean(ApplicationGroup, "RefreshChangedBooks", false);
 }
 
 void Settings::setRefreshChangedBooks(bool on)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("RefreshChangedBooks", on);
+    m_config->setBoolean(ApplicationGroup, "RefreshChangedBooks", on);
 }
 
 bool Settings::seriesOnConnect() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("SeriesOnConnect", true);
+    return m_config->boolean(ApplicationGroup, "SeriesOnConnect", true);
 }
 
 void Settings::setSeriesOnConnect(bool on)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("SeriesOnConnect", on);
+    m_config->setBoolean(ApplicationGroup, "SeriesOnConnect", on);
 }
 
 bool Settings::showSeriesSteps() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("ShowSeriesSteps", true);
+    return m_config->boolean(ApplicationGroup, "ShowSeriesSteps", true);
 }
 
 void Settings::setShowSeriesSteps(bool show)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("ShowSeriesSteps", show);
+    m_config->setBoolean(ApplicationGroup, "ShowSeriesSteps", show);
 }
 
 bool Settings::ejectAfterSync() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("EjectAfterSync", false);
+    return m_config->boolean(ApplicationGroup, "EjectAfterSync", false);
 }
 
 void Settings::setEjectAfterSync(bool eject)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("EjectAfterSync", eject);
+    m_config->setBoolean(ApplicationGroup, "EjectAfterSync", eject);
 }
 
-QString Settings::appIcon() const
+std::string Settings::appIcon() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("Icon", QStringLiteral("peek"));
+    return m_config->text(ApplicationGroup, "Icon", "peek");
 }
 
-void Settings::setAppIcon(const QString &icon)
+void Settings::setAppIcon(const std::string &icon)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("Icon", icon);
+    m_config->setText(ApplicationGroup, "Icon", icon);
 }
 
-QList<KnownKobo> Settings::knownKobos() const
+std::vector<KnownKobo> Settings::knownKobos() const
 {
-    QList<KnownKobo> kobos;
-    const QStringList groups = m_config->groupList();
-    for (const QString &group : groups) {
-        if (!group.startsWith(QLatin1String("Device "))) {
+    std::vector<KnownKobo> kobos;
+    const StringList groups = m_config->groups();
+    for (const std::string &group : groups) {
+        if (!group.starts_with("Device ")) {
             continue;
         }
-        const KConfigGroup config = m_config->group(group);
-        if (!config.hasKey("Name")) {
+        if (!m_config->has(group, "Name")) {
             continue;
         }
         KnownKobo kobo;
-        kobo.serial = group.mid(7);
-        kobo.name = config.readEntry("Name", QString());
-        kobo.productId = config.readEntry("ProductId", 0);
-        kobo.lastSeen = QDateTime::fromString(config.readEntry("LastSeen", QString()), Qt::ISODate);
-        kobos.append(kobo);
+        kobo.serial = group.substr(7);
+        kobo.name = m_config->text(group, "Name");
+        kobo.productId = m_config->integer(group, "ProductId", 0);
+        kobo.lastSeen = DateTime::fromIso(m_config->text(group, "LastSeen"));
+        kobos.push_back(kobo);
     }
     std::sort(kobos.begin(), kobos.end(), [](const KnownKobo &a, const KnownKobo &b) {
-        return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
+        return Text::compareIgnoringCase(a.name, b.name) < 0;
     });
     return kobos;
 }
 
-KnownKobo Settings::registerKobo(const DeviceIdentity &identity, const QDateTime &seen)
+KnownKobo Settings::registerKobo(const DeviceIdentity &identity, const DateTime &seen)
 {
-    KConfigGroup config = m_config->group(deviceGroup(identity.serial));
-    if (!config.hasKey("Name")) {
+    const std::string group = deviceGroup(identity.serial);
+    if (!m_config->has(group, "Name")) {
         const auto model = koboModel(identity.productId);
-        const QString base = model ? model->name : QStringLiteral("Kobo ") + identity.serial;
-        QString name = base;
+        const std::string base = model ? model->name : "Kobo " + identity.serial;
+        std::string name = base;
         for (int suffix = 2; findKobo(name); ++suffix) {
-            name = QStringLiteral("%1 (%2)").arg(base).arg(suffix);
+            name = formatted("%1 (%2)", base, suffix);
         }
-        config.writeEntry("Name", name);
+        m_config->setText(group, "Name", name);
     }
     if (identity.productId != 0) {
-        config.writeEntry("ProductId", identity.productId);
+        m_config->setInteger(group, "ProductId", identity.productId);
     }
-    config.writeEntry("LastSeen", seen.toUTC().toString(Qt::ISODate));
+    m_config->setText(group, "LastSeen", seen.toIso());
     return *findKobo(identity.serial);
 }
 
-bool Settings::renameKobo(const QString &serial, const QString &name, QString *errorString)
+bool Settings::renameKobo(const std::string &serial, const std::string &name, std::string *errorString)
 {
-    const QString trimmed = name.trimmed();
-    if (trimmed.isEmpty() || trimmed.contains(QLatin1Char('/'))) {
+    const std::string trimmed = Text::trimmed(name);
+    if (trimmed.empty() || contains(trimmed, '/')) {
         *errorString = i18n("invalid Kobo name \"%1\"", name);
         return false;
     }
@@ -300,50 +309,50 @@ bool Settings::renameKobo(const QString &serial, const QString &name, QString *e
         *errorString = i18n("the name \"%1\" is already used by the Kobo %2", trimmed, existing->serial);
         return false;
     }
-    KConfigGroup config = m_config->group(deviceGroup(serial));
-    if (!config.hasKey("Name")) {
+    const std::string group = deviceGroup(serial);
+    if (!m_config->has(group, "Name")) {
         *errorString = i18n("unknown Kobo %1", serial);
         return false;
     }
-    config.writeEntry("Name", trimmed);
+    m_config->setText(group, "Name", trimmed);
     return true;
 }
 
-std::optional<KnownKobo> Settings::findKobo(const QString &nameOrSerial) const
+std::optional<KnownKobo> Settings::findKobo(const std::string &nameOrSerial) const
 {
-    const QString wanted = nameOrSerial.trimmed();
-    const QList<KnownKobo> kobos = knownKobos();
+    const std::string wanted = Text::trimmed(nameOrSerial);
+    const std::vector<KnownKobo> kobos = knownKobos();
     for (const KnownKobo &kobo : kobos) {
-        if (kobo.serial == wanted || kobo.name.compare(wanted, Qt::CaseInsensitive) == 0) {
+        if (kobo.serial == wanted || Text::compareIgnoringCase(kobo.name, wanted) == 0) {
             return kobo;
         }
     }
     return std::nullopt;
 }
 
-QStringList Settings::collapsedSections() const
+StringList Settings::collapsedSections() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("CollapsedSections", QStringList());
+    return m_config->list(ApplicationGroup, "CollapsedSections");
 }
 
-void Settings::setCollapsedSections(const QStringList &sections)
+void Settings::setCollapsedSections(const StringList &sections)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("CollapsedSections", sections);
+    m_config->setList(ApplicationGroup, "CollapsedSections", sections);
 }
 
-QString Settings::lastKobo() const
+std::string Settings::lastKobo() const
 {
-    return m_config->group(QStringLiteral("Application")).readEntry("CurrentKobo", QString());
+    return m_config->text(ApplicationGroup, "CurrentKobo");
 }
 
-void Settings::setLastKobo(const QString &serial)
+void Settings::setLastKobo(const std::string &serial)
 {
-    m_config->group(QStringLiteral("Application")).writeEntry("CurrentKobo", serial);
+    m_config->setText(ApplicationGroup, "CurrentKobo", serial);
 }
 
 bool Settings::sync()
 {
-    return m_config->sync();
+    return m_config->save();
 }
 
 } // namespace Kobold

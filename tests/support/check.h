@@ -3,6 +3,8 @@
 #pragma once
 
 #include "base/eventloop.h"
+#include "base/files.h"
+#include "base/i18n.h"
 
 #include <algorithm>
 #include <chrono>
@@ -19,6 +21,8 @@
 // A small test runner. Each TEST runs with an event loop of its own; a failed check ends it.
 //
 //     TEST(readsTheEndpoint) { EQUAL(KoboConf::apiEndpoint(conf), "https://…"); }
+//
+// SETUP_ONCE runs before the first test; SETUP and CLEANUP run around each one.
 //
 // The program takes the names of the tests to run; without any, it runs them all.
 namespace Kobold::Testing
@@ -37,6 +41,32 @@ inline std::vector<Test> &tests()
 {
     static std::vector<Test> all;
     return all;
+}
+
+struct Steps {
+    std::vector<void (*)()> setUpOnce;
+    std::vector<void (*)()> setUp;
+    std::vector<void (*)()> cleanUp;
+};
+
+inline Steps &steps()
+{
+    static Steps all;
+    return all;
+}
+
+struct StepRegistration {
+    StepRegistration(std::vector<void (*)()> &list, void (*function)())
+    {
+        list.push_back(function);
+    }
+};
+
+// The row of a table of cases being checked, named in a failure.
+inline std::string &currentCase()
+{
+    static std::string name;
+    return name;
 }
 
 struct Registration {
@@ -93,7 +123,7 @@ std::string shown(const T &value)
 
 [[noreturn]] inline void fail(const char *file, int line, const std::string &message)
 {
-    throw Failure{std::string(file) + ':' + std::to_string(line) + ": " + message};
+    throw Failure{std::string(file) + ':' + std::to_string(line) + ": " + (currentCase().empty() ? std::string() : '[' + currentCase() + "] ") + message};
 }
 
 template<typename Actual, typename Expected>
@@ -123,8 +153,34 @@ inline bool waitFor(const std::function<bool()> &condition, std::chrono::millise
     return true;
 }
 
+// Runs the event loop for that long.
+inline void pause(std::chrono::milliseconds duration)
+{
+    waitFor([]() { return false; }, duration);
+}
+
+inline void runSteps(const std::vector<void (*)()> &functions)
+{
+    for (void (*const function)() : functions) {
+        function();
+    }
+}
+
 inline int run(int count, char **arguments)
 {
+    // The settings, books, cache and keyring of the user are never read or written.
+    const Files::TemporaryFolder home;
+    if (!home.isValid()) {
+        std::cout << "no temporary folder" << std::endl;
+        return EXIT_FAILURE;
+    }
+    for (const auto &[name, folder] : {std::pair("HOME", "home"), {"XDG_CONFIG_HOME", "config"}, {"XDG_DATA_HOME", "data"}, {"XDG_CACHE_HOME", "cache"}}) {
+        setenv(name, home.filePath(folder).c_str(), 1);
+    }
+    setenv("KOBOLD_KEYCHAIN", "memory", 1);
+    // English messages and numbers, whatever the language of the machine.
+    setenv("LC_ALL", "C.UTF-8", 1);
+    I18n::setup();
     const std::vector<std::string> wanted(arguments + 1, arguments + count);
     int failures = 0;
     int done = 0;
@@ -135,6 +191,18 @@ inline int run(int count, char **arguments)
         ++done;
         try {
             const EventLoop loop;
+            // Also after a failure, while the loop exists.
+            const struct CleanUp {
+                ~CleanUp()
+                {
+                    runSteps(steps().cleanUp);
+                }
+            } cleanUp;
+            currentCase().clear();
+            if (done == 1) {
+                runSteps(steps().setUpOnce);
+            }
+            runSteps(steps().setUp);
             test.function();
             std::cout << "ok    " << test.name << std::endl;
         } catch (const Failure &failure) {
@@ -155,6 +223,14 @@ inline int run(int count, char **arguments)
     static void name();                                                                                                                                        \
     static const Kobold::Testing::Registration registration_##name(#name, name);                                                                               \
     static void name()
+
+#define KOBOLD_TEST_STEP(name, list)                                                                                                                           \
+    static void name();                                                                                                                                        \
+    static const Kobold::Testing::StepRegistration registration_##name(Kobold::Testing::steps().list, name);                                                   \
+    static void name()
+#define SETUP_ONCE KOBOLD_TEST_STEP(setUpOnceForTests, setUpOnce)
+#define SETUP KOBOLD_TEST_STEP(setUpForTest, setUp)
+#define CLEANUP KOBOLD_TEST_STEP(cleanUpAfterTest, cleanUp)
 
 #define CHECK(condition)                                                                                                                                       \
     do {                                                                                                                                                       \

@@ -1,80 +1,65 @@
 // SPDX-License-Identifier: MIT
 
 #include "komgatypes.h"
-
-#include <QJsonArray>
+#include "base/json.h"
 
 namespace Kobold
 {
 
-namespace
-{
-QStringList stringList(const QJsonValue &value)
-{
-    QStringList result;
-    const QJsonArray array = value.toArray();
-    for (const QJsonValue &item : array) {
-        result.append(item.toString());
-    }
-    return result;
-}
-}
-
-std::optional<KomgaLibrary> KomgaLibrary::fromJson(const QJsonObject &object)
+std::optional<KomgaLibrary> KomgaLibrary::fromJson(const Json &object)
 {
     KomgaLibrary library;
-    library.id = object.value(QLatin1String("id")).toString();
-    if (library.id.isEmpty()) {
+    library.id = JsonValue::text(object, "id");
+    if (library.id.empty()) {
         return std::nullopt;
     }
-    library.name = object.value(QLatin1String("name")).toString();
+    library.name = JsonValue::text(object, "name");
     return library;
 }
 
-std::optional<KomgaSeries> KomgaSeries::fromJson(const QJsonObject &object)
+std::optional<KomgaSeries> KomgaSeries::fromJson(const Json &object)
 {
     KomgaSeries series;
-    series.id = object.value(QLatin1String("id")).toString();
-    if (series.id.isEmpty()) {
+    series.id = JsonValue::text(object, "id");
+    if (series.id.empty()) {
         return std::nullopt;
     }
-    series.libraryId = object.value(QLatin1String("libraryId")).toString();
-    const QJsonObject metadata = object.value(QLatin1String("metadata")).toObject();
-    series.title = metadata.value(QLatin1String("title")).toString();
-    series.readingDirection = metadata.value(QLatin1String("readingDirection")).toString();
-    const QJsonValue ageRating = metadata.value(QLatin1String("ageRating"));
-    series.ageRating = ageRating.isDouble() ? ageRating.toInt() : -1;
-    series.genres = stringList(metadata.value(QLatin1String("genres")));
-    if (series.title.isEmpty()) {
-        series.title = object.value(QLatin1String("name")).toString();
+    series.libraryId = JsonValue::text(object, "libraryId");
+    const Json metadata = JsonValue::object(object, "metadata");
+    series.title = JsonValue::text(metadata, "title");
+    series.readingDirection = JsonValue::text(metadata, "readingDirection");
+    series.ageRating = int(JsonValue::integer(metadata, "ageRating", -1));
+    series.genres = JsonValue::texts(metadata, "genres");
+    if (series.title.empty()) {
+        series.title = JsonValue::text(object, "name");
     }
-    series.booksCount = object.value(QLatin1String("booksCount")).toInt();
+    series.booksCount = int(JsonValue::integer(object, "booksCount"));
     return series;
 }
 
-std::optional<KomgaCollection> KomgaCollection::fromJson(const QJsonObject &object)
+std::optional<KomgaCollection> KomgaCollection::fromJson(const Json &object)
 {
     KomgaCollection collection;
-    collection.id = object.value(QLatin1String("id")).toString();
-    if (collection.id.isEmpty()) {
+    collection.id = JsonValue::text(object, "id");
+    if (collection.id.empty()) {
         return std::nullopt;
     }
-    collection.name = object.value(QLatin1String("name")).toString();
-    collection.ordered = object.value(QLatin1String("ordered")).toBool();
-    collection.seriesIds = stringList(object.value(QLatin1String("seriesIds")));
+    collection.name = JsonValue::text(object, "name");
+    collection.ordered = JsonValue::boolean(object, "ordered");
+    collection.seriesIds = JsonValue::texts(object, "seriesIds");
     return collection;
 }
 
-std::optional<KomgaReadList> KomgaReadList::fromJson(const QJsonObject &object)
+std::optional<KomgaReadList> KomgaReadList::fromJson(const Json &object)
 {
     KomgaReadList readList;
-    readList.id = object.value(QLatin1String("id")).toString();
-    if (readList.id.isEmpty()) {
+    readList.id = JsonValue::text(object, "id");
+    if (readList.id.empty()) {
         return std::nullopt;
     }
-    readList.name = object.value(QLatin1String("name")).toString();
-    readList.ordered = object.value(QLatin1String("ordered")).toBool();
-    readList.bookIds = stringList(object.value(QLatin1String("bookIds")));
+    readList.name = JsonValue::text(object, "name");
+    readList.ordered = JsonValue::boolean(object, "ordered");
+    readList.bookIds = JsonValue::texts(object, "bookIds");
     return readList;
 }
 

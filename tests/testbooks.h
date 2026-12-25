@@ -3,27 +3,26 @@
 #pragma once
 
 #include "komgabook.h"
-
-#include <QTimeZone>
+#include <string>
 
 namespace Kobold::Testing
 {
 
-inline KomgaBook makeBook(const QString &id, const QString &author, const QString &title, const QString &mediaType = QStringLiteral("application/epub+zip"))
+inline KomgaBook makeBook(const std::string &id, const std::string &author, const std::string &title, const std::string &mediaType = "application/epub+zip")
 {
     KomgaBook book;
     book.id = id;
     book.name = title;
-    book.seriesTitle = QStringLiteral("Series");
+    book.seriesTitle = "Series";
     book.title = title;
-    if (!author.isEmpty()) {
-        book.authors.append({author, QStringLiteral("writer")});
+    if (!author.empty()) {
+        book.authors.push_back({author, "writer"});
     }
     book.mediaType = mediaType;
-    book.mediaStatus = QStringLiteral("READY");
+    book.mediaStatus = "READY";
     book.pagesCount = 100;
-    book.fileHash = QStringLiteral("hash-") + id;
-    book.fileLastModified = QDateTime(QDate(2026, 9, 1), QTime(10, 0), QTimeZone::UTC);
+    book.fileHash = "hash-" + id;
+    book.fileLastModified = DateTime::fromIso("2026-09-01T10:00:00Z");
     book.sizeBytes = 1000;
     return book;
 }

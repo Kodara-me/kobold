@@ -1,65 +1,72 @@
 // SPDX-License-Identifier: MIT
 
 #include "browsing.h"
+#include "base/containers.h"
+#include "base/text.h"
+
+#include <string>
+#include <vector>
 
 namespace Kobold::Browsing
 {
 
 namespace
 {
-QString bookTitle(const KomgaBook &book)
+std::string bookTitle(const KomgaBook &book)
 {
-    return book.title.isEmpty() ? book.name : book.title;
+    return book.title.empty() ? book.name : book.title;
 }
 
 // Orders items by their position in ids; items not in ids follow, by name.
 template<typename T, typename NameOf>
-QList<T> orderByIds(const QStringList &ids, const QList<T> &items, NameOf nameOf)
+std::vector<T> orderByIds(const StringList &ids, const std::vector<T> &items, NameOf nameOf)
 {
-    QList<T> listed;
-    QList<T> unlisted;
+    std::vector<T> listed;
+    std::vector<T> unlisted;
     for (const T &item : items) {
-        (ids.contains(item.id) ? listed : unlisted).append(item);
+        (contains(ids, item.id) ? listed : unlisted).push_back(item);
     }
     std::stable_sort(listed.begin(), listed.end(), [&ids](const T &a, const T &b) {
-        return ids.indexOf(a.id) < ids.indexOf(b.id);
+        return std::find(ids.begin(), ids.end(), a.id) < std::find(ids.begin(), ids.end(), b.id);
     });
-    return listed + sortedByName(unlisted, nameOf);
+    const std::vector<T> others = sortedByName(unlisted, nameOf);
+    listed.insert(listed.end(), others.begin(), others.end());
+    return listed;
 }
 }
 
-Resolution<KomgaLibrary> resolveLibrary(const QList<KomgaLibrary> &libraries, const QString &argument)
+Resolution<KomgaLibrary> resolveLibrary(const std::vector<KomgaLibrary> &libraries, const std::string &argument)
 {
     return resolve(libraries, argument, &KomgaLibrary::id, &KomgaLibrary::name);
 }
 
-Resolution<KomgaSeries> resolveSeries(const QList<KomgaSeries> &series, const QString &argument)
+Resolution<KomgaSeries> resolveSeries(const std::vector<KomgaSeries> &series, const std::string &argument)
 {
     return resolve(series, argument, &KomgaSeries::id, &KomgaSeries::title);
 }
 
-Resolution<KomgaCollection> resolveCollection(const QList<KomgaCollection> &collections, const QString &argument)
+Resolution<KomgaCollection> resolveCollection(const std::vector<KomgaCollection> &collections, const std::string &argument)
 {
     return resolve(collections, argument, &KomgaCollection::id, &KomgaCollection::name);
 }
 
-Resolution<KomgaReadList> resolveReadList(const QList<KomgaReadList> &readLists, const QString &argument)
+Resolution<KomgaReadList> resolveReadList(const std::vector<KomgaReadList> &readLists, const std::string &argument)
 {
     return resolve(readLists, argument, &KomgaReadList::id, &KomgaReadList::name);
 }
 
-QList<KomgaBook> sortSeriesBooks(QList<KomgaBook> books)
+std::vector<KomgaBook> sortSeriesBooks(std::vector<KomgaBook> books)
 {
     std::stable_sort(books.begin(), books.end(), [](const KomgaBook &a, const KomgaBook &b) {
         if (a.numberSort != b.numberSort) {
             return a.numberSort < b.numberSort;
         }
-        return bookTitle(a).compare(bookTitle(b), Qt::CaseInsensitive) < 0;
+        return Text::compareIgnoringCase(bookTitle(a), bookTitle(b)) < 0;
     });
     return books;
 }
 
-QList<KomgaSeries> orderCollectionSeries(const KomgaCollection &collection, const QList<KomgaSeries> &series)
+std::vector<KomgaSeries> orderCollectionSeries(const KomgaCollection &collection, const std::vector<KomgaSeries> &series)
 {
     if (!collection.ordered) {
         return sortedByName(series, &KomgaSeries::title);
@@ -67,7 +74,7 @@ QList<KomgaSeries> orderCollectionSeries(const KomgaCollection &collection, cons
     return orderByIds(collection.seriesIds, series, &KomgaSeries::title);
 }
 
-QList<KomgaBook> orderReadListBooks(const KomgaReadList &readList, const QList<KomgaBook> &books)
+std::vector<KomgaBook> orderReadListBooks(const KomgaReadList &readList, const std::vector<KomgaBook> &books)
 {
     if (!readList.ordered) {
         return sortedByName(books, bookTitle);

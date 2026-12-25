@@ -1,60 +1,56 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfdatabase.h"
+#include "base/database.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/json.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
+#include <string>
+#include <vector>
 
-#include <QDir>
-#include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QSqlDatabase>
-#include <QSqlError>
-#include <QSqlQuery>
-#include <QStandardPaths>
-#include <QUuid>
-#include <QVariant>
 
 namespace Kobold
 {
 
 namespace
 {
-ShelfBook bookFrom(const QSqlQuery &query)
+ShelfBook bookFrom(const Query &query)
 {
     ShelfBook book;
-    book.id = query.value(0).toLongLong();
-    book.shelfId = query.value(1).toLongLong();
-    book.path = query.value(2).toString();
-    book.size = query.value(3).toLongLong();
-    book.modified = QDateTime::fromMSecsSinceEpoch(query.value(4).toLongLong(), QTimeZone::UTC);
-    book.fingerprint = query.value(5).toString();
-    if (!query.value(6).isNull()) {
-        book.missingSince = QDateTime::fromMSecsSinceEpoch(query.value(6).toLongLong(), QTimeZone::UTC);
+    book.id = query.integer(0);
+    book.shelfId = query.integer(1);
+    book.path = query.text(2);
+    book.size = query.integer(3);
+    book.modified = DateTime::fromMilliseconds(query.integer(4));
+    book.fingerprint = query.text(5);
+    if (!query.isNull(6)) {
+        book.missingSince = DateTime::fromMilliseconds(query.integer(6));
     }
-    book.mediaType = query.value(7).toString();
-    book.metadata = ShelfMetadata::bookFromJson(QJsonDocument::fromJson(query.value(8).toByteArray()).object());
-    book.manual = ShelfMetadata::bookFromJson(QJsonDocument::fromJson(query.value(9).toByteArray()).object());
-    book.online = ShelfMetadata::bookFromJson(QJsonDocument::fromJson(query.value(10).toByteArray()).object());
+    book.mediaType = query.text(7);
+    book.metadata = ShelfMetadata::bookFromJson(parseJson(query.text(8)).value.value_or(Json()));
+    book.manual = ShelfMetadata::bookFromJson(parseJson(query.text(9)).value.value_or(Json()));
+    book.online = ShelfMetadata::bookFromJson(parseJson(query.text(10)).value.value_or(Json()));
     return book;
 }
 
-const QString BookColumns = QStringLiteral("id, shelf_id, path, size, modified, fingerprint, missing_since, media_type, metadata, manual, online");
+const std::string BookColumns = "id, shelf_id, path, size, modified, fingerprint, missing_since, media_type, metadata, manual, online";
 
-QByteArray compact(const QJsonObject &object)
+std::string compact(const Json &object)
 {
-    return QJsonDocument(object).toJson(QJsonDocument::Compact);
+    return toCompactJson(object);
 }
 }
 
-QString ShelfBook::sourceOf(const QString &field) const
+std::string ShelfBook::sourceOf(const std::string &field) const
 {
     if (ShelfMetadata::hasField(manual, field)) {
-        return QStringLiteral("manual");
+        return "manual";
     }
     if (ShelfMetadata::hasField(online, field)) {
-        return QStringLiteral("online");
+        return "online";
     }
     if (!ShelfMetadata::hasField(metadata, field)) {
         return {};
@@ -62,77 +58,70 @@ QString ShelfBook::sourceOf(const QString &field) const
     // The names give series, volume and title; the file may say the same.
     const BookMetadata names = ShelfMetadata::fromNames(path);
     if (ShelfMetadata::hasField(names, field) && ShelfMetadata::fieldText(names, field) == ShelfMetadata::fieldText(metadata, field)) {
-        return QStringLiteral("names");
+        return "names";
     }
-    return QStringLiteral("embedded");
+    return "embedded";
 }
 
-ShelfDatabase::ShelfDatabase(const QString &filePath)
+ShelfDatabase::ShelfDatabase(const std::string &filePath)
     : m_filePath(filePath)
-    , m_connection(QStringLiteral("kobold-shelves-") + QUuid::createUuid().toString(QUuid::WithoutBraces))
+    , m_database(std::make_unique<Database>())
 {
 }
 
-ShelfDatabase::~ShelfDatabase()
+ShelfDatabase::~ShelfDatabase() = default;
+
+std::string ShelfDatabase::defaultFilePath()
 {
-    if (QSqlDatabase::contains(m_connection)) {
-        QSqlDatabase::database(m_connection, false).close();
-    }
-    QSqlDatabase::removeDatabase(m_connection);
+    return (Files::dataFolder() + "/kobold") + "/shelves.sqlite";
 }
 
-QString ShelfDatabase::defaultFilePath()
+bool ShelfDatabase::open(std::string *errorString)
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/shelves.sqlite");
-}
-
-bool ShelfDatabase::open(QString *errorString)
-{
-    QDir().mkpath(QFileInfo(m_filePath).absolutePath());
-    QSqlDatabase database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connection);
-    database.setDatabaseName(m_filePath);
-    if (!database.open()) {
-        *errorString = i18n("cannot open %1: %2", m_filePath, database.lastError().text());
+    Files::createFolders(Files::parentOf(m_filePath));
+    Database &database = *m_database;
+    if (!database.open(m_filePath, Database::Mode::Create)) {
+        *errorString = i18n("cannot open %1: %2", m_filePath, database.lastError());
         return false;
     }
-    QSqlQuery query(database);
-    query.exec(QStringLiteral("PRAGMA foreign_keys = ON"));
-    query.exec(QStringLiteral("PRAGMA user_version"));
-    const int version = query.next() ? query.value(0).toInt() : 0;
+    database.execute("PRAGMA foreign_keys = ON");
+    Query versionQuery(database, "PRAGMA user_version");
+    const std::int64_t version = versionQuery.next() ? versionQuery.integer(0) : 0;
+    versionQuery.reset();
     if (version > SchemaVersion) {
         *errorString = i18n("%1 was written by a newer Kobold", m_filePath);
         return false;
     }
     if (version == 0) {
-        const QStringList statements{
-            QStringLiteral("CREATE TABLE shelves (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, path TEXT NOT NULL, last_scan INTEGER)"),
-            QStringLiteral("CREATE TABLE books (id INTEGER PRIMARY KEY, shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, "
+        const StringList statements{
+            "CREATE TABLE shelves (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, path TEXT NOT NULL, last_scan INTEGER)",
+            "CREATE TABLE books (id INTEGER PRIMARY KEY, shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, "
                            "path TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL, fingerprint TEXT NOT NULL, missing_since INTEGER, "
-                           "media_type TEXT NOT NULL, metadata TEXT NOT NULL, UNIQUE (shelf_id, path))"),
-            QStringLiteral("CREATE INDEX books_fingerprint ON books (shelf_id, fingerprint)"),
-            QStringLiteral("PRAGMA user_version = 1"),
+                           "media_type TEXT NOT NULL, metadata TEXT NOT NULL, UNIQUE (shelf_id, path))",
+            "CREATE INDEX books_fingerprint ON books (shelf_id, fingerprint)",
+            "PRAGMA user_version = 1",
         };
-        for (const QString &statement : statements) {
-            if (!query.exec(statement)) {
-                *errorString = i18n("cannot create %1: %2", m_filePath, query.lastError().text());
+        for (const std::string &statement : statements) {
+            if (!database.execute(statement)) {
+                *errorString = i18n("cannot create %1: %2", m_filePath, database.lastError());
                 return false;
             }
         }
     }
     if (version < 2) {
         // Manual and online values, and series edits (SPEC-SHELF.md §4.3, §4.4).
-        const QStringList statements{
-            QStringLiteral("ALTER TABLE books ADD COLUMN manual TEXT NOT NULL DEFAULT '{}'"),
-            QStringLiteral("ALTER TABLE books ADD COLUMN online TEXT NOT NULL DEFAULT '{}'"),
-            QStringLiteral("CREATE TABLE series_edits (shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, series_key TEXT NOT NULL, "
-                           "manual TEXT NOT NULL DEFAULT '{}', online TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (shelf_id, series_key))"),
-            QStringLiteral("PRAGMA user_version = 2"),
+        const StringList statements{
+            "ALTER TABLE books ADD COLUMN manual TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE books ADD COLUMN online TEXT NOT NULL DEFAULT '{}'",
+            "CREATE TABLE series_edits (shelf_id INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE, series_key TEXT NOT NULL, "
+                           "manual TEXT NOT NULL DEFAULT '{}', online TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (shelf_id, series_key))",
+            "PRAGMA user_version = 2",
         };
-        database.transaction();
-        for (const QString &statement : statements) {
-            if (!query.exec(statement)) {
+        database.begin();
+        for (const std::string &statement : statements) {
+            if (!database.execute(statement)) {
+                *errorString = i18n("cannot update %1: %2", m_filePath, database.lastError());
                 database.rollback();
-                *errorString = i18n("cannot update %1: %2", m_filePath, query.lastError().text());
                 return false;
             }
         }
@@ -141,22 +130,21 @@ bool ShelfDatabase::open(QString *errorString)
     return true;
 }
 
-QList<Shelf> ShelfDatabase::shelves() const
+std::vector<Shelf> ShelfDatabase::shelves() const
 {
-    QList<Shelf> shelves;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.exec(QStringLiteral("SELECT id, name, path, last_scan FROM shelves ORDER BY name COLLATE NOCASE"));
+    std::vector<Shelf> shelves;
+    Query query(*m_database, "SELECT id, name, path, last_scan FROM shelves ORDER BY name COLLATE NOCASE");
     while (query.next()) {
-        Shelf shelf{query.value(0).toLongLong(), query.value(1).toString(), query.value(2).toString(), {}};
-        if (!query.value(3).isNull()) {
-            shelf.lastScan = QDateTime::fromMSecsSinceEpoch(query.value(3).toLongLong(), QTimeZone::UTC);
+        Shelf shelf{query.integer(0), query.text(1), query.text(2), {}};
+        if (!query.isNull(3)) {
+            shelf.lastScan = DateTime::fromMilliseconds(query.integer(3));
         }
-        shelves.append(shelf);
+        shelves.push_back(shelf);
     }
     return shelves;
 }
 
-std::optional<Shelf> ShelfDatabase::shelf(qint64 id) const
+std::optional<Shelf> ShelfDatabase::shelf(std::int64_t id) const
 {
     for (const Shelf &shelf : shelves()) {
         if (shelf.id == id) {
@@ -166,79 +154,71 @@ std::optional<Shelf> ShelfDatabase::shelf(qint64 id) const
     return std::nullopt;
 }
 
-std::optional<Shelf> ShelfDatabase::addShelf(const QString &name, const QString &path, QString *errorString)
+std::optional<Shelf> ShelfDatabase::addShelf(const std::string &name, const std::string &path, std::string *errorString)
 {
     ++m_generation;
-    if (name.trimmed().isEmpty()) {
+    if (Text::trimmed(name).empty()) {
         *errorString = i18n("a shelf needs a name");
         return std::nullopt;
     }
-    if (!QFileInfo(path).isDir()) {
+    if (!Files::isFolder(path)) {
         *errorString = i18n("%1 is not a folder", path);
         return std::nullopt;
     }
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("INSERT INTO shelves (name, path) VALUES (?, ?)"));
-    query.addBindValue(name.trimmed());
-    query.addBindValue(QFileInfo(path).absoluteFilePath());
-    if (!query.exec()) {
-        *errorString = i18n("a shelf named \"%1\" already exists", name.trimmed());
+    Query query(*m_database, "INSERT INTO shelves (name, path) VALUES (?, ?)");
+    query.bind(Text::trimmed(name));
+    query.bind(Files::absolute(path));
+    if (!query.run()) {
+        *errorString = i18n("a shelf named \"%1\" already exists", Text::trimmed(name));
         return std::nullopt;
     }
-    return shelf(query.lastInsertId().toLongLong());
+    return shelf(m_database->lastInsertedId());
 }
 
-bool ShelfDatabase::renameShelf(qint64 id, const QString &name, QString *errorString)
+bool ShelfDatabase::renameShelf(std::int64_t id, const std::string &name, std::string *errorString)
 {
     ++m_generation;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("UPDATE shelves SET name = ? WHERE id = ?"));
-    query.addBindValue(name.trimmed());
-    query.addBindValue(id);
-    if (name.trimmed().isEmpty() || !query.exec()) {
-        *errorString = i18n("a shelf named \"%1\" already exists", name.trimmed());
+    Query query(*m_database, "UPDATE shelves SET name = ? WHERE id = ?");
+    query.bind(Text::trimmed(name));
+    query.bind(id);
+    if (Text::trimmed(name).empty() || !query.run()) {
+        *errorString = i18n("a shelf named \"%1\" already exists", Text::trimmed(name));
         return false;
     }
     return true;
 }
 
-bool ShelfDatabase::removeShelf(qint64 id)
+bool ShelfDatabase::removeShelf(std::int64_t id)
 {
     ++m_generation;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("DELETE FROM shelves WHERE id = ?"));
-    query.addBindValue(id);
-    return query.exec();
+    Query query(*m_database, "DELETE FROM shelves WHERE id = ?");
+    query.bind(id);
+    return query.run();
 }
 
-void ShelfDatabase::setLastScan(qint64 shelfId, const QDateTime &when)
+void ShelfDatabase::setLastScan(std::int64_t shelfId, const DateTime &when)
 {
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("UPDATE shelves SET last_scan = ? WHERE id = ?"));
-    query.addBindValue(when.toMSecsSinceEpoch());
-    query.addBindValue(shelfId);
-    query.exec();
+    Query query(*m_database, "UPDATE shelves SET last_scan = ? WHERE id = ?");
+    query.bind(when.milliseconds());
+    query.bind(shelfId);
+    query.run();
 }
 
-QList<ShelfBook> ShelfDatabase::books(qint64 shelfId) const
+std::vector<ShelfBook> ShelfDatabase::books(std::int64_t shelfId) const
 {
-    QList<ShelfBook> books;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("SELECT %1 FROM books WHERE shelf_id = ? ORDER BY path").arg(BookColumns));
-    query.addBindValue(shelfId);
-    query.exec();
+    std::vector<ShelfBook> books;
+    Query query(*m_database, formatted("SELECT %1 FROM books WHERE shelf_id = ? ORDER BY path", BookColumns));
+    query.bind(shelfId);
     while (query.next()) {
-        books.append(bookFrom(query));
+        books.push_back(bookFrom(query));
     }
     return books;
 }
 
-std::optional<ShelfBook> ShelfDatabase::book(qint64 id) const
+std::optional<ShelfBook> ShelfDatabase::book(std::int64_t id) const
 {
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("SELECT %1 FROM books WHERE id = ?").arg(BookColumns));
-    query.addBindValue(id);
-    query.exec();
+    Query query(*m_database, formatted("SELECT %1 FROM books WHERE id = ?", BookColumns));
+    query.bind(id);
     if (!query.next()) {
         return std::nullopt;
     }
@@ -248,72 +228,63 @@ std::optional<ShelfBook> ShelfDatabase::book(qint64 id) const
 bool ShelfDatabase::saveBook(ShelfBook &book)
 {
     ++m_generation;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
+    Query query(*m_database,
+                book.id == 0 ? "INSERT INTO books (shelf_id, path, size, modified, fingerprint, missing_since, media_type, metadata, manual, online) "
+                               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                             : "UPDATE books SET path = ?, size = ?, modified = ?, fingerprint = ?, missing_since = ?, media_type = ?, "
+                               "metadata = ?, manual = ?, online = ? WHERE id = ?");
     if (book.id == 0) {
-        query.prepare(QStringLiteral("INSERT INTO books (shelf_id, path, size, modified, fingerprint, missing_since, media_type, metadata, manual, online) "
-                                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"));
-        query.addBindValue(book.shelfId);
-    } else {
-        query.prepare(QStringLiteral("UPDATE books SET path = ?, size = ?, modified = ?, fingerprint = ?, missing_since = ?, media_type = ?, "
-                                     "metadata = ?, manual = ?, online = ? WHERE id = ?"));
+        query.bind(book.shelfId);
     }
-    query.addBindValue(book.path);
-    query.addBindValue(book.size);
-    query.addBindValue(book.modified.toMSecsSinceEpoch());
-    query.addBindValue(book.fingerprint);
-    query.addBindValue(book.missingSince.isValid() ? QVariant(book.missingSince.toMSecsSinceEpoch()) : QVariant(QMetaType(QMetaType::LongLong)));
-    query.addBindValue(book.mediaType);
-    query.addBindValue(compact(ShelfMetadata::toJson(book.metadata)));
-    query.addBindValue(compact(ShelfMetadata::toJson(book.manual)));
-    query.addBindValue(compact(ShelfMetadata::toJson(book.online)));
+    query.bind(book.path).bind(book.size).bind(book.modified.milliseconds()).bind(book.fingerprint);
+    query.bind(book.missingSince.isValid() ? SqlValue(book.missingSince.milliseconds()) : SqlValue());
+    query.bind(book.mediaType);
+    query.bind(compact(ShelfMetadata::toJson(book.metadata)));
+    query.bind(compact(ShelfMetadata::toJson(book.manual)));
+    query.bind(compact(ShelfMetadata::toJson(book.online)));
     if (book.id != 0) {
-        query.addBindValue(book.id);
+        query.bind(book.id);
     }
-    if (!query.exec()) {
+    if (!query.run()) {
         return false;
     }
     if (book.id == 0) {
-        book.id = query.lastInsertId().toLongLong();
+        book.id = m_database->lastInsertedId();
     }
     return true;
 }
 
-bool ShelfDatabase::removeBook(qint64 id)
+bool ShelfDatabase::removeBook(std::int64_t id)
 {
     ++m_generation;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("DELETE FROM books WHERE id = ?"));
-    query.addBindValue(id);
-    return query.exec();
+    Query query(*m_database, "DELETE FROM books WHERE id = ?");
+    query.bind(id);
+    return query.run();
 }
 
-SeriesEdit ShelfDatabase::seriesEdit(qint64 shelfId, const QString &key) const
+SeriesEdit ShelfDatabase::seriesEdit(std::int64_t shelfId, const std::string &key) const
 {
     SeriesEdit edit{shelfId, key, {}, {}};
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("SELECT manual, online FROM series_edits WHERE shelf_id = ? AND series_key = ?"));
-    query.addBindValue(shelfId);
-    query.addBindValue(key);
-    query.exec();
+    Query query(*m_database, "SELECT manual, online FROM series_edits WHERE shelf_id = ? AND series_key = ?");
+    query.bind(shelfId);
+    query.bind(key);
     if (query.next()) {
-        edit.manual = ShelfMetadata::seriesFromJson(QJsonDocument::fromJson(query.value(0).toByteArray()).object());
-        edit.online = ShelfMetadata::seriesFromJson(QJsonDocument::fromJson(query.value(1).toByteArray()).object());
+        edit.manual = ShelfMetadata::seriesFromJson(parseJson(query.text(0)).value.value_or(Json()));
+        edit.online = ShelfMetadata::seriesFromJson(parseJson(query.text(1)).value.value_or(Json()));
     }
     return edit;
 }
 
-QList<SeriesEdit> ShelfDatabase::seriesEdits(qint64 shelfId) const
+std::vector<SeriesEdit> ShelfDatabase::seriesEdits(std::int64_t shelfId) const
 {
-    QList<SeriesEdit> edits;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
-    query.prepare(QStringLiteral("SELECT series_key, manual, online FROM series_edits WHERE shelf_id = ? ORDER BY series_key"));
-    query.addBindValue(shelfId);
-    query.exec();
+    std::vector<SeriesEdit> edits;
+    Query query(*m_database, "SELECT series_key, manual, online FROM series_edits WHERE shelf_id = ? ORDER BY series_key");
+    query.bind(shelfId);
     while (query.next()) {
-        edits.append(SeriesEdit{shelfId,
-                                query.value(0).toString(),
-                                ShelfMetadata::seriesFromJson(QJsonDocument::fromJson(query.value(1).toByteArray()).object()),
-                                ShelfMetadata::seriesFromJson(QJsonDocument::fromJson(query.value(2).toByteArray()).object())});
+        edits.push_back(SeriesEdit{shelfId,
+                                query.text(0),
+                                ShelfMetadata::seriesFromJson(parseJson(query.text(1)).value.value_or(Json())),
+                                ShelfMetadata::seriesFromJson(parseJson(query.text(2)).value.value_or(Json()))});
     }
     return edits;
 }
@@ -321,29 +292,24 @@ QList<SeriesEdit> ShelfDatabase::seriesEdits(qint64 shelfId) const
 bool ShelfDatabase::saveSeriesEdit(const SeriesEdit &edit)
 {
     ++m_generation;
-    QSqlQuery query(QSqlDatabase::database(m_connection));
     if (edit.manual.isEmpty() && edit.online.isEmpty()) {
-        query.prepare(QStringLiteral("DELETE FROM series_edits WHERE shelf_id = ? AND series_key = ?"));
-        query.addBindValue(edit.shelfId);
-        query.addBindValue(edit.key);
-        return query.exec();
+        Query query(*m_database, "DELETE FROM series_edits WHERE shelf_id = ? AND series_key = ?");
+        return query.bind(edit.shelfId).bind(edit.key).run();
     }
-    query.prepare(QStringLiteral("INSERT OR REPLACE INTO series_edits (shelf_id, series_key, manual, online) VALUES (?, ?, ?, ?)"));
-    query.addBindValue(edit.shelfId);
-    query.addBindValue(edit.key);
-    query.addBindValue(compact(ShelfMetadata::toJson(edit.manual)));
-    query.addBindValue(compact(ShelfMetadata::toJson(edit.online)));
-    return query.exec();
+    Query query(*m_database, "INSERT OR REPLACE INTO series_edits (shelf_id, series_key, manual, online) VALUES (?, ?, ?, ?)");
+    query.bind(edit.shelfId).bind(edit.key);
+    query.bind(compact(ShelfMetadata::toJson(edit.manual))).bind(compact(ShelfMetadata::toJson(edit.online)));
+    return query.run();
 }
 
 bool ShelfDatabase::transaction()
 {
-    return QSqlDatabase::database(m_connection).transaction();
+    return m_database->begin();
 }
 
 bool ShelfDatabase::commit()
 {
-    return QSqlDatabase::database(m_connection).commit();
+    return m_database->commit();
 }
 
 } // namespace Kobold

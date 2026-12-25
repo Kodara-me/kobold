@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 
 #include "selectionstore.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/json.h"
+
+#include <string>
+#include <vector>
 #include "jsonfile.h"
 #include "volumerange.h"
-
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QFile>
-#include <QJsonArray>
-#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -21,17 +21,17 @@ namespace
 constexpr int FormatVersion = 2;
 
 // Adds value to a sorted list; returns true when it was not there.
-bool insertSorted(QStringList &list, const QString &value)
+bool insertSorted(StringList &list, const std::string &value)
 {
     const auto it = std::lower_bound(list.begin(), list.end(), value);
-    if (value.isEmpty() || (it != list.end() && *it == value)) {
+    if (value.empty() || (it != list.end() && *it == value)) {
         return false;
     }
     list.insert(it, value);
     return true;
 }
 
-bool removeSorted(QStringList &list, const QString &value)
+bool removeSorted(StringList &list, const std::string &value)
 {
     const auto it = std::lower_bound(list.begin(), list.end(), value);
     if (it == list.end() || *it != value) {
@@ -42,19 +42,19 @@ bool removeSorted(QStringList &list, const QString &value)
 }
 
 // Reads an optional array of {"id": ...} objects into ids. Returns false when invalid.
-bool readGroupIds(const QJsonObject &object, const QString &key, QStringList *ids)
+bool readGroupIds(const Json &object, const char *key, StringList *ids)
 {
-    const QJsonValue value = object.value(key);
-    if (value.isUndefined()) {
+    const Json value = JsonValue::member(object, key);
+    if (value.is_null()) {
         return true;
     }
-    if (!value.isArray()) {
+    if (!value.is_array()) {
         return false;
     }
-    const QJsonArray array = value.toArray();
-    for (const QJsonValue &item : array) {
-        const QString id = item.toObject().value(QLatin1String("id")).toString();
-        if (id.isEmpty()) {
+    const Json array = JsonValue::asArray(value);
+    for (const Json &item : array) {
+        const std::string id = JsonValue::text(JsonValue::asObject(item), "id");
+        if (id.empty()) {
             return false;
         }
         insertSorted(*ids, id);
@@ -62,38 +62,38 @@ bool readGroupIds(const QJsonObject &object, const QString &key, QStringList *id
     return true;
 }
 
-QJsonArray groupArray(const QStringList &ids)
+Json groupArray(const StringList &ids)
 {
-    QJsonArray array;
-    for (const QString &id : ids) {
-        array.append(QJsonObject{{QLatin1String("id"), id}});
+    Json array = Json::array();
+    for (const std::string &id : ids) {
+        array.push_back(Json::object({{"id", id}}));
     }
     return array;
 }
 }
 
-SelectionStore::SelectionStore(const QString &filePath)
+SelectionStore::SelectionStore(const std::string &filePath)
     : m_filePath(filePath)
 {
 }
 
-QString SelectionStore::defaultFilePath()
+std::string SelectionStore::defaultFilePath()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1String("/selection.json");
+    return (Files::dataFolder() + "/kobold") + "/selection.json";
 }
 
-QString SelectionStore::koboFilePath(const QString &serial)
+std::string SelectionStore::koboFilePath(const std::string &serial)
 {
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1String("/selections");
-    const QString path = directory + QLatin1Char('/') + serial + QLatin1String(".json");
-    if (!QFile::exists(path) && QFile::exists(defaultFilePath())) {
-        QDir().mkpath(directory);
-        QFile::copy(defaultFilePath(), path);
+    const std::string directory = (Files::dataFolder() + "/kobold") + "/selections";
+    const std::string path = directory + '/' + serial + ".json";
+    if (!Files::exists(path) && Files::exists(defaultFilePath())) {
+        Files::createFolders(directory);
+        Files::copy(defaultFilePath(), path);
     }
     return path;
 }
 
-QString SelectionStore::filePath() const
+std::string SelectionStore::filePath() const
 {
     return m_filePath;
 }
@@ -119,66 +119,66 @@ bool SelectionStore::load()
         break;
     }
 
-    const QJsonValue version = result.object.value(QLatin1String("version"));
-    if (!version.isDouble() || (version.toInt() != 1 && version.toInt() != FormatVersion)) {
+    const Json version = JsonValue::member(result.object, "version");
+    if (!version.is_number() || (version != 1 && version != FormatVersion)) {
         m_errorString = i18n("unsupported selection format version in %1", m_filePath);
         return false;
     }
 
-    const QJsonValue books = result.object.value(QLatin1String("books"));
-    if (!books.isArray()) {
+    const Json books = JsonValue::member(result.object, "books");
+    if (!books.is_array()) {
         m_errorString = i18n("invalid selection in %1: \"books\" must be an array", m_filePath);
         return false;
     }
-    QStringList bookIds;
-    const QJsonArray array = books.toArray();
-    for (const QJsonValue &value : array) {
-        if (!value.isString() || value.toString().isEmpty()) {
+    StringList bookIds;
+    const Json array = JsonValue::asArray(books);
+    for (const Json &value : array) {
+        if (!value.is_string() || JsonValue::asText(value).empty()) {
             m_errorString = i18n("invalid selection in %1: book ids must be non-empty strings", m_filePath);
             return false;
         }
-        insertSorted(bookIds, value.toString());
+        insertSorted(bookIds, JsonValue::asText(value));
     }
 
-    QList<FollowedSeries> series;
-    const QJsonValue seriesValue = result.object.value(QLatin1String("series"));
-    if (!seriesValue.isUndefined()) {
-        if (!seriesValue.isArray()) {
+    std::vector<FollowedSeries> series;
+    const Json seriesValue = JsonValue::member(result.object, "series");
+    if (!seriesValue.is_null()) {
+        if (!seriesValue.is_array()) {
             m_errorString = i18n("invalid selection in %1: \"series\" must be an array", m_filePath);
             return false;
         }
-        const QJsonArray seriesArray = seriesValue.toArray();
-        for (const QJsonValue &item : seriesArray) {
-            const QJsonObject object = item.toObject();
-            FollowedSeries followed{object.value(QLatin1String("id")).toString(), object.value(QLatin1String("volumes")).toString()};
-            if (followed.id.isEmpty() || (!followed.volumes.isEmpty() && !VolumeRange::parse(followed.volumes))) {
+        const Json seriesArray = JsonValue::asArray(seriesValue);
+        for (const Json &item : seriesArray) {
+            const Json object = JsonValue::asObject(item);
+            FollowedSeries followed{JsonValue::text(object, "id"), JsonValue::text(object, "volumes")};
+            if (followed.id.empty() || (!followed.volumes.empty() && !VolumeRange::parse(followed.volumes))) {
                 m_errorString = i18n("invalid selection in %1: followed series need an id and a valid volume range", m_filePath);
                 return false;
             }
-            series.removeIf([&followed](const FollowedSeries &existing) {
+            std::erase_if(series, [&followed](const FollowedSeries &existing) {
                 return existing.id == followed.id;
             });
-            series.append(followed);
+            series.push_back(followed);
         }
     }
 
-    QStringList collections;
-    QStringList readLists;
-    if (!readGroupIds(result.object, QStringLiteral("collections"), &collections) || !readGroupIds(result.object, QStringLiteral("readlists"), &readLists)) {
+    StringList collections;
+    StringList readLists;
+    if (!readGroupIds(result.object, "collections", &collections) || !readGroupIds(result.object, "readlists", &readLists)) {
         m_errorString = i18n("invalid selection in %1: followed collections and read lists need an id", m_filePath);
         return false;
     }
 
-    QStringList localFiles;
-    const QJsonValue localValue = result.object.value(QLatin1String("localFiles"));
-    if (!localValue.isUndefined()) {
-        const QJsonArray localArray = localValue.toArray();
-        for (const QJsonValue &value : localArray) {
-            if (!value.isString() || value.toString().isEmpty()) {
+    StringList localFiles;
+    const Json localValue = JsonValue::member(result.object, "localFiles");
+    if (!localValue.is_null()) {
+        const Json localArray = JsonValue::asArray(localValue);
+        for (const Json &value : localArray) {
+            if (!value.is_string() || JsonValue::asText(value).empty()) {
                 m_errorString = i18n("invalid selection in %1: local files must be non-empty paths", m_filePath);
                 return false;
             }
-            insertSorted(localFiles, value.toString());
+            insertSorted(localFiles, JsonValue::asText(value));
         }
     }
 
@@ -201,75 +201,75 @@ bool SelectionStore::save()
         return false;
     }
 
-    QJsonArray series;
-    for (const FollowedSeries &followed : std::as_const(m_series)) {
-        QJsonObject object{{QLatin1String("id"), followed.id}};
-        if (!followed.volumes.isEmpty()) {
-            object.insert(QLatin1String("volumes"), followed.volumes);
+    Json series = Json::array();
+    for (const FollowedSeries &followed : m_series) {
+        Json object = Json::object({{"id", followed.id}});
+        if (!followed.volumes.empty()) {
+            object["volumes"] = followed.volumes;
         }
-        series.append(object);
+        series.push_back(object);
     }
 
-    QJsonObject object{
-        {QLatin1String("version"), FormatVersion},
-        {QLatin1String("books"), QJsonArray::fromStringList(m_bookIds)},
-        {QLatin1String("series"), series},
-        {QLatin1String("collections"), groupArray(m_collections)},
-        {QLatin1String("readlists"), groupArray(m_readLists)},
-    };
-    if (!m_localFiles.isEmpty()) {
-        object.insert(QLatin1String("localFiles"), QJsonArray::fromStringList(m_localFiles));
+    Json object = Json::object({
+        {"version", FormatVersion},
+        {"books", m_bookIds},
+        {"series", series},
+        {"collections", groupArray(m_collections)},
+        {"readlists", groupArray(m_readLists)},
+    });
+    if (!m_localFiles.empty()) {
+        object["localFiles"] = m_localFiles;
     }
     return writeJsonObjectFile(m_filePath, object, &m_errorString);
 }
 
-QStringList SelectionStore::localFiles() const
+StringList SelectionStore::localFiles() const
 {
     return m_localFiles;
 }
 
-bool SelectionStore::addLocalFile(const QString &absolutePath)
+bool SelectionStore::addLocalFile(const std::string &absolutePath)
 {
-    if (m_localFiles.contains(absolutePath)) {
+    if (Kobold::contains(m_localFiles, absolutePath)) {
         return false;
     }
     insertSorted(m_localFiles, absolutePath);
     return true;
 }
 
-bool SelectionStore::removeLocalFile(const QString &absolutePath)
+bool SelectionStore::removeLocalFile(const std::string &absolutePath)
 {
-    return m_localFiles.removeAll(absolutePath) > 0;
+    return std::erase(m_localFiles, absolutePath) > 0;
 }
 
-QStringList SelectionStore::bookIds() const
+StringList SelectionStore::bookIds() const
 {
     return m_bookIds;
 }
 
-bool SelectionStore::contains(const QString &bookId) const
+bool SelectionStore::contains(const std::string &bookId) const
 {
     return std::binary_search(m_bookIds.cbegin(), m_bookIds.cend(), bookId);
 }
 
-bool SelectionStore::add(const QString &bookId)
+bool SelectionStore::add(const std::string &bookId)
 {
     return insertSorted(m_bookIds, bookId);
 }
 
-bool SelectionStore::remove(const QString &bookId)
+bool SelectionStore::remove(const std::string &bookId)
 {
     return removeSorted(m_bookIds, bookId);
 }
 
-QList<FollowedSeries> SelectionStore::followedSeries() const
+std::vector<FollowedSeries> SelectionStore::followedSeries() const
 {
     return m_series;
 }
 
-bool SelectionStore::followSeries(const QString &seriesId, const QString &volumes)
+bool SelectionStore::followSeries(const std::string &seriesId, const std::string &volumes)
 {
-    if (seriesId.isEmpty()) {
+    if (seriesId.empty()) {
         return false;
     }
     const auto it = std::find_if(m_series.begin(), m_series.end(), [&seriesId](const FollowedSeries &followed) {
@@ -282,56 +282,56 @@ bool SelectionStore::followSeries(const QString &seriesId, const QString &volume
         it->volumes = volumes;
         return true;
     }
-    const auto position = std::lower_bound(m_series.begin(), m_series.end(), seriesId, [](const FollowedSeries &followed, const QString &id) {
+    const auto position = std::lower_bound(m_series.begin(), m_series.end(), seriesId, [](const FollowedSeries &followed, const std::string &id) {
         return followed.id < id;
     });
     m_series.insert(position, FollowedSeries{seriesId, volumes});
     return true;
 }
 
-bool SelectionStore::unfollowSeries(const QString &seriesId)
+bool SelectionStore::unfollowSeries(const std::string &seriesId)
 {
-    return m_series.removeIf([&seriesId](const FollowedSeries &followed) {
+    return std::erase_if(m_series, [&seriesId](const FollowedSeries &followed) {
         return followed.id == seriesId;
     }) > 0;
 }
 
-QStringList SelectionStore::followedCollections() const
+StringList SelectionStore::followedCollections() const
 {
     return m_collections;
 }
 
-bool SelectionStore::followCollection(const QString &collectionId)
+bool SelectionStore::followCollection(const std::string &collectionId)
 {
     return insertSorted(m_collections, collectionId);
 }
 
-bool SelectionStore::unfollowCollection(const QString &collectionId)
+bool SelectionStore::unfollowCollection(const std::string &collectionId)
 {
     return removeSorted(m_collections, collectionId);
 }
 
-QStringList SelectionStore::followedReadLists() const
+StringList SelectionStore::followedReadLists() const
 {
     return m_readLists;
 }
 
-bool SelectionStore::followReadList(const QString &readListId)
+bool SelectionStore::followReadList(const std::string &readListId)
 {
     return insertSorted(m_readLists, readListId);
 }
 
-bool SelectionStore::unfollowReadList(const QString &readListId)
+bool SelectionStore::unfollowReadList(const std::string &readListId)
 {
     return removeSorted(m_readLists, readListId);
 }
 
 bool SelectionStore::hasFollowedGroups() const
 {
-    return !m_series.isEmpty() || !m_collections.isEmpty() || !m_readLists.isEmpty();
+    return !m_series.empty() || !m_collections.empty() || !m_readLists.empty();
 }
 
-QString SelectionStore::errorString() const
+std::string SelectionStore::errorString() const
 {
     return m_errorString;
 }

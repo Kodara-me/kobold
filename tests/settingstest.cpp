@@ -1,112 +1,104 @@
 // SPDX-License-Identifier: MIT
 
 #include "settings.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "support/check.h"
+#include "support/testfiles.h"
 
-#include <KConfigGroup>
-
-#include <QFile>
-#include <QTemporaryDir>
-#include <QTest>
+#include <string>
 
 using namespace Kobold;
+using namespace Kobold::Testing;
 using namespace std::chrono_literals;
 
-class SettingsTest : public QObject
+static std::string openConfig(const Files::TemporaryFolder &dir)
 {
-    Q_OBJECT
+    return dir.filePath("koboldrc");
+}
 
-private:
-    static KSharedConfigPtr openConfig(const QTemporaryDir &dir)
-    {
-        return KSharedConfig::openConfig(dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig);
-    }
+TEST(defaults)
+{
+    Files::TemporaryFolder dir;
+    Settings settings(openConfig(dir));
+    EQUAL(settings.komgaUrl(), Url::parse("http://localhost:25600"));
+    EQUAL(settings.booksFolder(), "kobold");
+    EQUAL(settings.conversionTimeout(), 300s);
+}
 
-private Q_SLOTS:
-    void defaults()
-    {
-        QTemporaryDir dir;
+TEST(validUrls)
+{
+    const struct {
+        const char *label;
+        std::string input;
+        std::string stored;
+    } rows[] = {
+        {"https", "https://comics.example", "https://comics.example"},
+        {"trailing slash", "https://comics.example/", "https://comics.example"},
+        {"case", "HTTPS://Comics.Example", "https://comics.example"},
+        {"port and path", "http://nas.local:25600/komga/", "http://nas.local:25600/komga"},
+        {"whitespace", "  https://comics.example  ", "https://comics.example"},
+    };
+    for (const auto &[label, input, stored] : rows) {
+        currentCase() = label;
+        Files::TemporaryFolder dir;
         Settings settings(openConfig(dir));
-        QCOMPARE(settings.komgaUrl(), QUrl(QStringLiteral("http://localhost:25600")));
-        QCOMPARE(settings.booksFolder(), QStringLiteral("kobold"));
-        QCOMPARE(settings.conversionTimeout(), 300s);
+        std::string errorString;
+        CHECK_WITH(settings.setKomgaUrl(input, &errorString), errorString);
+        EQUAL(settings.komgaUrl().toString(), stored);
     }
+}
 
-    void validUrls_data()
-    {
-        QTest::addColumn<QString>("input");
-        QTest::addColumn<QString>("stored");
-        QTest::newRow("https") << QStringLiteral("https://comics.example") << QStringLiteral("https://comics.example");
-        QTest::newRow("trailing slash") << QStringLiteral("https://comics.example/") << QStringLiteral("https://comics.example");
-        QTest::newRow("case") << QStringLiteral("HTTPS://Comics.Example") << QStringLiteral("https://comics.example");
-        QTest::newRow("port and path") << QStringLiteral("http://nas.local:25600/komga/") << QStringLiteral("http://nas.local:25600/komga");
-        QTest::newRow("whitespace") << QStringLiteral("  https://comics.example  ") << QStringLiteral("https://comics.example");
-    }
-
-    void validUrls()
-    {
-        QFETCH(QString, input);
-        QFETCH(QString, stored);
-        QTemporaryDir dir;
+TEST(invalidUrls)
+{
+    const struct {
+        const char *label;
+        std::string input;
+    } rows[] = {
+        {"empty", std::string()},
+        {"no scheme", "comics.example"},
+        {"ftp", "ftp://comics.example"},
+        {"no host", "https://"},
+        {"credentials", "https://user:pass@comics.example"},
+        {"query", "https://comics.example/?a=b"},
+        {"fragment", "https://comics.example/#x"},
+    };
+    for (const auto &[label, input] : rows) {
+        currentCase() = label;
+        Files::TemporaryFolder dir;
         Settings settings(openConfig(dir));
-        QString errorString;
-        QVERIFY2(settings.setKomgaUrl(input, &errorString), qPrintable(errorString));
-        QCOMPARE(settings.komgaUrl().toString(), stored);
+        std::string errorString;
+        CHECK(!settings.setKomgaUrl(input, &errorString));
+        CHECK(!errorString.empty());
+        EQUAL(settings.komgaUrl(), Url::parse(Settings::DefaultKomgaUrl));
     }
+}
 
-    void invalidUrls_data()
+TEST(urlIsPersisted)
+{
+    Files::TemporaryFolder dir;
     {
-        QTest::addColumn<QString>("input");
-        QTest::newRow("empty") << QString();
-        QTest::newRow("no scheme") << QStringLiteral("comics.example");
-        QTest::newRow("ftp") << QStringLiteral("ftp://comics.example");
-        QTest::newRow("no host") << QStringLiteral("https://");
-        QTest::newRow("credentials") << QStringLiteral("https://user:pass@comics.example");
-        QTest::newRow("query") << QStringLiteral("https://comics.example/?a=b");
-        QTest::newRow("fragment") << QStringLiteral("https://comics.example/#x");
-    }
-
-    void invalidUrls()
-    {
-        QFETCH(QString, input);
-        QTemporaryDir dir;
         Settings settings(openConfig(dir));
-        QString errorString;
-        QVERIFY(!settings.setKomgaUrl(input, &errorString));
-        QVERIFY(!errorString.isEmpty());
-        QCOMPARE(settings.komgaUrl(), QUrl(Settings::DefaultKomgaUrl));
+        std::string errorString;
+        CHECK(settings.setKomgaUrl("https://books.example", &errorString));
+        CHECK(settings.sync());
     }
 
-    void urlIsPersisted()
-    {
-        QTemporaryDir dir;
-        {
-            Settings settings(openConfig(dir));
-            QString errorString;
-            QVERIFY(settings.setKomgaUrl(QStringLiteral("https://books.example"), &errorString));
-            QVERIFY(settings.sync());
-        }
+    const std::string content = readFile(dir.filePath("koboldrc"));
+    CHECK(contains(content, "[Komga]"));
+    CHECK(contains(content, "Url=https://books.example"));
+    CHECK(!contains(content, "ApiKey"));
 
-        QFile file(dir.filePath(QStringLiteral("koboldrc")));
-        QVERIFY(file.open(QIODevice::ReadOnly));
-        const QByteArray content = file.readAll();
-        QVERIFY(content.contains("[Komga]"));
-        QVERIFY(content.contains("Url=https://books.example"));
-        QVERIFY(!content.contains("ApiKey"));
+    Settings reloaded(dir.filePath("koboldrc"));
+    EQUAL(reloaded.komgaUrl(), Url::parse("https://books.example"));
+}
 
-        Settings reloaded(KSharedConfig::openConfig(dir.filePath(QStringLiteral("koboldrc")), KConfig::SimpleConfig));
-        QCOMPARE(reloaded.komgaUrl(), QUrl(QStringLiteral("https://books.example")));
-    }
+TEST(invalidTimeoutFallsBackToDefault)
+{
+    Files::TemporaryFolder dir;
+    writeFile(dir.filePath("koboldrc"), "[Conversion]\nTimeoutSeconds=-5\n");
+    Settings settings(openConfig(dir));
+    EQUAL(settings.conversionTimeout(), 300s);
+}
 
-    void invalidTimeoutFallsBackToDefault()
-    {
-        QTemporaryDir dir;
-        KSharedConfigPtr config = openConfig(dir);
-        config->group(QStringLiteral("Conversion")).writeEntry("TimeoutSeconds", -5);
-        Settings settings(config);
-        QCOMPARE(settings.conversionTimeout(), 300s);
-    }
-};
-
-QTEST_GUILESS_MAIN(SettingsTest)
-
-#include "settingstest.moc"
+TEST_MAIN

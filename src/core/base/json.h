@@ -32,6 +32,9 @@ const Json &object(const Json &object, const char *name);
 StringList texts(const Json &object, const char *name);
 
 std::string asText(const Json &value);
+// value itself, or an empty array or object when it is something else.
+const Json &asArray(const Json &value);
+const Json &asObject(const Json &value);
 // A whole number stays one: 3 instead of 3.0.
 Json fromNumber(double value);
 

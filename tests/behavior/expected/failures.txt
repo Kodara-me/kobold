@@ -99,12 +99,12 @@ exit code 2
 
 $ kobold sync
 Kobo: Clara 2E (N00000A000386)
-stderr: kobold: error: kepubify not found in PATH; install it with: paru -S kepubify
+stderr: kobold: error: kepubify not found in PATH; HOW TO INSTALL IT
 exit code 5
 
 $ kobold doctor
-[error]   kepubify not found — paru -S kepubify
-[ok]      Qt SQLite driver
+[error]   kepubify not found — HOW TO INSTALL IT
+[ok]      SQLite VERSION
 [ok]      Komga URL http://KOMGA2
 [ok]      API key stored in the system keychain
 [ok]      Komga reachable, signed in as reader@example.org

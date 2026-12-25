@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "komgasession.h"
+#include "base/files.h"
+#include "base/i18n.h"
+
+#include <string>
 #include "exitcode.h"
 
 #include "apikeystore.h"
@@ -9,10 +13,6 @@
 #include "shelfdatabase.h"
 #include "shelflibrary.h"
 
-#include <KLocalizedString>
-
-#include <QFileInfo>
-
 #include <memory>
 
 namespace Kobold
@@ -20,82 +20,65 @@ namespace Kobold
 
 namespace
 {
-// Owns the shelf database and its book source for a client.
-class ShelfAttachment : public QObject
-{
-public:
-    ShelfAttachment(std::unique_ptr<ShelfDatabase> database, QObject *parent)
-        : QObject(parent)
-        , m_database(std::move(database))
-        , m_library(m_database.get())
-    {
-    }
-
-    ShelfLibrary *library()
-    {
-        return &m_library;
-    }
-
-private:
-    std::unique_ptr<ShelfDatabase> m_database;
-    ShelfLibrary m_library;
+// The shelf database and the book source that reads it.
+struct ShelfSource {
+    ShelfDatabase database;
+    ShelfLibrary library{&database};
 };
 }
 
 bool attachShelves(KomgaClient *client)
 {
-    if (!QFileInfo::exists(ShelfDatabase::defaultFilePath())) {
+    if (!Files::exists(ShelfDatabase::defaultFilePath())) {
         return false;
     }
-    auto database = std::make_unique<ShelfDatabase>();
-    QString error;
-    if (!database->open(&error) || database->shelves().isEmpty()) {
+    const auto source = std::make_shared<ShelfSource>();
+    std::string error;
+    if (!source->database.open(&error) || source->database.shelves().empty()) {
         return false;
     }
-    auto *attachment = new ShelfAttachment(std::move(database), client);
-    client->setBookSource(attachment->library());
+    client->setBookSource(std::shared_ptr<BookSource>(source, &source->library));
     return true;
 }
 
-void openKomgaSession(Settings *settings,
+void openKomgaSession(const Lifetime &owner,
+                      Settings *settings,
                       ApiKeyStore *apiKeyStore,
-                      QNetworkAccessManager *network,
-                      QObject *parent,
-                      std::function<void(KomgaClient *client)> onReady,
-                      std::function<void(int exitCode, const QString &message)> onError)
+                      HttpClient *httpClient,
+                      std::function<void(const std::shared_ptr<KomgaClient> &client)> onReady,
+                      std::function<void(int exitCode, const std::string &message)> onError)
 {
-    apiKeyStore->read([=](const ApiKeyStore::Result &key) {
-        switch (key.status) {
-        case ApiKeyStore::Result::Status::NotFound: {
-            // Shelves only: no Komga needed.
-            auto *client = new KomgaClient(network, parent);
-            if (attachShelves(client)) {
+    const std::function<void(const std::shared_ptr<KomgaClient> &, const KomgaError &)> checked =
+        owner.guard([onReady, onError](const std::shared_ptr<KomgaClient> &client, const KomgaError &error) {
+            if (error.isError()) {
+                onError(KomgaFailure, error.message);
+            } else {
                 onReady(client);
-                return;
             }
-            client->deleteLater();
-            onError(UsageError, i18n("no Komga API key; run: kobold config set-api-key"));
-            return;
-        }
-        case ApiKeyStore::Result::Status::Error:
+        });
+    apiKeyStore->read(owner.guard([=](const ApiKeyStore::Result &key) {
+        if (key.status == ApiKeyStore::Result::Status::Error) {
             onError(UsageError, key.errorString);
             return;
-        case ApiKeyStore::Result::Status::Ok:
-            break;
         }
-
-        auto *client = new KomgaClient(network, parent);
+        const auto client = std::make_shared<KomgaClient>(httpClient);
+        const bool hasShelves = attachShelves(client.get());
+        if (key.status == ApiKeyStore::Result::Status::NotFound) {
+            // Shelves only: no Komga needed.
+            if (hasShelves) {
+                onReady(client);
+            } else {
+                onError(UsageError, i18n("no Komga API key; run: kobold config set-api-key"));
+            }
+            return;
+        }
         client->setBaseUrl(settings->komgaUrl());
         client->setApiKey(key.apiKey);
-        attachShelves(client);
-        client->fetchCurrentUser([=](const KomgaResult<KomgaUser> &user) {
-            if (!user.ok()) {
-                onError(KomgaFailure, user.error.message);
-                return;
-            }
-            onReady(client);
+        // The request holds the client until its answer.
+        client->fetchCurrentUser([client, checked](const KomgaResult<KomgaUser> &user) {
+            checked(client, user.error);
         });
-    });
+    }));
 }
 
 } // namespace Kobold

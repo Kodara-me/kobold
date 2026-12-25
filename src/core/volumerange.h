@@ -2,9 +2,11 @@
 
 #pragma once
 
-#include <QList>
-#include <QString>
+#include "base/containers.h"
+#include "base/text.h"
 
+#include <string>
+#include <vector>
 #include <optional>
 
 namespace Kobold
@@ -15,13 +17,13 @@ class VolumeRange
 {
 public:
     // Returns std::nullopt for an invalid range, including an empty one.
-    static std::optional<VolumeRange> parse(const QString &text);
+    static std::optional<VolumeRange> parse(const std::string &text);
 
     // True when number falls in at least one item.
     bool contains(double number) const;
 
     // Normalized text: items sorted, no spaces.
-    QString toString() const;
+    std::string toString() const;
 
 private:
     struct Item {
@@ -30,7 +32,7 @@ private:
         std::optional<double> to;
     };
 
-    QList<Item> m_items;
+    std::vector<Item> m_items;
 };
 
 } // namespace Kobold

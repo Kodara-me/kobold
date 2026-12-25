@@ -174,7 +174,7 @@ exit code 0
 
 $ kobold status
 [ok]      kepubify 4.0.4
-[ok]      Qt SQLite driver
+[ok]      SQLite VERSION
 [ok]      Komga URL http://KOMGA
 [ok]      API key stored in the system keychain
 [ok]      Komga reachable, signed in as reader@example.org
@@ -191,7 +191,7 @@ exit code 0
 files on KOBOeReader:
   .kobo/Kobo/Kobo eReader.conf: 105 bytes, e204b817fd80
   .kobo/version: 83 bytes, 69f83075a115
-  .kobold/hidden.json: 45 bytes, 0ae930d53301
+  .kobold/hidden.json: JSON {"entries": [], "version": 1}
   .kobold/manifest.json: JSON
   kobold/Jules Verne - L'Île à hélice.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 2ae03ebe977c, OEBPS/content.opf 73aebb049793
   kobold/Jules Verne - Le Château des Carpathes.kepub.epub: archive (first entry stored): mimetype e468e350d114, META-INF/container.xml 8cb32381a21d, OEBPS/c1.xhtml 9593a08d1237, OEBPS/content.opf cd1054c663b8

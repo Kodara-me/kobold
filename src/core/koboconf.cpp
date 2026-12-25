@@ -1,85 +1,85 @@
 // SPDX-License-Identifier: MIT
 
 #include "koboconf.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QSaveFile>
+#include <string>
+#include <vector>
 
 namespace Kobold::KoboConf
 {
 
 namespace
 {
-const QByteArray StoreSection = "[OneStoreServices]";
-const QByteArray EndpointKey = "api_endpoint";
-const QByteArray PreferencesSection = "[ApplicationPreferences]";
-const QByteArray SideloadedKey = "SideloadedMode";
+const std::string StoreSection = "[OneStoreServices]";
+const std::string EndpointKey = "api_endpoint";
+const std::string PreferencesSection = "[ApplicationPreferences]";
+const std::string SideloadedKey = "SideloadedMode";
 
 struct Line {
     // Without its line ending.
-    QByteArray text;
-    QByteArray ending;
+    std::string text;
+    std::string ending;
 };
 
-QList<Line> splitLines(const QByteArray &content)
+std::vector<Line> splitLines(const std::string &content)
 {
-    QList<Line> lines;
-    qsizetype start = 0;
+    std::vector<Line> lines;
+    std::size_t start = 0;
     while (start < content.size()) {
-        const qsizetype newline = content.indexOf('\n', start);
-        if (newline < 0) {
-            lines.append({content.mid(start), QByteArray()});
+        const std::size_t newline = content.find('\n', start);
+        if (newline == std::string::npos) {
+            lines.push_back({content.substr(start), std::string()});
             break;
         }
         const bool crlf = newline > start && content.at(newline - 1) == '\r';
-        lines.append({content.mid(start, newline - start - (crlf ? 1 : 0)), crlf ? QByteArrayLiteral("\r\n") : QByteArrayLiteral("\n")});
+        lines.push_back({content.substr(start, newline - start - (crlf ? 1 : 0)), crlf ? "\r\n" : "\n"});
         start = newline + 1;
     }
     return lines;
 }
 
-QByteArray joinLines(const QList<Line> &lines)
+std::string joinLines(const std::vector<Line> &lines)
 {
-    QByteArray content;
+    std::string content;
     for (const Line &line : lines) {
         content += line.text + line.ending;
     }
     return content;
 }
 
-bool isSectionHeader(const QByteArray &text)
+bool isSectionHeader(const std::string &text)
 {
-    return text.trimmed().startsWith('[');
+    return Text::trimmed(text).starts_with('[');
 }
 
-bool isKeyLine(const QByteArray &text, const QByteArray &key)
+bool isKeyLine(const std::string &text, const std::string &key)
 {
-    const QByteArray trimmed = text.trimmed();
-    if (!trimmed.startsWith(key)) {
+    const std::string trimmed = Text::trimmed(text);
+    if (!trimmed.starts_with(key)) {
         return false;
     }
-    return trimmed.mid(key.size()).trimmed().startsWith('=');
+    return Text::trimmed(trimmed.substr(key.size())).starts_with('=');
 }
 
-// Index of the section header, or -1.
-qsizetype findSection(const QList<Line> &lines, const QByteArray &section)
+// Index of the section header.
+std::optional<std::size_t> findSection(const std::vector<Line> &lines, const std::string &section)
 {
-    for (qsizetype i = 0; i < lines.size(); ++i) {
-        if (lines.at(i).text.trimmed() == section) {
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (Text::trimmed(lines.at(i).text) == section) {
             return i;
         }
     }
-    return -1;
+    return std::nullopt;
 }
 
 // End of the section starting at header: index of the next header, or lines.size().
-qsizetype sectionEnd(const QList<Line> &lines, qsizetype header)
+std::size_t sectionEnd(const std::vector<Line> &lines, std::size_t header)
 {
-    for (qsizetype i = header + 1; i < lines.size(); ++i) {
+    for (std::size_t i = header + 1; i < lines.size(); ++i) {
         if (isSectionHeader(lines.at(i).text)) {
             return i;
         }
@@ -88,64 +88,64 @@ qsizetype sectionEnd(const QList<Line> &lines, qsizetype header)
 }
 
 // The line ending used by the file, "\n" when it has none.
-QByteArray fileEnding(const QList<Line> &lines)
+std::string fileEnding(const std::vector<Line> &lines)
 {
     for (const Line &line : lines) {
-        if (!line.ending.isEmpty()) {
+        if (!line.ending.empty()) {
             return line.ending;
         }
     }
-    return QByteArrayLiteral("\n");
+    return "\n";
 }
 }
 
-QString filePath(const QString &deviceRoot)
+std::string filePath(const std::string &deviceRoot)
 {
-    return QDir(deviceRoot).filePath(QStringLiteral(".kobo/Kobo/Kobo eReader.conf"));
+    return Files::joined(deviceRoot, ".kobo/Kobo/Kobo eReader.conf");
 }
 
-QString originalCopyPath(const QString &deviceRoot)
+std::string originalCopyPath(const std::string &deviceRoot)
 {
-    return QDir(deviceRoot).filePath(QStringLiteral(".kobold/Kobo eReader.conf.orig"));
+    return Files::joined(deviceRoot, ".kobold/Kobo eReader.conf.orig");
 }
 
 namespace
 {
-std::optional<QString> valueOf(const QByteArray &content, const QByteArray &section, const QByteArray &key)
+std::optional<std::string> valueOf(const std::string &content, const std::string &section, const std::string &key)
 {
-    const QList<Line> lines = splitLines(content);
-    const qsizetype header = findSection(lines, section);
-    if (header < 0) {
+    const std::vector<Line> lines = splitLines(content);
+    const std::optional<std::size_t> header = findSection(lines, section);
+    if (!header) {
         return std::nullopt;
     }
-    const qsizetype end = sectionEnd(lines, header);
-    for (qsizetype i = header + 1; i < end; ++i) {
+    const std::size_t end = sectionEnd(lines, *header);
+    for (std::size_t i = *header + 1; i < end; ++i) {
         if (isKeyLine(lines.at(i).text, key)) {
-            const QByteArray &text = lines.at(i).text;
-            return QString::fromUtf8(text.mid(text.indexOf('=') + 1).trimmed());
+            const std::string &text = lines.at(i).text;
+            return Text::trimmed(text.substr(text.find('=') + 1));
         }
     }
     return std::nullopt;
 }
 
-QByteArray withValue(const QByteArray &content, const QByteArray &section, const QByteArray &key, const QString &value)
+std::string withValue(const std::string &content, const std::string &section, const std::string &key, const std::string &value)
 {
-    QList<Line> lines = splitLines(content);
-    const QByteArray ending = fileEnding(lines);
-    const QByteArray newText = key + '=' + value.toUtf8();
+    std::vector<Line> lines = splitLines(content);
+    const std::string ending = fileEnding(lines);
+    const std::string newText = key + '=' + value;
 
-    const qsizetype header = findSection(lines, section);
-    if (header < 0) {
-        if (!lines.isEmpty() && lines.last().ending.isEmpty()) {
-            lines.last().ending = ending;
+    const std::optional<std::size_t> header = findSection(lines, section);
+    if (!header) {
+        if (!lines.empty() && lines.back().ending.empty()) {
+            lines.back().ending = ending;
         }
-        lines.append({section, ending});
-        lines.append({newText, ending});
+        lines.push_back({section, ending});
+        lines.push_back({newText, ending});
         return joinLines(lines);
     }
 
-    const qsizetype end = sectionEnd(lines, header);
-    for (qsizetype i = header + 1; i < end; ++i) {
+    const std::size_t end = sectionEnd(lines, *header);
+    for (std::size_t i = *header + 1; i < end; ++i) {
         if (isKeyLine(lines.at(i).text, key)) {
             lines[i].text = newText;
             return joinLines(lines);
@@ -153,72 +153,72 @@ QByteArray withValue(const QByteArray &content, const QByteArray &section, const
     }
 
     // After the last non-empty line of the section, so blank separators stay in place.
-    qsizetype insertAt = header + 1;
-    for (qsizetype i = header + 1; i < end; ++i) {
-        if (!lines.at(i).text.trimmed().isEmpty()) {
+    std::size_t insertAt = *header + 1;
+    for (std::size_t i = *header + 1; i < end; ++i) {
+        if (!Text::trimmed(lines.at(i).text).empty()) {
             insertAt = i + 1;
         }
     }
-    if (lines.at(insertAt - 1).ending.isEmpty()) {
+    if (lines.at(insertAt - 1).ending.empty()) {
         lines[insertAt - 1].ending = ending;
     }
-    lines.insert(insertAt, {newText, ending});
+    lines.insert(lines.begin() + std::ptrdiff_t(insertAt), {newText, ending});
     return joinLines(lines);
 }
 }
 
-std::optional<QString> apiEndpoint(const QByteArray &content)
+std::optional<std::string> apiEndpoint(const std::string &content)
 {
     return valueOf(content, StoreSection, EndpointKey);
 }
 
-QByteArray withApiEndpoint(const QByteArray &content, const QString &value)
+std::string withApiEndpoint(const std::string &content, const std::string &value)
 {
     return withValue(content, StoreSection, EndpointKey, value);
 }
 
-bool sideloadedMode(const QByteArray &content)
+bool sideloadedMode(const std::string &content)
 {
-    const std::optional<QString> value = valueOf(content, PreferencesSection, SideloadedKey);
-    return value && value->compare(QLatin1String("true"), Qt::CaseInsensitive) == 0;
+    const std::optional<std::string> value = valueOf(content, PreferencesSection, SideloadedKey);
+    return value && Text::compareIgnoringCase(*value, "true") == 0;
 }
 
-QByteArray withSideloadedMode(const QByteArray &content, bool enabled)
+std::string withSideloadedMode(const std::string &content, bool enabled)
 {
-    return withValue(content, PreferencesSection, SideloadedKey, enabled ? QStringLiteral("true") : QStringLiteral("false"));
+    return withValue(content, PreferencesSection, SideloadedKey, enabled ? "true" : "false");
 }
 
-ReadResult read(const QString &deviceRoot)
+ReadResult read(const std::string &deviceRoot)
 {
     ReadResult result;
-    QFile file(filePath(deviceRoot));
-    if (!file.exists()) {
-        result.errorString = i18n("%1 not found; start the Kobo once before plugging it in", file.fileName());
+    const std::string path = filePath(deviceRoot);
+    if (!Files::exists(path)) {
+        result.errorString = i18n("%1 not found; start the Kobo once before plugging it in", path);
         return result;
     }
-    if (!file.open(QIODevice::ReadOnly)) {
-        result.errorString = i18n("cannot read %1: %2", file.fileName(), file.errorString());
+    const auto content = Files::read(path);
+    if (!content) {
+        result.errorString = i18n("cannot read %1: %2", path, Files::lastError());
         return result;
     }
-    result.content = file.readAll();
+    result.content = *content;
     result.ok = true;
     return result;
 }
 
-bool write(const QString &deviceRoot, const QByteArray &content, QString *errorString)
+bool write(const std::string &deviceRoot, const std::string &content, std::string *errorString)
 {
-    const QString path = filePath(deviceRoot);
-    const QString copyPath = originalCopyPath(deviceRoot);
-    if (!QFileInfo::exists(copyPath)) {
-        if (!QDir().mkpath(QFileInfo(copyPath).absolutePath()) || !QFile::copy(path, copyPath)) {
+    const std::string path = filePath(deviceRoot);
+    const std::string copyPath = originalCopyPath(deviceRoot);
+    if (!Files::exists(copyPath)) {
+        if (!Files::createFolders(Files::parentOf(copyPath)) || !Files::copy(path, copyPath)) {
             *errorString = i18n("cannot keep a copy of %1 in %2", path, copyPath);
             return false;
         }
     }
 
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size() || !file.commit()) {
-        *errorString = i18n("cannot write %1: %2", path, file.errorString());
+    if (!Files::writeAtomically(path, content)) {
+        *errorString = i18n("cannot write %1: %2", path, Files::lastError());
         return false;
     }
     return true;

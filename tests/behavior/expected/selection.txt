@@ -122,8 +122,7 @@ data/kobold/selections/N00000A000386.json:
             "id": "0RSUMMER"
         }
     ],
-    "series": [
-    ],
+    "series": [],
     "version": 2
 }
 

@@ -2,34 +2,49 @@
 
 #include "kobosyncrunner.h"
 
+#include <boost/asio/ip/address.hpp>
+
+#include "base/containers.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
+
 #include "apikeystore.h"
 #include "exitcode.h"
 #include "koboconf.h"
 #include "komgasession.h"
 #include "settings.h"
 
-#include <KLocalizedString>
-
-#include <QHostAddress>
 
 namespace Kobold
 {
 
 namespace
 {
-constexpr auto KoboPath = "/kobo/";
+constexpr std::string_view KoboPath = "/kobo/";
 // Attempts at a free comment when Komga reports the comment as taken (§4.2).
 constexpr int MaxCommentAttempts = 10;
 
-const QStringList RequiredRoles{QStringLiteral("KOBO_SYNC"), QStringLiteral("FILE_DOWNLOAD")};
+const StringList RequiredRoles{"KOBO_SYNC", "FILE_DOWNLOAD"};
 
-bool isLocalHost(const QString &host)
+bool isLocalHost(const std::string &host)
 {
-    if (host == QLatin1String("localhost") || host.endsWith(QLatin1String(".local")) || host.endsWith(QLatin1String(".localhost"))) {
+    if (host == "localhost" || host.ends_with(".local") || host.ends_with(".localhost")) {
         return true;
     }
-    const QHostAddress address(host);
-    return !address.isNull() && (address.isLoopback() || address.isPrivateUse() || address.isLinkLocal());
+    boost::system::error_code error;
+    const auto address = boost::asio::ip::make_address(host, error);
+    if (error) {
+        return false;
+    }
+    if (address.is_v6()) {
+        const auto v6 = address.to_v6();
+        return v6.is_loopback() || v6.is_link_local() || (v6.to_bytes()[0] & 0xFE) == 0xFC;
+    }
+    const auto bytes = address.to_v4().to_bytes();
+    return bytes[0] == 127 || bytes[0] == 10 || (bytes[0] == 172 && (bytes[1] & 0xF0) == 16) || (bytes[0] == 192 && bytes[1] == 168)
+        || (bytes[0] == 169 && bytes[1] == 254);
 }
 }
 
@@ -43,39 +58,38 @@ bool KoboSyncStatus::reinstallFixes() const
     return state == KoboSyncState::Missing || state == KoboSyncState::Different;
 }
 
-QString koboSyncEndpoint(const QUrl &komgaUrl, const QString &key)
+std::string koboSyncEndpoint(const Url &komgaUrl, const std::string &key)
 {
-    QString base = komgaUrl.toString();
-    while (base.endsWith(QLatin1Char('/'))) {
-        base.chop(1);
+    std::string base = komgaUrl.toString();
+    while (base.ends_with('/')) {
+        base.pop_back();
     }
-    return base + QLatin1String(KoboPath) + key;
+    return base + std::string(KoboPath) + key;
 }
 
-QString maskKoboSyncEndpoint(const QString &endpoint)
+std::string maskKoboSyncEndpoint(const std::string &endpoint)
 {
-    const qsizetype index = endpoint.indexOf(QLatin1String(KoboPath));
-    if (index < 0) {
+    const std::size_t index = endpoint.find(KoboPath);
+    if (index == std::string::npos) {
         return endpoint;
     }
-    return endpoint.left(index + qsizetype(qstrlen(KoboPath))) + QLatin1String("****");
+    return endpoint.substr(0, index + KoboPath.size()) + "****";
 }
 
-KoboSyncState koboSyncFileState(const std::optional<QString> &current, const QString &expected)
+KoboSyncState koboSyncFileState(const std::optional<std::string> &current, const std::string &expected)
 {
-    if (!current || current->isEmpty() || *current == QLatin1String(KoboConf::KoboStoreEndpoint)) {
+    if (!current || current->empty() || *current == KoboConf::KoboStoreEndpoint) {
         return KoboSyncState::Missing;
     }
     return *current == expected ? KoboSyncState::Ok : KoboSyncState::Different;
 }
 
-KoboSyncRunner::KoboSyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent)
-    : Runner(parent)
-    , m_settings(settings)
+KoboSyncRunner::KoboSyncRunner(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient)
+    : m_settings(settings)
     , m_apiKeyStore(apiKeyStore)
-    , m_network(network)
-    , m_keyStoreFactory([](const QString &serial, QObject *storeParent) {
-        return new ApiKeyStore(ApiKeyStore::DefaultService, ApiKeyStore::koboSyncKey(serial), storeParent);
+    , m_httpClient(httpClient)
+    , m_keyStoreFactory([](const std::string &serial) {
+        return std::make_unique<ApiKeyStore>(ApiKeyStore::DefaultService, ApiKeyStore::koboSyncKey(serial));
     })
 {
 }
@@ -84,6 +98,8 @@ void KoboSyncRunner::setKeyStoreFactory(KeyStoreFactory factory)
 {
     m_keyStoreFactory = std::move(factory);
 }
+
+KoboSyncRunner::~KoboSyncRunner() = default;
 
 KoboSyncStatus KoboSyncRunner::status() const
 {
@@ -100,10 +116,7 @@ void KoboSyncRunner::run(const Options &options)
     m_options = options;
     m_finished = false;
     m_status = KoboSyncStatus();
-    if (m_koboKeyStore) {
-        m_koboKeyStore->deleteLater();
-        m_koboKeyStore = nullptr;
-    }
+    m_koboKeyStore.reset();
 
     // Status and reset do not need the device; the others write to it.
     const bool needsDevice = options.action != Action::Status && options.action != Action::Reset && options.action != Action::SetKey;
@@ -147,10 +160,10 @@ void KoboSyncRunner::run(const Options &options)
 
 void KoboSyncRunner::runStatus()
 {
-    const QString name = m_target.kobo.name;
+    const std::string name = m_target.kobo.name;
     const bool installed = m_settings->koboSyncInstalled(m_target.kobo.serial);
 
-    if (m_target.mountPoint.isEmpty()) {
+    if (m_target.mountPoint.empty()) {
         m_status.state = installed ? KoboSyncState::NotConnected : KoboSyncState::NotInstalled;
         emitLine(installed ? i18n("Komga sync on %1: installed; connect the Kobo to check it.", name) : i18n("Komga sync on %1: not installed.", name));
         finish(Success);
@@ -159,20 +172,20 @@ void KoboSyncRunner::runStatus()
     if (!readConf()) {
         return;
     }
-    const std::optional<QString> current = KoboConf::apiEndpoint(m_conf);
-    m_status.endpoint = current ? maskKoboSyncEndpoint(*current) : QString();
+    const std::optional<std::string> current = KoboConf::apiEndpoint(m_conf);
+    m_status.endpoint = current ? maskKoboSyncEndpoint(*current) : std::string();
 
     if (!installed) {
         m_status.state = KoboSyncState::NotInstalled;
         emitLine(i18n("Komga sync on %1: not installed.", name));
-        if (current && current->contains(QLatin1String(KoboPath))) {
+        if (current && contains(*current, KoboPath)) {
             emitLine(i18n("The Kobo points to %1, set up outside Kobold.", m_status.endpoint));
         }
         finish(Success);
         return;
     }
 
-    readKoboKey([this, current, name](const std::optional<QString> &key) {
+    readKoboKey([this, current, name](const std::optional<std::string> &key) {
         if (!key) {
             m_status.state = KoboSyncState::NoKey;
             m_status.message = i18n("The Komga sync key of %1 is missing.", name);
@@ -180,7 +193,7 @@ void KoboSyncRunner::runStatus()
             finish(PartialFailure);
             return;
         }
-        const QString expected = koboSyncEndpoint(m_settings->komgaUrl(), *key);
+        const std::string expected = koboSyncEndpoint(m_settings->komgaUrl(), *key);
         m_status.state = koboSyncFileState(current, expected);
         if (m_status.state == KoboSyncState::Missing) {
             m_status.message = i18n("The Komga sync endpoint is missing on %1.", name);
@@ -188,7 +201,7 @@ void KoboSyncRunner::runStatus()
             m_status.message = i18n("The Komga sync endpoint on %1 does not match Kobold's settings.", name);
         }
         if (m_status.state != KoboSyncState::Ok) {
-            emitLine(i18n("Endpoint: %1", m_status.endpoint.isEmpty() ? i18nc("@info no endpoint", "none") : m_status.endpoint));
+            emitLine(i18n("Endpoint: %1", m_status.endpoint.empty() ? i18nc("@info no endpoint", "none") : m_status.endpoint));
             emitWarning(m_status.message);
             finish(PartialFailure);
             return;
@@ -198,7 +211,7 @@ void KoboSyncRunner::runStatus()
         KomgaClient *client = newClient();
         client->setApiKey(*key);
         client->fetchCurrentUser([this, client, name](const KomgaResult<KomgaUser> &result) {
-            client->deleteLater();
+            release(client);
             emitLine(i18n("Endpoint: %1", m_status.endpoint));
             if (result.error.kind == KomgaError::Kind::Unauthorized) {
                 m_status.state = KoboSyncState::KeyRefused;
@@ -225,18 +238,18 @@ void KoboSyncRunner::runInstall()
     if (!readConf()) {
         return;
     }
-    const auto install = [this](const QString &key) {
-        const std::optional<QString> current = KoboConf::apiEndpoint(m_conf);
-        const QString serial = m_target.kobo.serial;
-        if (!m_options.dryRun && m_settings->koboSyncOriginalEndpoint(serial).isEmpty() && current
-            && !current->contains(QLatin1String(KoboPath))) {
+    const auto install = [this](const std::string &key) {
+        const std::optional<std::string> current = KoboConf::apiEndpoint(m_conf);
+        const std::string serial = m_target.kobo.serial;
+        if (!m_options.dryRun && m_settings->koboSyncOriginalEndpoint(serial).empty() && current
+            && !contains(*current, KoboPath)) {
             m_settings->setKoboSyncOriginalEndpoint(serial, *current);
         }
         if (!writeEndpoint(koboSyncEndpoint(m_settings->komgaUrl(), key))) {
             return;
         }
-        const QUrl url = m_settings->komgaUrl();
-        if (url.scheme() == QLatin1String("http") && !isLocalHost(url.host())) {
+        const Url url = m_settings->komgaUrl();
+        if (url.scheme == "http" && !isLocalHost(url.host)) {
             emitWarning(i18n("%1 uses plain http: the sync key travels in clear over the network.", url.toString()));
         }
         if (m_options.dryRun) {
@@ -249,7 +262,7 @@ void KoboSyncRunner::runInstall()
         finish(Success);
     };
 
-    if (!m_options.pastedKey.isEmpty()) {
+    if (!m_options.pastedKey.empty()) {
         if (m_options.dryRun) {
             install(m_options.pastedKey);
             return;
@@ -257,12 +270,12 @@ void KoboSyncRunner::runInstall()
         obtainNewKey(install);
         return;
     }
-    readKoboKey([this, install](const std::optional<QString> &key) {
+    readKoboKey([this, install](const std::optional<std::string> &key) {
         if (key) {
             install(*key);
         } else if (m_options.dryRun) {
             emitLine(i18n("A Komga API key would be created for %1.", m_target.kobo.name));
-            install(QStringLiteral("****"));
+            install("****");
         } else {
             obtainNewKey(install);
         }
@@ -274,9 +287,9 @@ void KoboSyncRunner::runUninstall()
     if (!readConf()) {
         return;
     }
-    const QString serial = m_target.kobo.serial;
-    const QString original = m_settings->koboSyncOriginalEndpoint(serial);
-    if (!writeEndpoint(original.isEmpty() ? QString::fromLatin1(KoboConf::KoboStoreEndpoint) : original)) {
+    const std::string serial = m_target.kobo.serial;
+    const std::string original = m_settings->koboSyncOriginalEndpoint(serial);
+    if (!writeEndpoint(original.empty() ? KoboConf::KoboStoreEndpoint : original)) {
         return;
     }
     if (m_options.dryRun) {
@@ -287,9 +300,9 @@ void KoboSyncRunner::runUninstall()
     m_settings->sync();
     emitLine(i18n("Komga sync removed from %1. Eject the Kobo so that it uses the Kobo Store again.", m_target.kobo.name));
 
-    const QString keyId = m_settings->koboSyncKeyId(serial);
+    const std::string keyId = m_settings->koboSyncKeyId(serial);
     if (!m_options.deleteKey) {
-        if (!keyId.isEmpty()) {
+        if (!keyId.empty()) {
             emitLine(i18n("The sync key is kept for a later install; delete it with: kobold kobo-sync uninstall --delete-key"));
         }
         finish(Success);
@@ -297,14 +310,14 @@ void KoboSyncRunner::runUninstall()
     }
     withMainClient([this, serial, keyId](KomgaClient *client) {
         const auto forget = [this, serial]() {
-            m_settings->setKoboSyncKeyId(serial, QString());
+            m_settings->setKoboSyncKeyId(serial, std::string());
             m_settings->sync();
             koboKeyStore()->remove([this](const ApiKeyStore::Result &) {
                 emitLine(i18n("The sync key of %1 was deleted.", m_target.kobo.name));
                 finish(Success);
             });
         };
-        if (keyId.isEmpty()) {
+        if (keyId.empty()) {
             emitWarning(i18n("The id of the sync key is unknown; delete it in Komga under My Account, API Keys."));
             forget();
             return;
@@ -324,7 +337,7 @@ void KoboSyncRunner::runReinstall()
     if (!readConf()) {
         return;
     }
-    readKoboKey([this](const std::optional<QString> &key) {
+    readKoboKey([this](const std::optional<std::string> &key) {
         if (!key) {
             fail(UsageError, i18n("no sync key for %1; run: kobold kobo-sync set-key --create", m_target.kobo.name));
             return;
@@ -350,13 +363,13 @@ void KoboSyncRunner::runSideload(bool enabled)
     if (!readConf()) {
         return;
     }
-    const QString serial = m_target.kobo.serial;
-    const QString name = m_target.kobo.name;
-    QByteArray content = m_conf;
+    const std::string serial = m_target.kobo.serial;
+    const std::string name = m_target.kobo.name;
+    std::string content = m_conf;
     const bool removesSync = enabled && m_settings->koboSyncInstalled(serial);
     if (removesSync) {
-        const QString original = m_settings->koboSyncOriginalEndpoint(serial);
-        content = KoboConf::withApiEndpoint(content, original.isEmpty() ? QString::fromLatin1(KoboConf::KoboStoreEndpoint) : original);
+        const std::string original = m_settings->koboSyncOriginalEndpoint(serial);
+        content = KoboConf::withApiEndpoint(content, original.empty() ? KoboConf::KoboStoreEndpoint : original);
     }
     content = KoboConf::withSideloadedMode(content, enabled);
 
@@ -364,12 +377,12 @@ void KoboSyncRunner::runSideload(bool enabled)
         if (removesSync) {
             emitLine(i18n("The Komga sync would be removed from %1.", name));
         }
-        emitLine(i18n("New:     SideloadedMode=%1", enabled ? QStringLiteral("true") : QStringLiteral("false")));
+        emitLine(i18n("New:     SideloadedMode=%1", enabled ? "true" : "false"));
         emitLine(i18n("Dry run: %1 was not changed.", KoboConf::filePath(m_target.mountPoint)));
         finish(Success);
         return;
     }
-    QString error;
+    std::string error;
     if (content != m_conf && !KoboConf::write(m_target.mountPoint, content, &error)) {
         fail(DeviceError, error);
         return;
@@ -395,12 +408,12 @@ void KoboSyncRunner::runSideload(bool enabled)
 
 void KoboSyncRunner::runSetKey()
 {
-    if (m_options.pastedKey.isEmpty() && !m_options.createKey) {
+    if (m_options.pastedKey.empty() && !m_options.createKey) {
         fail(UsageError, i18n("give the new key on standard input, or pass --create"));
         return;
     }
-    const QString serial = m_target.kobo.serial;
-    const QString oldKeyId = m_settings->koboSyncKeyId(serial);
+    const std::string serial = m_target.kobo.serial;
+    const std::string oldKeyId = m_settings->koboSyncKeyId(serial);
     if (m_options.dryRun) {
         emitLine(m_options.createKey ? i18n("A new Komga API key would be created for %1.", m_target.kobo.name)
                                      : i18n("The given key would be stored for %1.", m_target.kobo.name));
@@ -408,17 +421,17 @@ void KoboSyncRunner::runSetKey()
         return;
     }
 
-    obtainNewKey([this, serial, oldKeyId](const QString &key) {
+    obtainNewKey([this, serial, oldKeyId](const std::string &key) {
         emitLine(i18n("New sync key stored for %1.", m_target.kobo.name));
         if (m_settings->koboSyncInstalled(serial)) {
-            if (m_target.mountPoint.isEmpty()) {
+            if (m_target.mountPoint.empty()) {
                 emitWarning(i18n("%1 is not connected: reinstall the endpoint once it is.", m_target.kobo.name));
             } else if (!readConf() || !writeEndpoint(koboSyncEndpoint(m_settings->komgaUrl(), key))) {
                 return;
             }
         }
-        const QString newKeyId = m_settings->koboSyncKeyId(serial);
-        if (oldKeyId.isEmpty() || oldKeyId == newKeyId) {
+        const std::string newKeyId = m_settings->koboSyncKeyId(serial);
+        if (oldKeyId.empty() || oldKeyId == newKeyId) {
             finish(Success);
             return;
         }
@@ -442,8 +455,8 @@ void KoboSyncRunner::runSetKey()
 
 void KoboSyncRunner::runReset()
 {
-    const QString keyId = m_settings->koboSyncKeyId(m_target.kobo.serial);
-    if (keyId.isEmpty()) {
+    const std::string keyId = m_settings->koboSyncKeyId(m_target.kobo.serial);
+    if (keyId.empty()) {
         fail(UsageError, i18n("the id of the sync key of %1 is unknown; force a full sync in Komga under My Account, API Keys", m_target.kobo.name));
         return;
     }
@@ -464,22 +477,22 @@ void KoboSyncRunner::runReset()
     });
 }
 
-void KoboSyncRunner::obtainNewKey(std::function<void(const QString &key)> callback)
+void KoboSyncRunner::obtainNewKey(std::function<void(const std::string &key)> callback)
 {
-    if (!m_options.pastedKey.isEmpty()) {
+    if (!m_options.pastedKey.empty()) {
         verifyPastedKey(std::move(callback));
     } else {
         createKey(std::move(callback));
     }
 }
 
-void KoboSyncRunner::verifyPastedKey(std::function<void(const QString &key)> callback)
+void KoboSyncRunner::verifyPastedKey(std::function<void(const std::string &key)> callback)
 {
-    const QString key = m_options.pastedKey.trimmed();
+    const std::string key = Text::trimmed(m_options.pastedKey);
     KomgaClient *client = newClient();
     client->setApiKey(key);
     client->fetchCurrentUser([this, client, key, callback = std::move(callback)](const KomgaResult<KomgaUser> &result) {
-        client->deleteLater();
+        release(client);
         if (result.error.kind == KomgaError::Kind::Unauthorized) {
             fail(KomgaFailure, i18n("Komga refused this key; it was not stored"));
             return;
@@ -489,13 +502,13 @@ void KoboSyncRunner::verifyPastedKey(std::function<void(const QString &key)> cal
             return;
         }
         // The id of a pasted key cannot be found from its value (§4.3).
-        storeKey(key, QString(), [key, callback]() {
+        storeKey(key, std::string(), [key, callback]() {
             callback(key);
         });
     });
 }
 
-void KoboSyncRunner::createKey(std::function<void(const QString &key)> callback)
+void KoboSyncRunner::createKey(std::function<void(const std::string &key)> callback)
 {
     m_keyCallback = std::move(callback);
     m_keyComment = i18nc("@info API key comment: Kobo name, serial number", "Kobold – %1 (%2)", m_target.kobo.name, m_target.kobo.serial);
@@ -505,17 +518,17 @@ void KoboSyncRunner::createKey(std::function<void(const QString &key)> callback)
                 fail(KomgaFailure, result.error.message);
                 return;
             }
-            QStringList missing;
-            for (const QString &role : RequiredRoles) {
-                if (!result.value.roles.contains(role)) {
-                    missing.append(role);
+            StringList missing;
+            for (const std::string &role : RequiredRoles) {
+                if (!contains(result.value.roles, role)) {
+                    missing.push_back(role);
                 }
             }
-            if (!missing.isEmpty()) {
+            if (!missing.empty()) {
                 fail(KomgaFailure,
                      i18n("the Komga user %1 lacks the role %2 needed for Kobo sync; an administrator can grant it in Komga",
                           result.value.email,
-                          missing.join(QLatin1String(", "))));
+                          Text::join(missing, ", ")));
                 return;
             }
             requestKey(client, 1, false);
@@ -525,15 +538,15 @@ void KoboSyncRunner::createKey(std::function<void(const QString &key)> callback)
 
 void KoboSyncRunner::requestKey(KomgaClient *client, int attempt, bool withCredentials)
 {
-    const QString comment = attempt == 1 ? m_keyComment : QStringLiteral("%1 (%2)").arg(m_keyComment, QString::number(attempt));
+    const std::string comment = attempt == 1 ? m_keyComment : formatted("%1 (%2)", m_keyComment, std::to_string(attempt));
     client->createApiKey(comment, [this, client, attempt, withCredentials](const KomgaResult<KomgaApiKey> &result) {
         if (result.error.kind == KomgaError::Kind::Unauthorized) {
             if (withCredentials) {
-                client->deleteLater();
+                release(client);
                 fail(KomgaFailure, i18n("Komga refused the email and password"));
                 return;
             }
-            Q_EMIT credentialsNeeded();
+            credentialsNeeded();
             return;
         }
         if (result.error.kind == KomgaError::Kind::Http && result.error.httpStatus == 400 && attempt < MaxCommentAttempts) {
@@ -541,14 +554,14 @@ void KoboSyncRunner::requestKey(KomgaClient *client, int attempt, bool withCrede
             return;
         }
         if (withCredentials) {
-            client->deleteLater();
+            release(client);
         }
         if (!result.ok()) {
             fail(KomgaFailure, i18n("cannot create a Komga API key: %1", result.error.message));
             return;
         }
-        emitLine(i18n("Komga API key \"%1\" created.", result.value.comment.isEmpty() ? m_keyComment : result.value.comment));
-        const QString key = result.value.key;
+        emitLine(i18n("Komga API key \"%1\" created.", result.value.comment.empty() ? m_keyComment : result.value.comment));
+        const std::string key = result.value.key;
         storeKey(key, result.value.id, [this, key]() {
             auto callback = std::move(m_keyCallback);
             m_keyCallback = nullptr;
@@ -557,7 +570,7 @@ void KoboSyncRunner::requestKey(KomgaClient *client, int attempt, bool withCrede
     });
 }
 
-void KoboSyncRunner::provideCredentials(const QString &email, const QString &password)
+void KoboSyncRunner::provideCredentials(const std::string &email, const std::string &password)
 {
     if (!m_keyCallback || m_finished) {
         return;
@@ -575,7 +588,7 @@ void KoboSyncRunner::cancelCredentials()
     }
 }
 
-void KoboSyncRunner::storeKey(const QString &key, const QString &keyId, std::function<void()> callback)
+void KoboSyncRunner::storeKey(const std::string &key, const std::string &keyId, std::function<void()> callback)
 {
     koboKeyStore()->write(key, [this, keyId, callback = std::move(callback)](const ApiKeyStore::Result &result) {
         if (result.status != ApiKeyStore::Result::Status::Ok) {
@@ -589,7 +602,7 @@ void KoboSyncRunner::storeKey(const QString &key, const QString &keyId, std::fun
     });
 }
 
-void KoboSyncRunner::readKoboKey(std::function<void(const std::optional<QString> &key)> callback)
+void KoboSyncRunner::readKoboKey(std::function<void(const std::optional<std::string> &key)> callback)
 {
     koboKeyStore()->read([this, callback = std::move(callback)](const ApiKeyStore::Result &result) {
         switch (result.status) {
@@ -619,20 +632,20 @@ bool KoboSyncRunner::readConf()
     return true;
 }
 
-bool KoboSyncRunner::writeEndpoint(const QString &value)
+bool KoboSyncRunner::writeEndpoint(const std::string &value)
 {
-    const std::optional<QString> current = KoboConf::apiEndpoint(m_conf);
+    const std::optional<std::string> current = KoboConf::apiEndpoint(m_conf);
     if (m_options.dryRun) {
         emitLine(i18n("Current: api_endpoint=%1", current ? maskKoboSyncEndpoint(*current) : i18nc("@info no endpoint", "none")));
         emitLine(i18n("New:     api_endpoint=%1", maskKoboSyncEndpoint(value)));
         emitLine(i18n("Dry run: %1 was not changed.", KoboConf::filePath(m_target.mountPoint)));
         return true;
     }
-    QString error;
-    QByteArray content = KoboConf::withApiEndpoint(m_conf, value);
+    std::string error;
+    std::string content = KoboConf::withApiEndpoint(m_conf, value);
     // The Komga sync and the sideload mode exclude each other: a Kobo that syncs with Komga is
     // not in sideload mode.
-    if (value.contains(QLatin1String(KoboPath)) && KoboConf::sideloadedMode(content)) {
+    if (contains(value, KoboPath) && KoboConf::sideloadedMode(content)) {
         content = KoboConf::withSideloadedMode(content, false);
         m_settings->setKoboSideloaded(m_target.kobo.serial, false);
         emitLine(i18n("Sideload mode turned off on %1: it cannot be used with the Komga sync.", m_target.kobo.name));
@@ -647,24 +660,44 @@ bool KoboSyncRunner::writeEndpoint(const QString &value)
 
 void KoboSyncRunner::withMainClient(std::function<void(KomgaClient *client)> callback)
 {
-    openKomgaSession(m_settings, m_apiKeyStore, m_network, this, std::move(callback), [this](int exitCode, const QString &message) {
-        fail(exitCode, message);
-    });
+    openKomgaSession(
+        m_lifetime,
+        m_settings,
+        m_apiKeyStore,
+        m_httpClient,
+        [this, callback = std::move(callback)](const std::shared_ptr<KomgaClient> &client) {
+            m_clients.push_back(client);
+            callback(client.get());
+        },
+        [this](int exitCode, const std::string &message) {
+            fail(exitCode, message);
+        });
 }
 
 KomgaClient *KoboSyncRunner::newClient()
 {
-    auto *client = new KomgaClient(m_network, this);
+    const auto client = std::make_shared<KomgaClient>(m_httpClient);
     client->setBaseUrl(m_settings->komgaUrl());
-    return client;
+    m_clients.push_back(client);
+    return client.get();
+}
+
+void KoboSyncRunner::release(KomgaClient *client)
+{
+    // Called from the client's own answers: it is destroyed after they return.
+    m_lifetime.later([this, client]() {
+        std::erase_if(m_clients, [client](const std::shared_ptr<KomgaClient> &item) {
+            return item.get() == client;
+        });
+    });
 }
 
 ApiKeyStore *KoboSyncRunner::koboKeyStore()
 {
     if (!m_koboKeyStore) {
-        m_koboKeyStore = m_keyStoreFactory(m_target.kobo.serial, this);
+        m_koboKeyStore = m_keyStoreFactory(m_target.kobo.serial);
     }
-    return m_koboKeyStore;
+    return m_koboKeyStore.get();
 }
 
 void KoboSyncRunner::finish(int exitCode)
@@ -673,10 +706,10 @@ void KoboSyncRunner::finish(int exitCode)
         return;
     }
     m_finished = true;
-    Q_EMIT finished(exitCode);
+    finished(exitCode);
 }
 
-void KoboSyncRunner::fail(int exitCode, const QString &message)
+void KoboSyncRunner::fail(int exitCode, const std::string &message)
 {
     if (m_finished) {
         return;

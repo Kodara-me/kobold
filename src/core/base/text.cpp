@@ -127,6 +127,18 @@ int compareInLocale(const std::string &a, const std::string &b)
     return g_utf8_collate(validUtf8(a).c_str(), validUtf8(b).c_str());
 }
 
+int compareNaturally(std::string_view a, std::string_view b)
+{
+    const auto keyOf = [](std::string_view text) {
+        const std::string folded = caseFolded(text);
+        char *const key = g_utf8_collate_key_for_filename(folded.data(), gssize(folded.size()));
+        const std::string result = key;
+        g_free(key);
+        return result;
+    };
+    return keyOf(a).compare(keyOf(b));
+}
+
 std::string decomposed(std::string_view text)
 {
     return take(g_utf8_normalize(validUtf8(text).c_str(), -1, G_NORMALIZE_NFKD));

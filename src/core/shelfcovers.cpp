@@ -1,116 +1,109 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfcovers.h"
+#include "base/checksum.h"
+#include "base/files.h"
+#include "base/i18n.h"
 
-#include <KLocalizedString>
-
-#include <QCryptographicHash>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QStandardPaths>
+#include <string>
 
 namespace Kobold::ShelfCovers
 {
 
 namespace
 {
-QImage scaled(QImage image)
+Image scaled(const Image &image)
 {
-    if (image.height() > MaxHeight) {
-        image = image.scaledToHeight(MaxHeight, Qt::SmoothTransformation);
-    }
-    return image;
+    return image.scaledToHeight(MaxHeight);
 }
 }
 
-QString cacheFolder()
+std::string cacheFolder()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/kobold/shelves");
+    return Files::cacheFolder() + "/kobold/shelves";
 }
 
-QString cachePath(qint64 bookId)
+std::string cachePath(std::int64_t bookId)
 {
-    return cacheFolder() + QStringLiteral("/%1.jpg").arg(bookId);
+    return cacheFolder() + formatted("/%1.jpg", bookId);
 }
 
-QString imagesFolder()
+std::string imagesFolder()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/shelves/covers");
+    return Files::dataFolder() + "/kobold" + "/shelves/covers";
 }
 
-QImage cover(const ShelfBook &book, const Shelf &shelf)
+Image cover(const ShelfBook &book, const Shelf &shelf)
 {
     const BookMetadata metadata = book.effective();
-    if (!metadata.coverImage.isEmpty()) {
-        const QImage image(metadata.coverImage);
-        if (!image.isNull()) {
+    if (!metadata.coverImage.empty()) {
+        const Image image = Image::read(metadata.coverImage);
+        if (!image.isEmpty()) {
             return scaled(image);
         }
     }
-    const QString filePath = QDir(shelf.path).filePath(book.path);
+    const std::string filePath = Files::joined(shelf.path, book.path);
     // A chosen page is cached under its own name.
-    const QString path = metadata.coverPage >= 0 ? cacheFolder() + QStringLiteral("/%1-p%2.jpg").arg(book.id).arg(metadata.coverPage) : cachePath(book.id);
-    const QFileInfo cached(path);
-    if (cached.exists() && cached.lastModified().toUTC() >= book.modified) {
-        QImage image(path);
-        if (!image.isNull()) {
+    const std::string path = metadata.coverPage >= 0 ? cacheFolder() + formatted("/%1-p%2.jpg", book.id, metadata.coverPage) : cachePath(book.id);
+    if (Files::exists(path) && Files::modified(path) >= book.modified) {
+        Image image = Image::read(path);
+        if (!image.isEmpty()) {
             return image;
         }
     }
 
-    QImage image = metadata.coverPage >= 0 ? ShelfMetadata::readPage(filePath, metadata.coverPage) : QImage();
-    if (image.isNull()) {
+    Image image = metadata.coverPage >= 0 ? ShelfMetadata::readPage(filePath, metadata.coverPage) : Image();
+    if (image.isEmpty()) {
         image = ShelfMetadata::readCover(filePath);
     }
-    if (image.isNull()) {
+    if (image.isEmpty()) {
         return image;
     }
     image = scaled(image);
-    QDir().mkpath(cacheFolder());
-    image.convertToFormat(QImage::Format_RGB32).save(path, "JPG", 85);
+    Files::createFolders(cacheFolder());
+    Files::writeAtomically(path, image.toJpeg(85));
     return image;
 }
 
-QImage seriesCover(const SeriesMetadata &series)
+Image seriesCover(const SeriesMetadata &series)
 {
-    if (series.coverImage.isEmpty()) {
+    if (series.coverImage.empty()) {
         return {};
     }
-    return scaled(QImage(series.coverImage));
+    return scaled(Image::read(series.coverImage));
 }
 
-void forget(qint64 bookId)
+void forget(std::int64_t bookId)
 {
-    QFile::remove(cachePath(bookId));
+    Files::remove(cachePath(bookId));
 }
 
-QString storeImage(const QByteArray &data, QString *errorString)
+std::string storeImage(const std::string &data, std::string *errorString)
 {
-    const QImage image = QImage::fromData(data);
-    if (image.isNull()) {
+    const Image image = Image::decode(data);
+    if (image.isEmpty()) {
         *errorString = i18n("this is not an image Kobold can read");
         return {};
     }
     // Named after its content: the same image is kept once.
-    const QString name = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha1).toHex().left(16)) + QStringLiteral(".jpg");
-    const QString path = QDir(imagesFolder()).filePath(name);
-    QDir().mkpath(imagesFolder());
-    if (!QFileInfo::exists(path) && !scaled(image).convertToFormat(QImage::Format_RGB32).save(path, "JPG", 90)) {
+    const std::string name = Checksum::sha1(data).substr(0, 16) + ".jpg";
+    const std::string path = Files::joined(imagesFolder(), name);
+    Files::createFolders(imagesFolder());
+    if (!Files::exists(path) && !Files::writeAtomically(path, scaled(image).toJpeg(90))) {
         *errorString = i18n("cannot write %1", path);
         return {};
     }
     return path;
 }
 
-QString storeImageFile(const QString &path, QString *errorString)
+std::string storeImageFile(const std::string &path, std::string *errorString)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
+    const auto data = Files::read(path);
+    if (!data) {
         *errorString = i18n("cannot read %1", path);
         return {};
     }
-    return storeImage(file.readAll(), errorString);
+    return storeImage(*data, errorString);
 }
 
 } // namespace Kobold::ShelfCovers

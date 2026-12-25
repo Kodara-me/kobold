@@ -17,6 +17,6 @@ exit code 0
 
 $ kobold library libraries
 Note: no selection markers (no Kobo known yet; plug one in, or pass --device <path>)
-stderr: kobold: error: no Komga API key; run: kobold config set-api-key
+stderr: kobold: error: keychain error: the keyring is locked
 exit code 2
 

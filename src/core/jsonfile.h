@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <QJsonObject>
-#include <QString>
+#include "base/json.h"
+
+#include <string>
 
 namespace Kobold
 {
@@ -16,14 +17,14 @@ struct JsonFileReadResult {
     };
 
     Status status = Status::Error;
-    QJsonObject object;
-    QString errorString;
+    Json object;
+    std::string errorString;
 };
 
 // Reads a file whose top-level JSON value must be an object.
-JsonFileReadResult readJsonObjectFile(const QString &filePath);
+JsonFileReadResult readJsonObjectFile(const std::string &filePath);
 
-// Writes atomically (QSaveFile), creating the parent directory if needed.
-bool writeJsonObjectFile(const QString &filePath, const QJsonObject &object, QString *errorString);
+// Writes atomically, creating the parent directory if needed.
+bool writeJsonObjectFile(const std::string &filePath, const Json &object, std::string *errorString);
 
 } // namespace Kobold

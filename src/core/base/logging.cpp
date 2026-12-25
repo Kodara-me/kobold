@@ -4,6 +4,7 @@
 #include "files.h"
 
 #include <algorithm>
+#include <atomic>
 #include <iostream>
 #include <mutex>
 
@@ -13,6 +14,7 @@ namespace Kobold::Log
 namespace
 {
 std::mutex s_mutex;
+std::atomic_bool s_details = false;
 std::function<void(const std::string &)> s_handler;
 
 const char *nameOf(Category category)
@@ -34,6 +36,9 @@ const char *nameOf(Category category)
 
 bool isDetailed(const char *category)
 {
+    if (s_details) {
+        return true;
+    }
     static const StringList categories = Text::splitNonEmpty(Files::environment("KOBOLD_DEBUG"), ',');
     return std::any_of(categories.begin(), categories.end(), [category](const std::string &name) {
         return name == "all" || name == category;
@@ -51,6 +56,11 @@ void write(Category category, Level level, const std::string &message)
     } else if (level != Level::Debug || isDetailed(name)) {
         std::cerr << line << '\n';
     }
+}
+
+void showDetails()
+{
+    s_details = true;
 }
 
 void setHandler(std::function<void(const std::string &)> handler)

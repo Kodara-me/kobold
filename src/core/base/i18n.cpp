@@ -2,6 +2,7 @@
 
 #include "i18n.h"
 
+#include <langinfo.h>
 #include <libintl.h>
 
 #include <clocale>
@@ -27,6 +28,10 @@ std::string catalogFolder()
 void setup()
 {
     std::setlocale(LC_ALL, "");
+    // Names of files are UTF-8 whatever the locale, the plain C one included.
+    if (std::string_view(nl_langinfo(CODESET)) != "UTF-8") {
+        std::setlocale(LC_CTYPE, "C.UTF-8");
+    }
     bindtextdomain(Domain, catalogFolder().c_str());
     bind_textdomain_codeset(Domain, "UTF-8");
     textdomain(Domain);

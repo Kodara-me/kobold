@@ -39,6 +39,17 @@ public:
             const auto found = headers.find(name);
             return found == headers.end() ? std::string() : found->second;
         }
+        // A value of the address, decoded; empty when it is not there.
+        std::string query(const std::string &name) const
+        {
+            const std::size_t mark = target.find('?');
+            for (const std::string &pair : Text::split(mark == std::string::npos ? std::string() : target.substr(mark + 1), '&')) {
+                if (pair.starts_with(name + '=')) {
+                    return Text::percentDecoded(pair.substr(name.size() + 1));
+                }
+            }
+            return {};
+        }
     };
 
     struct Response {

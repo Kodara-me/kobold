@@ -1,84 +1,82 @@
+pkg_check_modules(KOBOLD_CORE REQUIRED IMPORTED_TARGET gio-2.0>=2.80 gio-unix-2.0 libsecret-1>=0.20 poppler-cpp>=22)
+
 add_library(kobold-core STATIC
     apikeystore.cpp
-    comicconverter.cpp
+    apikeystore.h
     browsing.cpp
+    browsing.h
+    comicconverter.cpp
+    comicconverter.h
     converter.cpp
+    converter.h
     deviceidentity.cpp
-    epubmetadatawriter.cpp
+    deviceidentity.h
     devicelocator.cpp
+    devicelocator.h
+    epubmetadatawriter.cpp
+    epubmetadatawriter.h
     filenaming.cpp
+    filenaming.h
     jsonfile.cpp
-    koboconf.cpp
+    jsonfile.h
     kobobooks.cpp
+    kobobooks.h
+    koboconf.cpp
+    koboconf.h
     kobodatabase.cpp
+    kobodatabase.h
     kobovolumes.cpp
-    localfiles.cpp
+    kobovolumes.h
     komgabook.cpp
+    komgabook.h
     komgaclient.cpp
+    komgaclient.h
     komgatypes.cpp
-    logging.cpp
+    komgatypes.h
+    localfiles.cpp
+    localfiles.h
     manifest.cpp
+    manifest.h
     metadatalookup.cpp
+    metadatalookup.h
     parental.cpp
-    platform.cpp
-    processrunner.cpp
+    parental.h
     progresscalculator.cpp
+    progresscalculator.h
     progresssync.cpp
+    progresssync.h
     selectionresolver.cpp
+    selectionresolver.h
     selectionstore.cpp
+    selectionstore.h
     settings.cpp
+    settings.h
     shelfcovers.cpp
+    shelfcovers.h
     shelfdatabase.cpp
+    shelfdatabase.h
     shelfedits.cpp
+    shelfedits.h
     shelffolder.cpp
+    shelffolder.h
     shelflibrary.cpp
+    shelflibrary.h
     shelfmetadata.cpp
+    shelfmetadata.h
     shelfscanner.cpp
+    shelfscanner.h
     syncexecutor.cpp
+    syncexecutor.h
     syncplanner.cpp
+    syncplanner.h
     thumbnailcache.cpp
+    thumbnailcache.h
+    udisks.cpp
+    udisks.h
     volumerange.cpp
+    volumerange.h
 )
-
-target_include_directories(kobold-core
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${PROJECT_BINARY_DIR}
-)
-
+target_include_directories(kobold-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(kobold-core
-    PUBLIC
-        Qt6::Core
-        Qt6::Network
-        Qt6::Sql
-        Qt6::Gui
-        Qt6::Concurrent
-)
-
-if(Qt6Keychain_FOUND)
-    target_link_libraries(kobold-core PRIVATE qt6keychain)
-    target_compile_definitions(kobold-core PRIVATE KOBOLD_HAVE_KEYCHAIN)
-endif()
-
-if(TARGET Poppler::Qt6)
-    target_link_libraries(kobold-core PRIVATE Poppler::Qt6)
-    target_compile_definitions(kobold-core PRIVATE KOBOLD_HAVE_POPPLER)
-endif()
-
-if(KOBOLD_USE_KDE)
-    target_link_libraries(kobold-core
-        PUBLIC
-            Qt6::DBus
-            KF6::ConfigCore
-            KF6::I18n
-        PRIVATE
-            KF6::Archive
-            KF6::Solid
-    )
-    target_compile_definitions(kobold-core PRIVATE KOBOLD_HAVE_SOLID)
-else()
-    # Stand-ins for the few KDE classes the sources use (KZip is built on libarchive).
-    find_package(LibArchive REQUIRED)
-    target_include_directories(kobold-core PUBLIC ${PROJECT_SOURCE_DIR}/compat)
-    target_link_libraries(kobold-core PUBLIC LibArchive::LibArchive)
-endif()
+    PUBLIC kobold-base
+    PRIVATE PkgConfig::KOBOLD_CORE kobold-warnings)

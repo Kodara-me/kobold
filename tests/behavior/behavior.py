@@ -11,6 +11,7 @@ expected/<scenario>.txt, which --record writes. The expected files come from ver
 """
 
 import argparse
+import concurrent.futures
 import difflib
 import hashlib
 import io
@@ -58,7 +59,7 @@ class World:
     """The computer, the Komga server and the Kobos of one scenario."""
 
     def __init__(self, kobold, folder, language):
-        self.kobold, self.folder, self.lines = kobold, folder, []
+        self.kobold, self.folder, self.lines, self.shelf_books = kobold, folder, [], {}
         self.komga = fake_komga.Komga()
         self.media = folder / "media"
         self.media.mkdir()
@@ -75,7 +76,7 @@ class World:
             "KOBOLD_MEDIA_ROOT": str(self.media), "XDG_CURRENT_DESKTOP": "GNOME", "TZ": "America/Toronto",
             "LANG": "fr_CA.UTF-8" if language == "fr" else "C.UTF-8", "LANGUAGE": language, "QT_LOGGING_RULES": "kobold.*.warning=false",
         }
-        self.environment.update({k: os.environ[k] for k in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "ASAN_OPTIONS", "UBSAN_OPTIONS") if k in os.environ})
+        self.environment.update({k: os.environ[k] for k in ("LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "ASAN_OPTIONS", "LSAN_OPTIONS", "UBSAN_OPTIONS") if k in os.environ})
         self.secrets_file = folder / "secrets.json"
         self.bus = self.secrets = None
         self.start_secrets({})
@@ -153,7 +154,8 @@ class World:
             return done.stdout
         self.lines.append("$ kobold " + " ".join(arguments) + (f" <<< {stdin!r}" if stdin else ""))
         self.lines += sorted_updates(done.stdout.splitlines())
-        self.lines += ["stderr: " + line for line in done.stderr.splitlines()]
+        # Without the log, meant for the developer.
+        self.lines += ["stderr: " + line for line in done.stderr.splitlines() if not re.match(r"kobold\.\w+: ", line)]
         self.lines.append(f"exit code {done.returncode}\n")
         return done.stdout
 
@@ -224,7 +226,19 @@ class World:
         self.lines.append("")
 
     def show_file(self, path):
-        self.lines += [f"{path}:", *pathlib.Path(self.folder / path).read_text().splitlines(), ""]
+        text = pathlib.Path(self.folder / path).read_text()
+        if path.endswith(".json"):
+            # The spaces of an empty list depend on the JSON library.
+            text = json.dumps(json.loads(text), indent=4, ensure_ascii=False)
+        self.lines += [f"{path}:", *text.splitlines(), ""]
+
+    def shelf_book(self, path):
+        """The id of a book of the first shelf. Books are numbered in the order the folder gives them, so the transcript names them."""
+        database = sqlite3.connect(self.folder / "data" / "kobold" / "shelves.sqlite")
+        book = "shelf:1:" + str(database.execute("SELECT id FROM books WHERE path = ?", (path,)).fetchone()[0])
+        database.close()
+        self.shelf_books[book] = f"shelf:1:<{path}>"
+        return book
 
     def show_settings(self):
         """The groups and entries of koboldrc, whatever their order."""
@@ -256,6 +270,14 @@ class World:
         text = re.sub(r"20(?!26-(?:09-01|10-))\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?", "NOW", text)
         text = re.sub(r"\b20\d{6}-?T?\d{6}(?:-?\d{3})?(?:Z|\b)", "NOW", text)
         text = re.sub(r"\b\d\d \d\d 20\d\d \d\d:\d\d\b", "NOW", text)
+        text = re.sub(r"\b\d\d/\d\d/\d\d \d\d:\d\d\b", "NOW", text)
+        text = re.sub(r"shelf:1:\d+\b", lambda m: self.shelf_books.get(m[0], m[0]), text)
+        text = re.sub(r"shelf:1:o(\d+)\b", lambda m: self.shelf_books.get("shelf:1:" + m[1], m[0]).replace("shelf:1:", "shelf:1:o"), text)
+        text = re.sub(r"SQLite \d[.\d]+", "SQLite VERSION", text)
+        # How to install a tool depends on the distribution.
+        text = re.sub(r"(kepubify not found(?: in PATH;| —)) .*", r"\1 HOW TO INSTALL IT", text)
+        # The size of an archive depends on the library that compressed it.
+        text = re.sub(r"\(\d+[.,]\d+ (KiB|Kio)\)", r"(N \1)", text)
         # The explanation comes from the JSON library.
         text = re.sub(r"(invalid JSON in .*?) at offset \d+: .*", r"\1", text)
         text = re.sub(r"tmp/kobold[-.\w]*", "tmp/TEMPORARY", text)
@@ -277,7 +299,9 @@ def sorted_updates(lines):
 def describe(path):
     data = path.read_bytes()
     if not zipfile.is_zipfile(io.BytesIO(data)):
-        return "JSON" if path.name == "manifest.json" else f"{len(data)} bytes, {hashlib.sha256(data).hexdigest()[:12]}"
+        if path.suffix == ".json":
+            return "JSON" if path.name == "manifest.json" else "JSON " + json.dumps(json.loads(data), sort_keys=True)
+        return f"{len(data)} bytes, {hashlib.sha256(data).hexdigest()[:12]}"
     # The content of a book, not how the library that wrote it compresses.
     with zipfile.ZipFile(path) as file:
         first = file.infolist()[0]
@@ -295,29 +319,32 @@ def main():
     parser.add_argument("--only")
     options = parser.parse_args()
     kobold = str(pathlib.Path(options.kobold).resolve())
-    failed = 0
-    for name, scenario in scenarios.ALL.items():
-        if options.only and name != options.only:
-            continue
+
+    def play(name):
         folder = pathlib.Path(tempfile.mkdtemp(prefix="kobold-behavior-"))
         world = World(kobold, folder, "fr" if name.endswith("_fr") else "en")
         try:
-            scenario(world)
-            actual = world.transcript()
+            scenarios.ALL[name](world)
+            return world.transcript()
         finally:
             world.close()
             shutil.rmtree(folder)
-        expected = HERE / "expected" / f"{name}.txt"
-        if options.record:
-            expected.parent.mkdir(exist_ok=True)
-            expected.write_text(actual)
-            print(f"recorded {name}")
-        elif not expected.exists() or expected.read_text() != actual:
-            failed += 1
-            print(f"FAIL {name}")
-            sys.stdout.writelines(difflib.unified_diff((expected.read_text() if expected.exists() else "").splitlines(True), actual.splitlines(True), "0.2.0", "now", n=2))
-        else:
-            print(f"ok {name}")
+
+    failed = 0
+    names = [name for name in scenarios.ALL if options.only in (None, name)]
+    with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        for name, actual in zip(names, pool.map(play, names)):
+            expected = HERE / "expected" / f"{name}.txt"
+            if options.record:
+                expected.parent.mkdir(exist_ok=True)
+                expected.write_text(actual)
+                print(f"recorded {name}")
+            elif not expected.exists() or expected.read_text() != actual:
+                failed += 1
+                print(f"FAIL {name}")
+                sys.stdout.writelines(difflib.unified_diff((expected.read_text() if expected.exists() else "").splitlines(True), actual.splitlines(True), "expected", "now", n=2))
+            else:
+                print(f"ok {name}")
     return 1 if failed else 0
 
 

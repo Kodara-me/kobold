@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 
 #include "kobobookscommand.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <string>
+#include <vector>
+#include "commandline.h"
 #include "console.h"
 #include "exitcode.h"
 #include "kobotarget.h"
@@ -12,13 +21,6 @@
 #include "parental.h"
 #include "settings.h"
 
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QEventLoop>
-#include <QLocale>
-#include <QObject>
-#include <QTimer>
 
 #include <algorithm>
 
@@ -27,33 +29,33 @@ namespace Kobold::Cli
 
 namespace
 {
-const QStringList Actions{QStringLiteral("books"),
-                          QStringLiteral("hide"),
-                          QStringLiteral("show"),
-                          QStringLiteral("mark-read"),
-                          QStringLiteral("mark-unread"),
-                          QStringLiteral("delete"),
-                          QStringLiteral("history"),
-                          QStringLiteral("undo"),
-                          QStringLiteral("backups"),
-                          QStringLiteral("restore")};
+const StringList Actions{"books",
+                          "hide",
+                          "show",
+                          "mark-read",
+                          "mark-unread",
+                          "delete",
+                          "history",
+                          "undo",
+                          "backups",
+                          "restore"};
 
-QString originName(KoboBook::Origin origin)
+std::string originName(KoboBook::Origin origin)
 {
     switch (origin) {
     case KoboBook::Origin::Store:
-        return QStringLiteral("store");
+        return "store";
     case KoboBook::Origin::Komga:
-        return QStringLiteral("komga");
+        return "komga";
     case KoboBook::Origin::Kobold:
-        return QStringLiteral("kobold");
+        return "kobold";
     case KoboBook::Origin::Other:
         break;
     }
-    return QStringLiteral("other");
+    return "other";
 }
 
-QString originLabel(KoboBook::Origin origin)
+std::string originLabel(KoboBook::Origin origin)
 {
     switch (origin) {
     case KoboBook::Origin::Store:
@@ -68,7 +70,7 @@ QString originLabel(KoboBook::Origin origin)
     return i18nc("@info book origin", "Other file");
 }
 
-QString readLabel(int status, int percent)
+std::string readLabel(int status, int percent)
 {
     if (status == 2) {
         return i18nc("@info read status", "finished");
@@ -79,21 +81,21 @@ QString readLabel(int status, int percent)
     return i18nc("@info read status", "unread");
 }
 
-QString bookLine(const KoboBook &book)
+std::string bookLine(const KoboBook &book)
 {
-    QString text = book.title.isEmpty() ? book.path : book.title;
-    if (!book.authors.isEmpty()) {
-        text += QStringLiteral(" — ") + book.authors;
+    std::string text = book.title.empty() ? book.path : book.title;
+    if (!book.authors.empty()) {
+        text += " — " + book.authors;
     }
-    if (!book.series.isEmpty()) {
-        text += book.seriesNumber >= 0 ? QStringLiteral(" (%1 #%2)").arg(book.series, QLocale().toString(book.seriesNumber))
-                                       : QStringLiteral(" (%1)").arg(book.series);
+    if (!book.series.empty()) {
+        text += book.seriesNumber >= 0 ? formatted(" (%1 #%2)", book.series, Text::localNumber(book.seriesNumber))
+                                       : formatted(" (%1)", book.series);
     }
     return text;
 }
 
 // The adult series titles while parental control is locked (SPEC-PARENTAL.md §4).
-KoboBooksAdultFilter adultFilter(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, bool unlocked)
+KoboBooksAdultFilter adultFilter(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient, bool unlocked)
 {
     KoboBooksAdultFilter filter;
     if (unlocked || !settings->parentalRules().enabled) {
@@ -101,35 +103,36 @@ KoboBooksAdultFilter adultFilter(Settings *settings, ApiKeyStore *apiKeyStore, Q
     }
     filter.active = true;
     filter.unknown = true;
-    QEventLoop loop;
-    QObject context;
-    QTimer::singleShot(0, &context, [&]() {
+    // Kept until the answers have returned.
+    std::shared_ptr<KomgaClient> session;
+    const Lifetime lifetime;
+    runToEnd([&](const std::function<void(int)> &finished) {
         openKomgaSession(
+            lifetime,
             settings,
             apiKeyStore,
-            network,
-            &context,
-            [&](KomgaClient *client) {
-                loadHiddenSeries(settings, client, false, [&](const QList<KomgaSeries> &adult) {
+            httpClient,
+            [&, finished](const std::shared_ptr<KomgaClient> &client) {
+                session = client;
+                loadHiddenSeries(lifetime, settings, client.get(), false, [&, finished](const std::vector<KomgaSeries> &adult) {
                     filter.unknown = false;
                     for (const KomgaSeries &series : adult) {
                         filter.titles.insert(foldForComparison(series.title));
                     }
-                    loop.quit();
+                    finished(Success);
                 });
             },
-            [&](int, const QString &) {
-                loop.quit();
+            [finished](int exitCode, const std::string &) {
+                finished(exitCode);
             });
     });
-    loop.exec();
     if (filter.unknown) {
         printWarning(i18n("parental control is on and Komga could not be reached: Komga and Kobold books are hidden (--unlock shows them)"));
     }
     return filter;
 }
 
-bool confirm(const QString &question, bool yes)
+bool confirm(const std::string &question, bool yes)
 {
     if (yes) {
         return true;
@@ -138,8 +141,8 @@ bool confirm(const QString &question, bool yes)
         printError(i18n("this changes the Kobo and asks for confirmation; pass --yes to skip it"));
         return false;
     }
-    const QString answer = readLine(question + QStringLiteral(" [y/N] "));
-    if (!answer.startsWith(i18nc("@info first letter of the answer yes", "y"), Qt::CaseInsensitive)) {
+    const std::string answer = readLine(question + " [y/N] ");
+    if (!isYes(answer)) {
         printLine(i18n("Nothing was changed."));
         return false;
     }
@@ -148,7 +151,7 @@ bool confirm(const QString &question, bool yes)
 
 int reportApply(const KoboBooks::ApplyResult &result)
 {
-    if (!result.backup.isEmpty()) {
+    if (!result.backup.empty()) {
         printLine(i18n("Backup: %1", result.backup));
     }
     if (!result.ok) {
@@ -162,72 +165,75 @@ int reportApply(const KoboBooks::ApplyResult &result)
     return Success;
 }
 
-QString valueLabel(const KoboBookHistoryEntry &entry, const QString &value)
+// The status and the percentage of "2/100".
+int numberAt(const std::string &value, std::size_t index)
 {
-    if (entry.field == QLatin1String("series")) {
-        const QStringList parts = value.split(QChar(0x1f));
-        if (parts.value(0).isEmpty()) {
-            return i18nc("@info book state", "no series");
-        }
-        return parts.value(1).isEmpty() ? parts.value(0) : i18nc("@info series and number", "%1 #%2", parts.value(0), parts.value(1));
-    }
-    if (entry.field == QLatin1String("deleted")) {
-        return value.startsWith(QLatin1String("deleted:")) ? i18nc("@info book state", "deleted") : i18nc("@info book state", "on the Kobo");
-    }
-    if (entry.field == QLatin1String("visibility")) {
-        return value == QLatin1String("3") ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown");
-    }
-    if (entry.field == QLatin1String("file")) {
-        return value.startsWith(QLatin1String(".kobold/hidden/")) ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown");
-    }
-    return readLabel(value.section(QLatin1Char('/'), 0, 0).toInt(), value.section(QLatin1Char('/'), 1, 1).toInt());
+    return int(Text::toInteger(wordAt(Text::split(value, '/'), index)).value_or(0));
 }
 
-int listBooks(const QList<KoboBook> &books, int adultHidden, const KoboBooksCommandOptions &options)
+std::string valueLabel(const KoboBookHistoryEntry &entry, const std::string &value)
 {
-    if (!options.origin.isEmpty()
-        && !QStringList{QStringLiteral("store"), QStringLiteral("komga"), QStringLiteral("kobold"), QStringLiteral("other")}.contains(options.origin)) {
+    if (entry.field == "series") {
+        const StringList parts = Text::split(value, '\x1f');
+        if (wordAt(parts, 0).empty()) {
+            return i18nc("@info book state", "no series");
+        }
+        return wordAt(parts, 1).empty() ? wordAt(parts, 0) : i18nc("@info series and number", "%1 #%2", wordAt(parts, 0), wordAt(parts, 1));
+    }
+    if (entry.field == "deleted") {
+        return value.starts_with("deleted:") ? i18nc("@info book state", "deleted") : i18nc("@info book state", "on the Kobo");
+    }
+    if (entry.field == "visibility") {
+        return value == "3" ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown");
+    }
+    if (entry.field == "file") {
+        return value.starts_with(".kobold/hidden/") ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown");
+    }
+    return readLabel(numberAt(value, 0), numberAt(value, 1));
+}
+
+int listBooks(const std::vector<KoboBook> &books, int adultHidden, const KoboBooksCommandOptions &options)
+{
+    if (!options.origin.empty()
+        && !contains(StringList{"store", "komga", "kobold", "other"}, options.origin)) {
         printError(i18n("--origin is one of store, komga, kobold, other"));
         return UsageError;
     }
-    const QString search = foldForComparison(options.search);
-    QList<KoboBook> shown;
+    const std::string search = foldForComparison(options.search);
+    std::vector<KoboBook> shown;
     for (const KoboBook &book : books) {
         if ((options.hiddenOnly && !book.hidden) || (options.visibleOnly && book.hidden)) {
             continue;
         }
-        if (!options.origin.isEmpty() && originName(book.origin) != options.origin) {
+        if (!options.origin.empty() && originName(book.origin) != options.origin) {
             continue;
         }
-        if (!search.isEmpty() && !foldForComparison(book.title + QLatin1Char(' ') + book.authors + QLatin1Char(' ') + book.series).contains(search)) {
+        if (!search.empty() && !contains(foldForComparison(book.title + ' ' + book.authors + ' ' + book.series), search)) {
             continue;
         }
-        shown.append(book);
+        shown.push_back(book);
     }
     std::sort(shown.begin(), shown.end(), [](const KoboBook &a, const KoboBook &b) {
-        const QString left = a.series.isEmpty() ? a.title : a.series;
-        const QString right = b.series.isEmpty() ? b.title : b.series;
-        const int order = QString::localeAwareCompare(left, right);
+        const std::string left = a.series.empty() ? a.title : a.series;
+        const std::string right = b.series.empty() ? b.title : b.series;
+        const int order = Text::compareInLocale(left, right);
         if (order != 0) {
             return order < 0;
         }
         if (a.seriesNumber != b.seriesNumber) {
             return a.seriesNumber < b.seriesNumber;
         }
-        return QString::localeAwareCompare(a.title, b.title) < 0;
+        return Text::compareInLocale(a.title, b.title) < 0;
     });
     int hidden = 0;
-    for (const KoboBook &book : std::as_const(shown)) {
+    for (const KoboBook &book : shown) {
         hidden += book.hidden ? 1 : 0;
-        printLine(QStringLiteral("%1  %2 %3  %4").arg(book.id,
-                                                      (book.hidden ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown")).leftJustified(7),
-                                                      originLabel(book.origin).leftJustified(10),
-                                                      bookLine(book)));
-        QString details = readLabel(book.readStatus, book.percentRead);
+        printLine(formatted("%1  %2 %3  %4", book.id, Text::padded((book.hidden ? i18nc("@info visibility", "hidden") : i18nc("@info visibility", "shown")), 7), Text::padded(originLabel(book.origin), 10), bookLine(book)));
+        std::string details = readLabel(book.readStatus, book.percentRead);
         if (book.origin != KoboBook::Origin::Kobold && book.origin != KoboBook::Origin::Other && !book.downloaded) {
-            details += QStringLiteral(", ") + i18n("in the cloud only");
+            details += ", " + i18n("in the cloud only");
         }
-        printLine(QStringLiteral("          ") + details);
+        printLine("          " + details);
     }
     printLine(i18np("1 book, %2 hidden", "%1 books, %2 hidden", shown.size(), hidden));
     if (adultHidden > 0) {
@@ -236,20 +242,20 @@ int listBooks(const QList<KoboBook> &books, int adultHidden, const KoboBooksComm
     return Success;
 }
 
-int change(KoboBooks &kobo, const QList<KoboBook> &books, const QString &action, const QStringList &ids, bool yes)
+int change(KoboBooks &kobo, const std::vector<KoboBook> &books, const std::string &action, const StringList &ids, bool yes)
 {
-    if (ids.isEmpty()) {
+    if (ids.empty()) {
         printError(i18n("usage: kobold device %1 <id>... (ids from kobold device books)", action));
         return UsageError;
     }
-    const KoboBooks::Change kind = action == QLatin1String("hide") ? KoboBooks::Change::Hide
-        : action == QLatin1String("show")                        ? KoboBooks::Change::Show
-        : action == QLatin1String("mark-read")                   ? KoboBooks::Change::MarkRead
-        : action == QLatin1String("delete")                      ? KoboBooks::Change::Delete
+    const KoboBooks::Change kind = action == "hide" ? KoboBooks::Change::Hide
+        : action == "show"                        ? KoboBooks::Change::Show
+        : action == "mark-read"                   ? KoboBooks::Change::MarkRead
+        : action == "delete"                      ? KoboBooks::Change::Delete
                                                                  : KoboBooks::Change::MarkUnread;
-    QList<std::pair<QString, KoboBooks::Change>> changes;
-    QStringList lines;
-    for (const QString &id : ids) {
+    std::vector<std::pair<std::string, KoboBooks::Change>> changes;
+    StringList lines;
+    for (const std::string &id : ids) {
         const auto it = std::find_if(books.cbegin(), books.cend(), [&id](const KoboBook &book) {
             return book.id == id || book.contentId == id;
         });
@@ -267,20 +273,20 @@ int change(KoboBooks &kobo, const QList<KoboBook> &books, const QString &action,
             printWarning(i18n("%1 is a Kobo Store book: the store would bring it back; hide it instead", bookLine(*it)));
             continue;
         }
-        changes.append({it->contentId, kind});
-        lines.append(QStringLiteral("  ") + bookLine(*it));
+        changes.push_back({it->contentId, kind});
+        lines.push_back("  " + bookLine(*it));
     }
-    if (changes.isEmpty()) {
+    if (changes.empty()) {
         printLine(i18n("Nothing to change."));
         return Success;
     }
-    const QString title = kind == KoboBooks::Change::Hide ? i18np("1 book will be hidden:", "%1 books will be hidden:", changes.size())
+    const std::string title = kind == KoboBooks::Change::Hide ? i18np("1 book will be hidden:", "%1 books will be hidden:", changes.size())
         : kind == KoboBooks::Change::Show                 ? i18np("1 book will be shown:", "%1 books will be shown:", changes.size())
         : kind == KoboBooks::Change::MarkRead             ? i18np("1 book will be marked as read:", "%1 books will be marked as read:", changes.size())
         : kind == KoboBooks::Change::Delete               ? i18np("1 book will be deleted from the Kobo:", "%1 books will be deleted from the Kobo:", changes.size())
                                                           : i18np("1 book will be marked as unread:", "%1 books will be marked as unread:", changes.size());
     printLine(title);
-    for (const QString &line : std::as_const(lines)) {
+    for (const std::string &line : lines) {
         printLine(line);
     }
     printLine(i18n("The Kobo's database is backed up first."));
@@ -294,50 +300,50 @@ int change(KoboBooks &kobo, const QList<KoboBook> &books, const QString &action,
     return reportApply(kobo.apply(changes));
 }
 
-int history(const KoboBooks &kobo, const KoboBooksAdultFilter &filter, const QList<KoboBook> &allBooks)
+int history(const KoboBooks &kobo, const KoboBooksAdultFilter &filter, const std::vector<KoboBook> &allBooks)
 {
-    const QList<KoboBookHistoryEntry> entries = kobo.history();
-    if (entries.isEmpty()) {
+    const std::vector<KoboBookHistoryEntry> entries = kobo.history();
+    if (entries.empty()) {
         printLine(i18n("No change yet."));
         return Success;
     }
-    QString batch;
+    std::string batch;
     for (const KoboBookHistoryEntry &entry : entries) {
         if (entry.batch != batch) {
             batch = entry.batch;
-            QString note;
-            if (!entry.undoes.isEmpty()) {
-                note = QStringLiteral("  ") + i18n("(undo of %1)", entry.undoes);
+            std::string note;
+            if (!entry.undoes.empty()) {
+                note = "  " + i18n("(undo of %1)", entry.undoes);
             } else if (kobo.isUndone(batch)) {
-                note = QStringLiteral("  ") + i18n("(undone)");
+                note = "  " + i18n("(undone)");
             }
-            printLine(QStringLiteral("%1  %2%3").arg(batch, QLocale().toString(entry.date.toLocalTime(), QLocale::ShortFormat), note));
+            printLine(formatted("%1  %2%3", batch, entry.date.toLocalText(), note));
         }
-        QString title = entry.title;
+        std::string title = entry.title;
         const auto book = std::find_if(allBooks.cbegin(), allBooks.cend(), [&entry](const KoboBook &item) {
             return item.contentId == entry.contentId;
         });
         if (book != allBooks.cend() && filter.hides(*book)) {
             title = i18n("a hidden book");
         }
-        printLine(QStringLiteral("  %1: %2 → %3").arg(title, valueLabel(entry, entry.before), valueLabel(entry, entry.after)));
+        printLine(formatted("  %1: %2 → %3", title, valueLabel(entry, entry.before), valueLabel(entry, entry.after)));
     }
     return Success;
 }
 }
 
-bool isKoboBooksCommand(const QString &action)
+bool isKoboBooksCommand(const std::string &action)
 {
-    return Actions.contains(action);
+    return contains(Actions, action);
 }
 
 int runKoboBooksCommand(Settings *settings,
                         ApiKeyStore *apiKeyStore,
-                        QNetworkAccessManager *network,
-                        const QStringList &arguments,
+                        HttpClient *httpClient,
+                        const StringList &arguments,
                         const KoboBooksCommandOptions &options)
 {
-    const QString action = arguments.value(0);
+    const std::string action = wordAt(arguments, 0);
     const KoboTarget target = resolveConnectedTarget(settings, options.kobo, options.devicePath);
     if (!target.ok) {
         printError(target.errorString);
@@ -345,28 +351,28 @@ int runKoboBooksCommand(Settings *settings,
     }
     KoboBooks kobo(target.mountPoint, target.kobo.serial);
 
-    if (action == QLatin1String("backups")) {
-        const QList<KoboBackup> backups = kobo.backups();
-        if (backups.isEmpty()) {
+    if (action == "backups") {
+        const std::vector<KoboBackup> backups = kobo.backups();
+        if (backups.empty()) {
             printLine(i18n("No backup yet."));
         }
         for (const KoboBackup &backup : backups) {
-            printLine(QStringLiteral("%1  %2").arg(QDir(backup.path).dirName(), QLocale().toString(backup.date.toLocalTime(), QLocale::ShortFormat)));
+            printLine(formatted("%1  %2", Files::nameOf(backup.path), backup.date.toLocalText()));
         }
         return Success;
     }
-    if (action == QLatin1String("restore")) {
-        const QString name = arguments.value(1);
-        const QList<KoboBackup> backups = kobo.backups();
+    if (action == "restore") {
+        const std::string name = wordAt(arguments, 1);
+        const std::vector<KoboBackup> backups = kobo.backups();
         const auto it = std::find_if(backups.cbegin(), backups.cend(), [&name](const KoboBackup &backup) {
-            return QDir(backup.path).dirName() == name;
+            return Files::nameOf(backup.path) == name;
         });
         if (arguments.size() != 2 || it == backups.cend()) {
             printError(i18n("usage: kobold device restore <backup> (names from kobold device backups)"));
             return UsageError;
         }
         printLine(i18n("The Kobo's database will be replaced by the backup of %1; the current one is backed up first.",
-                       QLocale().toString(it->date.toLocalTime(), QLocale::ShortFormat)));
+                       it->date.toLocalText()));
         if (!confirm(i18n("Continue?"), options.yes)) {
             return options.yes || isInteractive() ? Success : UsageError;
         }
@@ -379,31 +385,31 @@ int runKoboBooksCommand(Settings *settings,
         return Success;
     }
 
-    const KoboBooksAdultFilter filter = adultFilter(settings, apiKeyStore, network, options.unlocked);
+    const KoboBooksAdultFilter filter = adultFilter(settings, apiKeyStore, httpClient, options.unlocked);
     const KoboBooks::ListResult listed = kobo.list();
     if (!listed.ok) {
         printError(listed.errorString);
         return DeviceError;
     }
-    QList<KoboBook> books;
+    std::vector<KoboBook> books;
     int adultHidden = 0;
     for (const KoboBook &book : listed.books) {
         if (filter.hides(book)) {
             ++adultHidden;
         } else {
-            books.append(book);
+            books.push_back(book);
         }
     }
 
-    if (action == QLatin1String("books") && arguments.size() == 1) {
+    if (action == "books" && arguments.size() == 1) {
         return listBooks(books, adultHidden, options);
     }
-    if (action == QLatin1String("history") && arguments.size() == 1) {
+    if (action == "history" && arguments.size() == 1) {
         return history(kobo, filter, listed.books);
     }
-    if (action == QLatin1String("undo") && arguments.size() <= 2) {
-        const QList<KoboBookHistoryEntry> entries = kobo.history();
-        const QString batch = arguments.size() == 2 ? arguments.at(1) : kobo.lastUndoableBatch();
+    if (action == "undo" && arguments.size() <= 2) {
+        const std::vector<KoboBookHistoryEntry> entries = kobo.history();
+        const std::string batch = arguments.size() == 2 ? arguments.at(1) : kobo.lastUndoableBatch();
         if (kobo.isUndone(batch)) {
             printError(i18n("this change was already undone"));
             return UsageError;
@@ -422,9 +428,9 @@ int runKoboBooksCommand(Settings *settings,
         }
         return reportApply(kobo.undo(batch));
     }
-    if (action == QLatin1String("hide") || action == QLatin1String("show") || action == QLatin1String("mark-read") || action == QLatin1String("mark-unread")
-        || action == QLatin1String("delete")) {
-        return change(kobo, books, action, arguments.mid(1), options.yes);
+    if (action == "hide" || action == "show" || action == "mark-read" || action == "mark-unread"
+        || action == "delete") {
+        return change(kobo, books, action, wordsFrom(arguments, 1), options.yes);
     }
     printError(i18n("usage: kobold device books | hide <id>... | show <id>... | mark-read <id>... | mark-unread <id>... | delete <id>... | history | undo [<batch>] | "
                     "backups | restore <backup>"));

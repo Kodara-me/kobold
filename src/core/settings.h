@@ -3,13 +3,14 @@
 #pragma once
 
 #include "parental.h"
+#include "base/datetime.h"
+#include "base/text.h"
+#include "base/url.h"
 
-#include <KSharedConfig>
+#include <memory>
+#include <string>
+#include <vector>
 
-#include <QDateTime>
-#include <QList>
-#include <QString>
-#include <QUrl>
 
 #include <chrono>
 #include <optional>
@@ -17,55 +18,57 @@
 namespace Kobold
 {
 
+class ConfigFile;
 struct DeviceIdentity;
 
 // A Kobo Kobold has seen (SPEC-DEVICES.md §2).
 struct KnownKobo {
-    QString serial;
-    QString name;
+    std::string serial;
+    std::string name;
     int productId = 0;
-    QDateTime lastSeen;
+    DateTime lastSeen;
 };
 
 // Persistent settings in ~/.config/koboldrc (SPEC.md §3). Never holds the API key.
 class Settings
 {
 public:
-    static inline const QString DefaultKomgaUrl = QStringLiteral("http://localhost:25600");
-    static inline const QString DefaultBooksFolder = QStringLiteral("kobold");
+    static inline const std::string DefaultKomgaUrl = "http://localhost:25600";
+    static inline const std::string DefaultBooksFolder = "kobold";
     static constexpr std::chrono::seconds DefaultConversionTimeout{300};
     static constexpr std::chrono::seconds DefaultComicConversionTimeout{1800};
 
     // Uses koboldrc in the user configuration directory.
     Settings();
-    explicit Settings(KSharedConfigPtr config);
+    // Another file, for tests.
+    explicit Settings(const std::string &path);
 
-    QUrl komgaUrl() const;
+    Url komgaUrl() const;
     // Accepts an http(s) URL with a host and no credentials, query or fragment.
     // Stores it without trailing slash. Returns false and sets errorString otherwise.
-    bool setKomgaUrl(const QString &url, QString *errorString);
+    bool setKomgaUrl(const std::string &url, std::string *errorString);
 
-    QString booksFolder() const;
+    std::string booksFolder() const;
     std::chrono::seconds conversionTimeout() const;
     std::chrono::seconds comicConversionTimeout() const;
 
     // KCC profile chosen for the Kobo with this serial number (SPEC-COMICS.md §4.3),
     // or empty when none is set.
-    QString comicProfileOverride(const QString &serial) const;
-    void setComicProfileOverride(const QString &serial, const QString &profile);
-    void clearComicProfileOverride(const QString &serial);
+    std::string comicProfileOverride(const std::string &serial) const;
+    void setComicProfileOverride(const std::string &serial, const std::string &profile);
+    void clearComicProfileOverride(const std::string &serial);
 
     // Komga Kobo sync of a Kobo (SPEC-KOBO-SYNC.md §4.1). The key itself is in the keychain.
-    QString koboSyncKeyId(const QString &serial) const;
-    void setKoboSyncKeyId(const QString &serial, const QString &keyId);
-    bool koboSyncInstalled(const QString &serial) const;
-    void setKoboSyncInstalled(const QString &serial, bool installed);
+    std::string koboSyncKeyId(const std::string &serial) const;
+    void setKoboSyncKeyId(const std::string &serial, const std::string &keyId);
+    bool koboSyncInstalled(const std::string &serial) const;
+    void setKoboSyncInstalled(const std::string &serial, bool installed);
     // Sideload mode of a Kobo (SideloadedMode in its conf): excludes the Komga sync.
-    bool koboSideloaded(const QString &serial) const;
-    void setKoboSideloaded(const QString &serial, bool sideloaded);
+    bool koboSideloaded(const std::string &serial) const;
+    void setKoboSideloaded(const std::string &serial, bool sideloaded);
     // The api_endpoint found before the first install; empty when there was none.
-    QString koboSyncOriginalEndpoint(const QString &serial) const;
-    void setKoboSyncOriginalEndpoint(const QString &serial, const QString &endpoint);
+    std::string koboSyncOriginalEndpoint(const std::string &serial) const;
+    void setKoboSyncOriginalEndpoint(const std::string &serial, const std::string &endpoint);
 
     // Parental control (SPEC-PARENTAL.md §3); the PIN itself is in the keychain.
     ParentalRules parentalRules() const;
@@ -74,12 +77,12 @@ public:
     void setParentalAutoLockMinutes(int minutes);
 
     // File system UUID of a Kobo's volume, to recognize it before mounting (SPEC-MOUNT.md §2).
-    QString koboVolumeUuid(const QString &serial) const;
-    void setKoboVolumeUuid(const QString &serial, const QString &uuid);
-    std::optional<KnownKobo> findKoboByVolumeUuid(const QString &uuid) const;
+    std::string koboVolumeUuid(const std::string &serial) const;
+    void setKoboVolumeUuid(const std::string &serial, const std::string &uuid);
+    std::optional<KnownKobo> findKoboByVolumeUuid(const std::string &uuid) const;
     // Back up a Kobo's database before each sync (SPEC-KOBO-BOOKS.md §4).
-    bool backupBeforeSync(const QString &serial) const;
-    void setBackupBeforeSync(const QString &serial, bool backup);
+    bool backupBeforeSync(const std::string &serial) const;
+    void setBackupBeforeSync(const std::string &serial, bool backup);
     // Eject a Kobo after a sync that changed it (SPEC-MOUNT.md §4).
     bool ejectAfterSync() const;
     void setEjectAfterSync(bool eject);
@@ -96,33 +99,33 @@ public:
     void setShowSeriesSteps(bool show);
 
     // Application icon picked by the user: "peek", "sync" or "face" (SPEC-APP.md §12.1).
-    QString appIcon() const;
-    void setAppIcon(const QString &icon);
+    std::string appIcon() const;
+    void setAppIcon(const std::string &icon);
 
     // Known Kobos, sorted by name (SPEC-DEVICES.md §2).
-    QList<KnownKobo> knownKobos() const;
+    std::vector<KnownKobo> knownKobos() const;
     // Registers the Kobo or updates its product id and last-seen date; gives a new Kobo a
     // unique default name. Returns its current entry.
-    KnownKobo registerKobo(const DeviceIdentity &identity, const QDateTime &seen = QDateTime::currentDateTimeUtc());
+    KnownKobo registerKobo(const DeviceIdentity &identity, const DateTime &seen = DateTime::now());
     // Returns false and sets errorString when the name is empty, contains '/', or is used
     // by another Kobo (ignoring case).
-    bool renameKobo(const QString &serial, const QString &name, QString *errorString);
+    bool renameKobo(const std::string &serial, const std::string &name, std::string *errorString);
     // Finds a known Kobo by name (ignoring case) or serial.
-    std::optional<KnownKobo> findKobo(const QString &nameOrSerial) const;
+    std::optional<KnownKobo> findKobo(const std::string &nameOrSerial) const;
 
     // Sidebar sections the user collapsed in the application (SPEC-APP.md §5).
-    QStringList collapsedSections() const;
-    void setCollapsedSections(const QStringList &sections);
+    StringList collapsedSections() const;
+    void setCollapsedSections(const StringList &sections);
 
     // Serial of the Kobo the application showed last (SPEC-APP.md §4), or empty.
-    QString lastKobo() const;
-    void setLastKobo(const QString &serial);
+    std::string lastKobo() const;
+    void setLastKobo(const std::string &serial);
 
     // Writes pending changes to disk.
     bool sync();
 
 private:
-    KSharedConfigPtr m_config;
+    std::shared_ptr<ConfigFile> m_config;
 };
 
 } // namespace Kobold

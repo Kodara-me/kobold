@@ -407,6 +407,12 @@ std::string cacheFolder()
     return xdgFolder("XDG_CACHE_HOME", ".cache");
 }
 
+std::string documentsFolder()
+{
+    const char *const folder = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS);
+    return folder ? folder : joined(homeFolder(), "Documents");
+}
+
 std::string temporaryFolder()
 {
     const std::string folder = environment("TMPDIR");

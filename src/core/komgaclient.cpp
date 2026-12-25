@@ -1,22 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "komgaclient.h"
-#include "logging.h"
+#include "base/containers.h"
+#include "base/eventloop.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/json.h"
+#include "base/url.h"
+
+#include <set>
+#include <string>
+#include <vector>
+#include "base/logging.h"
 
 #include "kobold_version.h"
 
-#include <KLocalizedString>
-
-#include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
-#include <QSaveFile>
-#include <QTimer>
-#include <QUrlQuery>
 
 #include <memory>
 
@@ -25,128 +23,119 @@ namespace Kobold
 
 namespace
 {
-int httpStatus(QNetworkReply *reply)
+// Maps an answer to an error; Kind::None for a complete 2xx one.
+KomgaError errorFrom(const HttpResponse &response, const std::string &outputPath)
 {
-    return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-}
-
-// Maps a finished reply to an error; Kind::None for a 2xx response.
-KomgaError errorFromReply(QNetworkReply *reply)
-{
-    KomgaError error;
-    error.httpStatus = httpStatus(reply);
-
-    if (error.httpStatus >= 200 && error.httpStatus < 300 && reply->error() == QNetworkReply::NoError) {
-        return error;
+    if (response.succeeded()) {
+        return KomgaError{KomgaError::Kind::None, response.status, {}};
     }
-
-    if (error.httpStatus == 401 || error.httpStatus == 403) {
+    KomgaError error;
+    error.httpStatus = response.status;
+    if (response.fileFailed) {
+        error.kind = KomgaError::Kind::File;
+        error.message = i18n("cannot write %1: %2", outputPath, response.error);
+    } else if (response.status == 401 || response.status == 403) {
         error.kind = KomgaError::Kind::Unauthorized;
-        error.message = i18n("authentication refused by Komga (HTTP %1)", error.httpStatus);
-    } else if (error.httpStatus == 404) {
+        error.message = i18n("authentication refused by Komga (HTTP %1)", response.status);
+    } else if (response.status == 404) {
         error.kind = KomgaError::Kind::NotFound;
         error.message = i18n("not found in Komga");
-    } else if (error.httpStatus != 0) {
-        error.kind = KomgaError::Kind::Http;
-        error.message = i18n("Komga returned HTTP %1", error.httpStatus);
-    } else if (reply->error() == QNetworkReply::OperationCanceledError) {
+    } else if (response.timedOut) {
         error.kind = KomgaError::Kind::Network;
         error.message = i18n("request to Komga timed out or was cancelled");
+    } else if (response.status >= 300) {
+        error.kind = KomgaError::Kind::Http;
+        error.message = i18n("Komga returned HTTP %1", response.status);
     } else {
+        // No answer, or one that stopped before its end.
         error.kind = KomgaError::Kind::Network;
-        error.message = i18n("cannot reach Komga: %1", reply->errorString());
+        error.message = i18n("cannot reach Komga: %1", response.error);
     }
     return error;
 }
 
-void logFinished(QNetworkReply *reply, const KomgaError &error)
-{
-    const QByteArray verb = reply->operation() == QNetworkAccessManager::CustomOperation
-        ? reply->request().attribute(QNetworkRequest::CustomVerbAttribute).toByteArray()
-        : QByteArray();
-    // A missing book is an expected answer, reported by the caller.
-    if (error.isError() && error.kind != KomgaError::Kind::NotFound) {
-        qCWarning(KOBOLD_KOMGA) << "request failed:" << reply->url().path() << verb << error.message;
-    } else {
-        qCDebug(KOBOLD_KOMGA) << "request done:" << reply->url().path() << verb << error.httpStatus;
-    }
-}
-
-KomgaError invalidResponse(const QString &detail)
+KomgaError invalidResponse(const std::string &detail)
 {
     return KomgaError{KomgaError::Kind::InvalidResponse, 0, i18n("invalid response from Komga: %1", detail)};
 }
 
-// {"<field>": {"operator": "is", "value": "<value>"}}
-QJsonObject isCondition(const QString &field, const QString &value)
+void setHeader(HttpRequest &request, std::string_view name, const std::string &value)
 {
-    return QJsonObject{{field, QJsonObject{{QLatin1String("operator"), QStringLiteral("is")}, {QLatin1String("value"), value}}}};
+    for (auto &[headerName, headerValue] : request.headers) {
+        if (headerName == name) {
+            headerValue = value;
+        }
+    }
+}
+
+// {"<field>": {"operator": "is", "value": "<value>"}}
+Json isCondition(const std::string &field, const std::string &value)
+{
+    return Json::object({{field, Json::object({{"operator", "is"}, {"value", value}})}});
 }
 
 // Converts parsed JSON objects with T::fromJson, dropping objects without an id.
 template<typename T>
-KomgaResult<QList<T>> convertItems(const KomgaResult<QList<QJsonObject>> &pages)
+KomgaResult<std::vector<T>> convertItems(const KomgaResult<std::vector<Json>> &pages)
 {
-    KomgaResult<QList<T>> result;
+    KomgaResult<std::vector<T>> result;
     result.error = pages.error;
-    for (const QJsonObject &object : pages.value) {
+    for (const Json &object : pages.value) {
         if (const auto item = T::fromJson(object)) {
-            result.value.append(*item);
+            result.value.push_back(*item);
         }
     }
     return result;
 }
 
-std::optional<QJsonObject> parseObject(const QByteArray &data, KomgaError *error)
+std::optional<Json> parseObject(const std::string &data, KomgaError *error)
 {
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(data, &parseError);
-    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        *error = invalidResponse(parseError.error != QJsonParseError::NoError ? parseError.errorString() : i18n("expected a JSON object"));
+    JsonParsed parsed = parseJson(data);
+    if (!parsed.value || !parsed.value->is_object()) {
+        *error = invalidResponse(parsed.value ? i18n("expected a JSON object") : parsed.error);
         return std::nullopt;
     }
-    return document.object();
+    return std::move(parsed.value);
 }
 }
 
-KomgaClient::KomgaClient(QNetworkAccessManager *networkAccessManager, QObject *parent)
-    : QObject(parent)
-    , m_networkAccessManager(networkAccessManager)
+KomgaClient::KomgaClient(HttpClient *httpClient)
+    : m_httpClient(httpClient)
 {
 }
 
-QUrl KomgaClient::baseUrl() const
+Url KomgaClient::baseUrl() const
 {
     return m_baseUrl;
 }
 
-void KomgaClient::setBaseUrl(const QUrl &baseUrl)
+void KomgaClient::setBaseUrl(const Url &baseUrl)
 {
     m_baseUrl = baseUrl;
 }
 
-void KomgaClient::setApiKey(const QString &apiKey)
+void KomgaClient::setApiKey(const std::string &apiKey)
 {
-    m_apiKey = apiKey.toUtf8();
+    m_apiKey = apiKey;
 }
 
-void KomgaClient::setBasicCredentials(const QString &email, const QString &password)
+void KomgaClient::setBasicCredentials(const std::string &email, const std::string &password)
 {
-    m_basicCredentials = (email + QLatin1Char(':') + password).toUtf8().toBase64();
+    m_basicCredentials = Text::base64(email + ':' + password);
 }
 
-void KomgaClient::setHiddenSeries(const QSet<QString> &seriesIds)
+void KomgaClient::setHiddenSeries(const std::set<std::string> &seriesIds)
 {
     m_hiddenSeries = seriesIds;
 }
 
-void KomgaClient::setBookSource(BookSource *source)
+void KomgaClient::setBookSource(std::shared_ptr<BookSource> source)
 {
-    m_bookSource = source;
+    m_bookSource = std::move(source);
 }
 
 template<typename T, typename Answer>
-bool KomgaClient::fromSource(const QString &id, std::function<void(const KomgaResult<T> &)> &callback, Answer answer)
+bool KomgaClient::fromSource(const std::string &id, std::function<void(const KomgaResult<T> &)> &callback, Answer answer)
 {
     if (!m_bookSource || !m_bookSource->handles(id)) {
         return false;
@@ -155,7 +144,7 @@ bool KomgaClient::fromSource(const QString &id, std::function<void(const KomgaRe
     if (!answer(&result.value)) {
         result.error = KomgaError{KomgaError::Kind::NotFound, 404, i18n("not found in the library")};
     }
-    QTimer::singleShot(0, this, [result, callback = std::move(callback)]() {
+    m_lifetime.later([result, callback = std::move(callback)]() {
         callback(result);
     });
     return true;
@@ -171,60 +160,107 @@ void KomgaClient::setPageSize(int pageSize)
     m_pageSize = std::max(1, pageSize);
 }
 
-QNetworkRequest KomgaClient::makeRequest(const QString &path, const QString &query) const
+HttpRequest KomgaClient::makeRequest(const std::string &path, const UrlQuery &query) const
 {
-    QUrl url = m_baseUrl;
-    QString basePath = url.path(QUrl::FullyEncoded);
-    while (basePath.endsWith(QLatin1Char('/'))) {
-        basePath.chop(1);
-    }
-    url.setPath(basePath + path, QUrl::TolerantMode);
-    url.setQuery(query.isEmpty() ? QString() : query);
-    url.setFragment(QString());
-
-    QNetworkRequest request(url);
-    if (m_basicCredentials.isEmpty()) {
-        request.setRawHeader("X-API-Key", m_apiKey);
+    HttpRequest request;
+    request.url = m_baseUrl.withPath(path);
+    request.url.query = query.toString();
+    if (m_basicCredentials.empty()) {
+        request.headers.emplace_back("X-API-Key", m_apiKey);
     } else {
-        request.setRawHeader("Authorization", "Basic " + m_basicCredentials);
-        request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
-        request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+        request.headers.emplace_back("Authorization", "Basic " + m_basicCredentials);
     }
-    request.setRawHeader("Accept", "application/json");
-    request.setHeader(QNetworkRequest::UserAgentHeader, QByteArrayLiteral("kobold/" KOBOLD_VERSION_STRING));
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
-    request.setTransferTimeout(m_transferTimeout);
+    request.headers.emplace_back("Accept", "application/json");
+    request.headers.emplace_back("User-Agent", "kobold/" KOBOLD_VERSION_STRING);
+    request.timeout = m_transferTimeout;
     return request;
 }
 
-QString KomgaClient::bookPath(const QString &bookId, const QString &suffix) const
+HttpRequest KomgaClient::makeRequest(const std::string &method, const std::string &path, const Json &body, const UrlQuery &query) const
 {
-    return QStringLiteral("/api/v1/books/") + QString::fromLatin1(QUrl::toPercentEncoding(bookId)) + suffix;
+    HttpRequest request = makeRequest(path, query);
+    request.method = method;
+    request.body = toCompactJson(body);
+    request.headers.emplace_back("Content-Type", "application/json");
+    return request;
 }
 
-void KomgaClient::fetchCurrentUser(std::function<void(const KomgaResult<KomgaUser> &)> callback)
+void KomgaClient::send(HttpRequest request, std::function<void(const HttpResponse &, const KomgaError &)> callback)
 {
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(QStringLiteral("/api/v2/users/me")));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<KomgaUser> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
+    const std::string method = request.method;
+    const std::string path = request.url.path;
+    const std::string outputPath = request.outputPath;
+    m_httpClient->send(std::move(request), m_lifetime.guard([method, path, outputPath, callback = std::move(callback)](const HttpResponse &response) {
+        const KomgaError error = errorFrom(response, outputPath);
+        // A missing book is an expected answer, reported by the caller.
+        if (error.isError() && error.kind != KomgaError::Kind::NotFound) {
+            Log::warning(Log::Category::Komga, "request failed: %1 %2: %3", method, path, error.message);
+        } else {
+            Log::debug(Log::Category::Komga, "request done: %1 %2: %3", method, path, error.httpStatus);
+        }
+        callback(response, error);
+    }));
+}
+
+void KomgaClient::sendForError(HttpRequest request, std::function<void(const KomgaError &)> callback)
+{
+    send(std::move(request), [callback = std::move(callback)](const HttpResponse &, const KomgaError &error) {
+        callback(error);
+    });
+}
+
+template<typename T>
+void KomgaClient::sendForObject(HttpRequest request, std::function<void(const KomgaResult<T> &)> callback, std::function<void(const Json &, KomgaResult<T> &)> convert)
+{
+    send(std::move(request), [callback = std::move(callback), convert = std::move(convert)](const HttpResponse &response, const KomgaError &error) {
+        KomgaResult<T> result;
+        result.error = error;
         if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                result.value.id = object->value(QLatin1String("id")).toString();
-                result.value.email = object->value(QLatin1String("email")).toString();
-                const QJsonArray roles = object->value(QLatin1String("roles")).toArray();
-                for (const QJsonValue &role : roles) {
-                    result.value.roles.append(role.toString());
-                }
+            if (const auto object = parseObject(response.body, &result.error)) {
+                convert(*object, result);
             }
         }
         callback(result);
     });
 }
 
-void KomgaClient::fetchBook(const QString &bookId, std::function<void(const KomgaResult<KomgaBook> &)> callback)
+template<typename T>
+void KomgaClient::sendForArray(HttpRequest request,
+                               const std::string &invalid,
+                               std::function<void(const KomgaResult<T> &)> callback,
+                               std::function<void(const Json &, T &)> add)
+{
+    send(std::move(request), [invalid, callback = std::move(callback), add = std::move(add)](const HttpResponse &response, const KomgaError &error) {
+        KomgaResult<T> result;
+        result.error = error;
+        if (result.ok()) {
+            const Json document = parseJson(response.body).value.value_or(Json());
+            if (!document.is_array()) {
+                result.error = invalidResponse(invalid);
+            }
+            for (const Json &value : JsonValue::asArray(document)) {
+                add(value, result.value);
+            }
+        }
+        callback(result);
+    });
+}
+
+std::string KomgaClient::bookPath(const std::string &bookId, const std::string &suffix) const
+{
+    return "/api/v1/books/" + Text::percentEncoded(bookId) + suffix;
+}
+
+void KomgaClient::fetchCurrentUser(std::function<void(const KomgaResult<KomgaUser> &)> callback)
+{
+    sendForObject<KomgaUser>(makeRequest("/api/v2/users/me"), std::move(callback), [](const Json &object, KomgaResult<KomgaUser> &result) {
+        result.value.id = JsonValue::text(object, "id");
+        result.value.email = JsonValue::text(object, "email");
+        result.value.roles = JsonValue::texts(object, "roles");
+    });
+}
+
+void KomgaClient::fetchBook(const std::string &bookId, std::function<void(const KomgaResult<KomgaBook> &)> callback)
 {
     if (fromSource<KomgaBook>(bookId, callback, [this, &bookId](KomgaBook *value) {
             const auto book = m_bookSource->book(bookId);
@@ -235,358 +271,284 @@ void KomgaClient::fetchBook(const QString &bookId, std::function<void(const Komg
         })) {
         return;
     }
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(bookPath(bookId)));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<KomgaBook> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                if (const auto book = KomgaBook::fromJson(*object)) {
-                    result.value = *book;
-                } else {
-                    result.error = invalidResponse(i18n("book without id"));
-                }
-            }
+    sendForObject<KomgaBook>(makeRequest(bookPath(bookId)), std::move(callback), [](const Json &object, KomgaResult<KomgaBook> &result) {
+        if (const auto book = KomgaBook::fromJson(object)) {
+            result.value = *book;
+        } else {
+            result.error = invalidResponse(i18n("book without id"));
         }
-        callback(result);
     });
 }
 
-void KomgaClient::searchBooks(const QString &text,
+void KomgaClient::searchBooks(const std::string &text,
                               int maxResults,
-                              std::function<void(const KomgaResult<QList<KomgaBook>> &)> callback,
-                              const QString &libraryId)
+                              std::function<void(const KomgaResult<std::vector<KomgaBook>> &)> callback,
+                              const std::string &libraryId)
 {
-    QUrlQuery query;
-    query.addQueryItem(QStringLiteral("size"), QString::number(maxResults));
-    QNetworkRequest request = makeRequest(QStringLiteral("/api/v1/books/list"), query.toString(QUrl::FullyEncoded));
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    QJsonObject search{{QLatin1String("fullTextSearch"), text}};
-    if (!libraryId.isEmpty()) {
-        search.insert(QLatin1String("condition"), isCondition(QStringLiteral("libraryId"), libraryId));
+    UrlQuery query;
+    query.add("size", std::to_string(maxResults));
+    Json search = Json::object({{"fullTextSearch", text}});
+    if (!libraryId.empty()) {
+        search["condition"] = isCondition("libraryId", libraryId);
     }
-    const QByteArray body = QJsonDocument(search).toJson(QJsonDocument::Compact);
-
-    QNetworkReply *reply = m_networkAccessManager->post(request, body);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QList<KomgaBook>> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                const QJsonArray content = object->value(QLatin1String("content")).toArray();
-                for (const QJsonValue &value : content) {
-                    if (const auto book = KomgaBook::fromJson(value.toObject()); book && !m_hiddenSeries.contains(book->seriesId)) {
-                        result.value.append(*book);
-                    }
-                }
-            }
-        }
-        callback(result);
-    });
+    sendForObject<std::vector<KomgaBook>>(makeRequest("POST", "/api/v1/books/list", search, query),
+                                          std::move(callback),
+                                          [this](const Json &object, KomgaResult<std::vector<KomgaBook>> &result) {
+                                              for (const Json &value : JsonValue::array(object, "content")) {
+                                                  if (const auto book = KomgaBook::fromJson(value); book && !contains(m_hiddenSeries, book->seriesId)) {
+                                                      result.value.push_back(*book);
+                                                  }
+                                              }
+                                          });
 }
 
-void KomgaClient::fetchAllPages(const QString &path, const QUrlQuery &query, const std::optional<QJsonObject> &body, PagesCallback callback)
+void KomgaClient::fetchAllPages(const std::string &path, const UrlQuery &query, const std::optional<Json> &body, PagesCallback callback)
 {
-    fetchPage(path, query, body, 0, std::make_shared<QList<QJsonObject>>(), std::move(callback));
+    fetchPage(path, query, body, 0, std::make_shared<std::vector<Json>>(), std::move(callback));
 }
 
-void KomgaClient::fetchPage(const QString &path,
-                            const QUrlQuery &query,
-                            const std::optional<QJsonObject> &body,
+void KomgaClient::fetchPage(const std::string &path,
+                            const UrlQuery &query,
+                            const std::optional<Json> &body,
                             int page,
-                            std::shared_ptr<QList<QJsonObject>> items,
+                            std::shared_ptr<std::vector<Json>> items,
                             PagesCallback callback)
 {
-    QUrlQuery pageQuery = query;
-    pageQuery.addQueryItem(QStringLiteral("page"), QString::number(page));
-    pageQuery.addQueryItem(QStringLiteral("size"), QString::number(m_pageSize));
-    QNetworkRequest request = makeRequest(path, pageQuery.toString(QUrl::FullyEncoded));
-
-    QNetworkReply *reply;
-    if (body) {
-        request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-        reply = m_networkAccessManager->post(request, QJsonDocument(*body).toJson(QJsonDocument::Compact));
-    } else {
-        reply = m_networkAccessManager->get(request);
-    }
-
-    connect(reply, &QNetworkReply::finished, this, [this, reply, path, query, body, page, items, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QList<QJsonObject>> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (!result.ok()) {
-            callback(result);
-            return;
-        }
-        const auto object = parseObject(reply->readAll(), &result.error);
+    UrlQuery pageQuery = query;
+    pageQuery.add("page", std::to_string(page));
+    pageQuery.add("size", std::to_string(m_pageSize));
+    HttpRequest request = body ? makeRequest("POST", path, *body, pageQuery) : makeRequest(path, pageQuery);
+    send(std::move(request), [this, path, query, body, page, items, callback = std::move(callback)](const HttpResponse &response, const KomgaError &error) {
+        KomgaResult<std::vector<Json>> result;
+        result.error = error;
+        const auto object = result.ok() ? parseObject(response.body, &result.error) : std::nullopt;
         if (!object) {
             callback(result);
             return;
         }
 
-        const QJsonArray content = object->value(QLatin1String("content")).toArray();
-        for (const QJsonValue &value : content) {
-            items->append(value.toObject());
-        }
+        const Json &content = JsonValue::array(*object, "content");
+        items->insert(items->end(), content.begin(), content.end());
         // A page without "last" or without content ends the list, so a malformed answer
         // cannot loop forever.
-        const bool last = object->value(QLatin1String("last")).toBool(true) || content.isEmpty();
-        if (!last) {
+        if (!JsonValue::boolean(*object, "last", true) && !content.empty()) {
             fetchPage(path, query, body, page + 1, items, callback);
             return;
         }
-        result.value = *items;
+        result.value = std::move(*items);
         callback(result);
     });
 }
 
-void KomgaClient::fetchLibraries(std::function<void(const KomgaResult<QList<KomgaLibrary>> &)> callback)
+void KomgaClient::fetchLibraries(std::function<void(const KomgaResult<std::vector<KomgaLibrary>> &)> callback)
 {
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(QStringLiteral("/api/v1/libraries")));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QList<QJsonObject>> objects;
-        objects.error = errorFromReply(reply);
-        logFinished(reply, objects.error);
-        if (objects.ok()) {
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
-            if (!document.isArray()) {
-                objects.error = invalidResponse(i18n("expected a JSON array of libraries"));
-            } else {
-                const QJsonArray array = document.array();
-                for (const QJsonValue &value : array) {
-                    objects.value.append(value.toObject());
-                }
-            }
-        }
-        callback(convertItems<KomgaLibrary>(objects));
-    });
+    sendForArray<std::vector<KomgaLibrary>>(makeRequest("/api/v1/libraries"),
+                                            i18n("expected a JSON array of libraries"),
+                                            std::move(callback),
+                                            [](const Json &value, std::vector<KomgaLibrary> &libraries) {
+                                                if (const auto library = KomgaLibrary::fromJson(value)) {
+                                                    libraries.push_back(*library);
+                                                }
+                                            });
 }
 
-void KomgaClient::fetchSeries(const QString &libraryId, std::function<void(const KomgaResult<QList<KomgaSeries>> &)> callback)
+void KomgaClient::fetchSeries(const std::string &libraryId, std::function<void(const KomgaResult<std::vector<KomgaSeries>> &)> callback)
 {
-    QJsonObject body;
-    if (!libraryId.isEmpty()) {
-        body.insert(QLatin1String("condition"), isCondition(QStringLiteral("libraryId"), libraryId));
+    Json body = Json::object();
+    if (!libraryId.empty()) {
+        body["condition"] = isCondition("libraryId", libraryId);
     }
-    fetchAllPages(QStringLiteral("/api/v1/series/list"), QUrlQuery(), body, [this, callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
-        KomgaResult<QList<KomgaSeries>> result = convertItems<KomgaSeries>(pages);
-        result.value.removeIf([this](const KomgaSeries &series) {
-            return m_hiddenSeries.contains(series.id);
+    fetchAllPages("/api/v1/series/list", UrlQuery(), body, [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
+        KomgaResult<std::vector<KomgaSeries>> result = convertItems<KomgaSeries>(pages);
+        std::erase_if(result.value, [this](const KomgaSeries &series) {
+            return contains(m_hiddenSeries, series.id);
         });
         callback(result);
     });
 }
 
 template<typename T>
-void KomgaClient::fetchObject(const QString &path, std::function<void(const KomgaResult<T> &)> callback)
+void KomgaClient::fetchObject(const std::string &path, std::function<void(const KomgaResult<T> &)> callback)
 {
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(path));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<T> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                if (const auto item = T::fromJson(*object)) {
-                    result.value = *item;
-                } else {
-                    result.error = invalidResponse(i18n("object without id"));
-                }
-            }
+    sendForObject<T>(makeRequest(path), std::move(callback), [](const Json &object, KomgaResult<T> &result) {
+        if (const auto item = T::fromJson(object)) {
+            result.value = *item;
+        } else {
+            result.error = invalidResponse(i18n("object without id"));
         }
-        callback(result);
     });
 }
 
-void KomgaClient::fetchOneSeries(const QString &seriesId, std::function<void(const KomgaResult<KomgaSeries> &)> callback)
+void KomgaClient::fetchOneSeries(const std::string &seriesId, std::function<void(const KomgaResult<KomgaSeries> &)> callback)
 {
     if (fromSource<KomgaSeries>(seriesId, callback, [this, &seriesId](KomgaSeries *value) {
             const auto series = m_bookSource->series(seriesId);
             if (series) {
                 *value = *series;
             }
-            return series.has_value() && !m_hiddenSeries.contains(seriesId);
+            return series.has_value() && !contains(m_hiddenSeries, seriesId);
         })) {
         return;
     }
-    if (m_hiddenSeries.contains(seriesId)) {
-        QTimer::singleShot(0, this, [callback = std::move(callback)]() {
+    if (contains(m_hiddenSeries, seriesId)) {
+        m_lifetime.later([callback = std::move(callback)]() {
             KomgaResult<KomgaSeries> result;
             result.error = KomgaError{KomgaError::Kind::NotFound, 404, i18n("not found in Komga")};
             callback(result);
         });
         return;
     }
-    fetchObject<KomgaSeries>(QStringLiteral("/api/v1/series/") + QString::fromLatin1(QUrl::toPercentEncoding(seriesId)), std::move(callback));
+    fetchObject<KomgaSeries>("/api/v1/series/" + Text::percentEncoded(seriesId), std::move(callback));
 }
 
-void KomgaClient::fetchOneCollection(const QString &collectionId, std::function<void(const KomgaResult<KomgaCollection> &)> callback)
+void KomgaClient::fetchOneCollection(const std::string &collectionId, std::function<void(const KomgaResult<KomgaCollection> &)> callback)
 {
-    fetchObject<KomgaCollection>(QStringLiteral("/api/v1/collections/") + QString::fromLatin1(QUrl::toPercentEncoding(collectionId)), std::move(callback));
+    fetchObject<KomgaCollection>("/api/v1/collections/" + Text::percentEncoded(collectionId), std::move(callback));
 }
 
-void KomgaClient::fetchOneReadList(const QString &readListId, std::function<void(const KomgaResult<KomgaReadList> &)> callback)
+void KomgaClient::fetchOneReadList(const std::string &readListId, std::function<void(const KomgaResult<KomgaReadList> &)> callback)
 {
-    fetchObject<KomgaReadList>(QStringLiteral("/api/v1/readlists/") + QString::fromLatin1(QUrl::toPercentEncoding(readListId)), std::move(callback));
+    fetchObject<KomgaReadList>("/api/v1/readlists/" + Text::percentEncoded(readListId), std::move(callback));
 }
 
-void KomgaClient::countSeries(const QString &libraryId, std::function<void(const KomgaResult<int> &)> callback)
+void KomgaClient::countSeries(const std::string &libraryId, std::function<void(const KomgaResult<int> &)> callback)
 {
-    QJsonObject body;
-    if (!libraryId.isEmpty()) {
-        body.insert(QLatin1String("condition"), isCondition(QStringLiteral("libraryId"), libraryId));
+    Json body = Json::object();
+    if (!libraryId.empty()) {
+        body["condition"] = isCondition("libraryId", libraryId);
     }
-    QNetworkRequest request = makeRequest(QStringLiteral("/api/v1/series/list"), QStringLiteral("size=1"));
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    QNetworkReply *reply = m_networkAccessManager->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<int> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                result.value = object->value(QLatin1String("totalElements")).toInt();
-            }
-        }
-        callback(result);
+    UrlQuery query;
+    query.add("size", "1");
+    sendForObject<int>(makeRequest("POST", "/api/v1/series/list", body, query), std::move(callback), [](const Json &object, KomgaResult<int> &result) {
+        result.value = int(JsonValue::integer(object, "totalElements"));
     });
 }
 
-void KomgaClient::fetchSeriesBooks(const QString &seriesId, std::function<void(const KomgaResult<QList<KomgaBook>> &)> callback)
+void KomgaClient::fetchSeriesBooks(const std::string &seriesId, std::function<void(const KomgaResult<std::vector<KomgaBook>> &)> callback)
 {
-    if (fromSource<QList<KomgaBook>>(seriesId, callback, [this, &seriesId](QList<KomgaBook> *value) {
+    if (fromSource<std::vector<KomgaBook>>(seriesId, callback, [this, &seriesId](std::vector<KomgaBook> *value) {
             if (!m_bookSource->series(seriesId)) {
                 return false;
             }
-            if (!m_hiddenSeries.contains(seriesId)) {
+            if (!contains(m_hiddenSeries, seriesId)) {
                 *value = m_bookSource->seriesBooks(seriesId);
             }
             return true;
         })) {
         return;
     }
-    QUrlQuery query;
-    query.addQueryItem(QStringLiteral("sort"), QStringLiteral("metadata.numberSort,asc"));
-    const QJsonObject body{{QLatin1String("condition"), isCondition(QStringLiteral("seriesId"), seriesId)}};
-    fetchAllPages(QStringLiteral("/api/v1/books/list"), query, body, [this, callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
-        KomgaResult<QList<KomgaBook>> result = convertItems<KomgaBook>(pages);
-        result.value.removeIf([this](const KomgaBook &book) {
-            return m_hiddenSeries.contains(book.seriesId);
+    UrlQuery query;
+    query.add("sort", "metadata.numberSort,asc");
+    const Json body = Json::object({{"condition", isCondition("seriesId", seriesId)}});
+    fetchAllPages("/api/v1/books/list", query, body, [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
+        KomgaResult<std::vector<KomgaBook>> result = convertItems<KomgaBook>(pages);
+        std::erase_if(result.value, [this](const KomgaBook &book) {
+            return contains(m_hiddenSeries, book.seriesId);
         });
         callback(result);
     });
 }
 
-void KomgaClient::fetchCollections(const QString &libraryId, std::function<void(const KomgaResult<QList<KomgaCollection>> &)> callback)
+void KomgaClient::fetchCollections(const std::string &libraryId, std::function<void(const KomgaResult<std::vector<KomgaCollection>> &)> callback)
 {
-    QUrlQuery query;
-    if (!libraryId.isEmpty()) {
-        query.addQueryItem(QStringLiteral("library_id"), libraryId);
+    UrlQuery query;
+    if (!libraryId.empty()) {
+        query.add("library_id", libraryId);
     }
-    fetchAllPages(QStringLiteral("/api/v1/collections"), query, std::nullopt, [callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
+    fetchAllPages("/api/v1/collections", query, std::nullopt, [callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
         callback(convertItems<KomgaCollection>(pages));
     });
 }
 
-void KomgaClient::fetchCollectionSeries(const QString &collectionId,
-                                        const QString &libraryId,
-                                        std::function<void(const KomgaResult<QList<KomgaSeries>> &)> callback)
+void KomgaClient::fetchCollectionSeries(const std::string &collectionId,
+                                        const std::string &libraryId,
+                                        std::function<void(const KomgaResult<std::vector<KomgaSeries>> &)> callback)
 {
-    QUrlQuery query;
-    if (!libraryId.isEmpty()) {
-        query.addQueryItem(QStringLiteral("library_id"), libraryId);
+    UrlQuery query;
+    if (!libraryId.empty()) {
+        query.add("library_id", libraryId);
     }
-    const QString path = QStringLiteral("/api/v1/collections/") + QString::fromLatin1(QUrl::toPercentEncoding(collectionId)) + QStringLiteral("/series");
-    fetchAllPages(path, query, std::nullopt, [this, callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
-        KomgaResult<QList<KomgaSeries>> result = convertItems<KomgaSeries>(pages);
-        result.value.removeIf([this](const KomgaSeries &series) {
-            return m_hiddenSeries.contains(series.id);
+    const std::string path = "/api/v1/collections/" + Text::percentEncoded(collectionId) + "/series";
+    fetchAllPages(path, query, std::nullopt, [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
+        KomgaResult<std::vector<KomgaSeries>> result = convertItems<KomgaSeries>(pages);
+        std::erase_if(result.value, [this](const KomgaSeries &series) {
+            return contains(m_hiddenSeries, series.id);
         });
         callback(result);
     });
 }
 
-void KomgaClient::fetchReadLists(const QString &libraryId, std::function<void(const KomgaResult<QList<KomgaReadList>> &)> callback)
+void KomgaClient::fetchReadLists(const std::string &libraryId, std::function<void(const KomgaResult<std::vector<KomgaReadList>> &)> callback)
 {
-    QUrlQuery query;
-    if (!libraryId.isEmpty()) {
-        query.addQueryItem(QStringLiteral("library_id"), libraryId);
+    UrlQuery query;
+    if (!libraryId.empty()) {
+        query.add("library_id", libraryId);
     }
-    fetchAllPages(QStringLiteral("/api/v1/readlists"), query, std::nullopt, [callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
+    fetchAllPages("/api/v1/readlists", query, std::nullopt, [callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
         callback(convertItems<KomgaReadList>(pages));
     });
 }
 
-void KomgaClient::fetchReadListBooks(const QString &readListId, const QString &libraryId, std::function<void(const KomgaResult<QList<KomgaBook>> &)> callback)
+void KomgaClient::fetchReadListBooks(const std::string &readListId, const std::string &libraryId, std::function<void(const KomgaResult<std::vector<KomgaBook>> &)> callback)
 {
-    QUrlQuery query;
-    if (!libraryId.isEmpty()) {
-        query.addQueryItem(QStringLiteral("library_id"), libraryId);
+    UrlQuery query;
+    if (!libraryId.empty()) {
+        query.add("library_id", libraryId);
     }
-    const QString path = QStringLiteral("/api/v1/readlists/") + QString::fromLatin1(QUrl::toPercentEncoding(readListId)) + QStringLiteral("/books");
-    fetchAllPages(path, query, std::nullopt, [this, callback = std::move(callback)](const KomgaResult<QList<QJsonObject>> &pages) {
-        KomgaResult<QList<KomgaBook>> result = convertItems<KomgaBook>(pages);
-        result.value.removeIf([this](const KomgaBook &book) {
-            return m_hiddenSeries.contains(book.seriesId);
+    const std::string path = "/api/v1/readlists/" + Text::percentEncoded(readListId) + "/books";
+    fetchAllPages(path, query, std::nullopt, [this, callback = std::move(callback)](const KomgaResult<std::vector<Json>> &pages) {
+        KomgaResult<std::vector<KomgaBook>> result = convertItems<KomgaBook>(pages);
+        std::erase_if(result.value, [this](const KomgaBook &book) {
+            return contains(m_hiddenSeries, book.seriesId);
         });
         callback(result);
     });
 }
 
-void KomgaClient::fetchBytes(const QString &path, std::function<void(const KomgaResult<QByteArray> &)> callback)
+void KomgaClient::fetchBytes(const std::string &path, std::function<void(const KomgaResult<std::string> &)> callback)
 {
-    QNetworkRequest request = makeRequest(path);
-    request.setRawHeader("Accept", "image/*");
-    QNetworkReply *reply = m_networkAccessManager->get(request);
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QByteArray> result;
-        result.error = errorFromReply(reply);
+    HttpRequest request = makeRequest(path);
+    setHeader(request, "Accept", "image/*");
+    send(std::move(request), [callback = std::move(callback)](const HttpResponse &response, const KomgaError &error) {
+        KomgaResult<std::string> result;
+        result.error = error;
         if (result.ok()) {
-            result.value = reply->readAll();
+            result.value = response.body;
         }
         callback(result);
     });
 }
 
-void KomgaClient::fetchSeriesThumbnail(const QString &seriesId, std::function<void(const KomgaResult<QByteArray> &)> callback)
+void KomgaClient::fetchSeriesThumbnail(const std::string &seriesId, std::function<void(const KomgaResult<std::string> &)> callback)
 {
-    if (fromSource<QByteArray>(seriesId, callback, [this, &seriesId](QByteArray *value) {
+    if (fromSource<std::string>(seriesId, callback, [this, &seriesId](std::string *value) {
             *value = m_bookSource->cover(seriesId, true);
-            return !value->isEmpty();
+            return !value->empty();
         })) {
         return;
     }
-    fetchBytes(QStringLiteral("/api/v1/series/") + QString::fromLatin1(QUrl::toPercentEncoding(seriesId)) + QStringLiteral("/thumbnail"), std::move(callback));
+    fetchBytes("/api/v1/series/" + Text::percentEncoded(seriesId) + "/thumbnail", std::move(callback));
 }
 
-void KomgaClient::fetchBookThumbnail(const QString &bookId, std::function<void(const KomgaResult<QByteArray> &)> callback)
+void KomgaClient::fetchBookThumbnail(const std::string &bookId, std::function<void(const KomgaResult<std::string> &)> callback)
 {
-    if (fromSource<QByteArray>(bookId, callback, [this, &bookId](QByteArray *value) {
+    if (fromSource<std::string>(bookId, callback, [this, &bookId](std::string *value) {
             *value = m_bookSource->cover(bookId, false);
-            return !value->isEmpty();
+            return !value->empty();
         })) {
         return;
     }
-    fetchBytes(bookPath(bookId, QStringLiteral("/thumbnail")), std::move(callback));
+    fetchBytes(bookPath(bookId, "/thumbnail"), std::move(callback));
 }
 
-void KomgaClient::downloadBookFile(const QString &bookId, const QString &destinationPath, std::function<void(const KomgaError &)> callback)
+void KomgaClient::downloadBookFile(const std::string &bookId, const std::string &destinationPath, std::function<void(const KomgaError &)> callback)
 {
     // A shelf book is copied from its folder (SPEC-SHELF.md §6).
     if (m_bookSource && m_bookSource->handles(bookId)) {
-        const QString source = m_bookSource->filePath(bookId);
-        QTimer::singleShot(0, this, [source, destinationPath, callback = std::move(callback)]() {
-            QFile::remove(destinationPath);
-            if (source.isEmpty() || !QFile::copy(source, destinationPath)) {
+        const std::string source = m_bookSource->filePath(bookId);
+        m_lifetime.later([source, destinationPath, callback = std::move(callback)]() {
+            Files::remove(destinationPath);
+            if (source.empty() || !Files::copy(source, destinationPath)) {
                 callback(KomgaError{KomgaError::Kind::File, 0, i18n("cannot read %1", source)});
                 return;
             }
@@ -594,187 +556,110 @@ void KomgaClient::downloadBookFile(const QString &bookId, const QString &destina
         });
         return;
     }
-    auto file = std::make_shared<QSaveFile>(destinationPath);
-    if (!file->open(QIODevice::WriteOnly)) {
-        callback(KomgaError{KomgaError::Kind::File, 0, i18n("cannot write %1: %2", destinationPath, file->errorString())});
-        return;
-    }
-
-    QNetworkRequest request = makeRequest(bookPath(bookId, QStringLiteral("/file")));
-    request.setRawHeader("Accept", "*/*");
-    QNetworkReply *reply = m_networkAccessManager->get(request);
-
-    connect(reply, &QNetworkReply::readyRead, this, [reply, file]() {
-        // Error bodies are not written; the final status decides what is kept.
-        if (httpStatus(reply) >= 300) {
-            return;
-        }
-        const QByteArray chunk = reply->readAll();
-        if (file->write(chunk) != chunk.size()) {
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [reply, file, destinationPath, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaError error = errorFromReply(reply);
+    // Under another name until it is complete.
+    const std::string partialPath = destinationPath + ".download";
+    Files::remove(partialPath);
+    HttpRequest request = makeRequest(bookPath(bookId, "/file"));
+    setHeader(request, "Accept", "*/*");
+    request.outputPath = partialPath;
+    send(std::move(request), [partialPath, destinationPath, callback = std::move(callback)](const HttpResponse &, const KomgaError &received) {
+        KomgaError error = received;
         if (!error.isError()) {
-            const QByteArray rest = reply->readAll();
-            if (file->write(rest) != rest.size() || !file->commit()) {
-                error = KomgaError{KomgaError::Kind::File, 0, i18n("cannot write %1: %2", destinationPath, file->errorString())};
+            if (!Files::flush(partialPath) || !Files::remove(destinationPath) || !Files::rename(partialPath, destinationPath)) {
+                error = KomgaError{KomgaError::Kind::File, 0, i18n("cannot write %1: %2", destinationPath, Files::lastError())};
             }
-        } else if (file->error() != QFileDevice::NoError) {
-            error = KomgaError{KomgaError::Kind::File, 0, i18n("cannot write %1: %2", destinationPath, file->errorString())};
         }
         if (error.isError()) {
-            file->cancelWriting();
+            Files::remove(partialPath);
         }
-        logFinished(reply, error);
         callback(error);
     });
 }
 
 namespace
 {
-std::optional<KomgaApiKey> apiKeyFromJson(const QJsonObject &object)
+std::optional<KomgaApiKey> apiKeyFromJson(const Json &object)
 {
     KomgaApiKey key;
-    key.id = object.value(QLatin1String("id")).toString();
-    key.comment = object.value(QLatin1String("comment")).toString();
-    key.key = object.value(QLatin1String("key")).toString();
-    if (key.id.isEmpty()) {
+    key.id = JsonValue::text(object, "id");
+    key.comment = JsonValue::text(object, "comment");
+    key.key = JsonValue::text(object, "key");
+    if (key.id.empty()) {
         return std::nullopt;
     }
     return key;
 }
 }
 
-void KomgaClient::fetchGenres(std::function<void(const KomgaResult<QStringList> &)> callback)
+void KomgaClient::fetchGenres(std::function<void(const KomgaResult<StringList> &)> callback)
 {
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(QStringLiteral("/api/v1/genres")));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QStringList> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
-            if (!document.isArray()) {
-                result.error = invalidResponse(i18n("expected a JSON array of genres"));
-            } else {
-                const QJsonArray array = document.array();
-                for (const QJsonValue &value : array) {
-                    result.value.append(value.toString());
-                }
-            }
+    sendForArray<StringList>(makeRequest("/api/v1/genres"), i18n("expected a JSON array of genres"), std::move(callback), [](const Json &value, StringList &genres) {
+        genres.push_back(JsonValue::asText(value));
+    });
+}
+
+void KomgaClient::createApiKey(const std::string &comment, std::function<void(const KomgaResult<KomgaApiKey> &)> callback)
+{
+    const Json body = Json::object({{"comment", comment}});
+    sendForObject<KomgaApiKey>(makeRequest("POST", "/api/v2/users/me/api-keys", body), std::move(callback), [](const Json &object, KomgaResult<KomgaApiKey> &result) {
+        const auto key = apiKeyFromJson(object);
+        if (key && !key->key.empty()) {
+            result.value = *key;
+        } else {
+            result.error = invalidResponse(i18n("API key without id or value"));
         }
-        callback(result);
     });
 }
 
-void KomgaClient::createApiKey(const QString &comment, std::function<void(const KomgaResult<KomgaApiKey> &)> callback)
+void KomgaClient::fetchApiKeys(std::function<void(const KomgaResult<std::vector<KomgaApiKey>> &)> callback)
 {
-    QNetworkRequest request = makeRequest(QStringLiteral("/api/v2/users/me/api-keys"));
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    const QJsonObject body{{QLatin1String("comment"), comment}};
-    QNetworkReply *reply = m_networkAccessManager->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<KomgaApiKey> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            if (const auto object = parseObject(reply->readAll(), &result.error)) {
-                const auto key = apiKeyFromJson(*object);
-                if (key && !key->key.isEmpty()) {
-                    result.value = *key;
-                } else {
-                    result.error = invalidResponse(i18n("API key without id or value"));
-                }
-            }
-        }
-        callback(result);
-    });
+    sendForArray<std::vector<KomgaApiKey>>(makeRequest("/api/v2/users/me/api-keys"),
+                                           i18n("expected a JSON array of API keys"),
+                                           std::move(callback),
+                                           [](const Json &value, std::vector<KomgaApiKey> &keys) {
+                                               if (const auto key = apiKeyFromJson(value)) {
+                                                   keys.push_back(*key);
+                                               }
+                                           });
 }
 
-void KomgaClient::fetchApiKeys(std::function<void(const KomgaResult<QList<KomgaApiKey>> &)> callback)
+void KomgaClient::deleteApiKey(const std::string &keyId, std::function<void(const KomgaError &)> callback)
 {
-    QNetworkReply *reply = m_networkAccessManager->get(makeRequest(QStringLiteral("/api/v2/users/me/api-keys")));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        KomgaResult<QList<KomgaApiKey>> result;
-        result.error = errorFromReply(reply);
-        logFinished(reply, result.error);
-        if (result.ok()) {
-            const QJsonDocument document = QJsonDocument::fromJson(reply->readAll());
-            if (!document.isArray()) {
-                result.error = invalidResponse(i18n("expected a JSON array of API keys"));
-            } else {
-                const QJsonArray array = document.array();
-                for (const QJsonValue &value : array) {
-                    if (const auto key = apiKeyFromJson(value.toObject())) {
-                        result.value.append(*key);
-                    }
-                }
-            }
-        }
-        callback(result);
-    });
+    HttpRequest request = makeRequest("/api/v2/users/me/api-keys/" + Text::percentEncoded(keyId));
+    request.method = "DELETE";
+    sendForError(std::move(request), std::move(callback));
 }
 
-void KomgaClient::deleteApiKey(const QString &keyId, std::function<void(const KomgaError &)> callback)
+void KomgaClient::deleteSyncPoints(const std::string &keyId, std::function<void(const KomgaError &)> callback)
 {
-    const QString path = QStringLiteral("/api/v2/users/me/api-keys/") + QString::fromLatin1(QUrl::toPercentEncoding(keyId));
-    QNetworkReply *reply = m_networkAccessManager->deleteResource(makeRequest(path));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        const KomgaError error = errorFromReply(reply);
-        logFinished(reply, error);
-        callback(error);
-    });
+    UrlQuery query;
+    query.add("key_id", keyId);
+    HttpRequest request = makeRequest("/api/v1/syncpoints/me", query);
+    request.method = "DELETE";
+    sendForError(std::move(request), std::move(callback));
 }
 
-void KomgaClient::deleteSyncPoints(const QString &keyId, std::function<void(const KomgaError &)> callback)
-{
-    QUrlQuery query;
-    query.addQueryItem(QStringLiteral("key_id"), keyId);
-    QNetworkReply *reply = m_networkAccessManager->deleteResource(makeRequest(QStringLiteral("/api/v1/syncpoints/me"), query.toString(QUrl::FullyEncoded)));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        const KomgaError error = errorFromReply(reply);
-        logFinished(reply, error);
-        callback(error);
-    });
-}
-
-void KomgaClient::updateReadProgress(const QString &bookId,
+void KomgaClient::updateReadProgress(const std::string &bookId,
                                      std::optional<int> page,
                                      std::optional<bool> completed,
                                      std::function<void(const KomgaError &)> callback)
 {
     // Shelf books have no server to send progress to (SPEC-SHELF.md §6).
     if (m_bookSource && m_bookSource->handles(bookId)) {
-        QTimer::singleShot(0, this, [callback = std::move(callback)]() {
+        m_lifetime.later([callback = std::move(callback)]() {
             callback(KomgaError{});
         });
         return;
     }
-    QJsonObject body;
+    Json body = Json::object();
     if (page) {
-        body.insert(QLatin1String("page"), *page);
+        body["page"] = *page;
     }
     if (completed) {
-        body.insert(QLatin1String("completed"), *completed);
+        body["completed"] = *completed;
     }
 
-    QNetworkRequest request = makeRequest(bookPath(bookId, QStringLiteral("/read-progress")));
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    QNetworkReply *reply = m_networkAccessManager->sendCustomRequest(request, "PATCH", QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [reply, callback = std::move(callback)]() {
-        reply->deleteLater();
-        const KomgaError error = errorFromReply(reply);
-        logFinished(reply, error);
-        callback(error);
-    });
+    sendForError(makeRequest("PATCH", bookPath(bookId, "/read-progress"), body), std::move(callback));
 }
 
 } // namespace Kobold

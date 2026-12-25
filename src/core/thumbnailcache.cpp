@@ -1,67 +1,56 @@
 // SPDX-License-Identifier: MIT
 
 #include "thumbnailcache.h"
-#include "komgaclient.h"
+#include "base/datetime.h"
+#include "base/files.h"
+#include "base/url.h"
 
-#include <QDateTime>
-#include <QDir>
-#include <QDirIterator>
-#include <QFile>
-#include <QFileInfo>
-#include <QSaveFile>
-#include <QStandardPaths>
-#include <QUrl>
+#include <string>
+#include "komgaclient.h"
 
 namespace Kobold
 {
 
-ThumbnailCache::ThumbnailCache(KomgaClient *client, const QString &directory, QObject *parent)
-    : QObject(parent)
-    , m_client(client)
-    , m_directory(directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QLatin1String("/kobold/thumbnails")
+ThumbnailCache::ThumbnailCache(KomgaClient *client, const std::string &directory)
+    : m_client(client)
+    , m_directory(directory.empty() ? Files::cacheFolder() + "/kobold/thumbnails"
                                       : directory)
 {
 }
 
-QString ThumbnailCache::directory() const
+std::string ThumbnailCache::directory() const
 {
     return m_directory;
 }
 
-QString ThumbnailCache::filePath(Kind kind, const QString &id) const
+std::string ThumbnailCache::filePath(Kind kind, const std::string &id) const
 {
-    const QString safeId = QString::fromLatin1(QUrl::toPercentEncoding(id));
-    return m_directory + QLatin1Char('/') + (kind == Kind::Series ? QLatin1String("series-") : QLatin1String("book-")) + safeId;
+    const std::string safeId = Text::percentEncoded(id);
+    return m_directory + '/' + (kind == Kind::Series ? "series-" : "book-") + safeId;
 }
 
-void ThumbnailCache::forget(Kind kind, const QString &id)
+void ThumbnailCache::forget(Kind kind, const std::string &id)
 {
-    QFile::remove(filePath(kind, id));
+    Files::remove(filePath(kind, id));
 }
 
-void ThumbnailCache::thumbnail(Kind kind, const QString &id, std::function<void(const QByteArray &)> done)
+void ThumbnailCache::thumbnail(Kind kind, const std::string &id, std::function<void(const std::string &)> done)
 {
-    const QString path = filePath(kind, id);
-    const QFileInfo info(path);
-    if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < std::chrono::duration_cast<std::chrono::seconds>(MaxAge).count()) {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly)) {
-            done(file.readAll());
+    const std::string path = filePath(kind, id);
+    if (Files::modified(path).secondsTo(DateTime::now()) < std::chrono::duration_cast<std::chrono::seconds>(MaxAge).count()) {
+        if (const auto content = Files::read(path)) {
+            done(*content);
             return;
         }
     }
 
-    const auto store = [this, path, done](const KomgaResult<QByteArray> &result) {
-        if (!result.ok() || result.value.isEmpty()) {
+    const auto store = [directory = m_directory, path, done](const KomgaResult<std::string> &result) {
+        if (!result.ok() || result.value.empty()) {
             done({});
             return;
         }
-        QDir().mkpath(m_directory);
-        QSaveFile file(path);
-        if (file.open(QIODevice::WriteOnly)) {
-            file.write(result.value);
-            file.commit();
-        }
+        Files::createFolders(directory);
+        Files::writeAtomically(path, result.value);
         done(result.value);
     };
     if (kind == Kind::Series) {
@@ -71,19 +60,18 @@ void ThumbnailCache::thumbnail(Kind kind, const QString &id, std::function<void(
     }
 }
 
-qint64 ThumbnailCache::sizeBytes() const
+std::int64_t ThumbnailCache::sizeBytes() const
 {
-    qint64 total = 0;
-    QDirIterator it(m_directory, QDir::Files);
-    while (it.hasNext()) {
-        total += it.nextFileInfo().size();
+    std::int64_t total = 0;
+    for (const std::string &name : Files::entries(m_directory)) {
+        total += Files::size(Files::joined(m_directory, name));
     }
     return total;
 }
 
 void ThumbnailCache::clear()
 {
-    QDir(m_directory).removeRecursively();
+    Files::removeAll(m_directory);
 }
 
 } // namespace Kobold

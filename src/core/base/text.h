@@ -33,6 +33,9 @@ bool containsIgnoringCase(std::string_view text, std::string_view part);
 bool endsWithIgnoringCase(std::string_view text, std::string_view end);
 // In the order of the user's language.
 int compareInLocale(const std::string &a, const std::string &b);
+// The same, with the numbers in the order of their values: "Tome 2" before "Tome 10"; ignores
+// case.
+int compareNaturally(std::string_view a, std::string_view b);
 // Compatibility decomposition (NFKD): "é" becomes "e" and a combining accent.
 std::string decomposed(std::string_view text);
 

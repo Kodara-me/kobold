@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 
 #include "deviceidentity.h"
+#include "base/files.h"
+#include "base/i18n.h"
+#include "base/text.h"
 
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QFile>
+#include <string>
 
 #include <array>
 
@@ -16,47 +16,47 @@ namespace
 {
 // Product ids from pgaskin/koboutils (kobo/device.go); profiles from KCC (image.py).
 const std::array<KoboModel, 15> Models{{
-    {373, QStringLiteral("Aura ONE"), QStringLiteral("KoAO")},
-    {381, QStringLiteral("Aura ONE Limited Edition"), QStringLiteral("KoAO")},
-    {376, QStringLiteral("Clara HD"), QStringLiteral("KoC")},
-    {377, QStringLiteral("Forma"), QStringLiteral("KoF")},
-    {380, QStringLiteral("Forma 32GB"), QStringLiteral("KoF")},
-    {382, QStringLiteral("Nia"), QStringLiteral("KoN")},
-    {383, QStringLiteral("Sage"), QStringLiteral("KoS")},
-    {384, QStringLiteral("Libra H2O"), QStringLiteral("KoL")},
-    {386, QStringLiteral("Clara 2E"), QStringLiteral("KoC")},
-    {387, QStringLiteral("Elipsa"), QStringLiteral("KoE")},
-    {388, QStringLiteral("Libra 2"), QStringLiteral("KoL")},
-    {389, QStringLiteral("Elipsa 2E"), QStringLiteral("KoE")},
-    {390, QStringLiteral("Libra Colour"), QStringLiteral("KoLC")},
-    {391, QStringLiteral("Clara BW"), QStringLiteral("KoC")},
-    {393, QStringLiteral("Clara Colour"), QStringLiteral("KoCC")},
+    {373, "Aura ONE", "KoAO"},
+    {381, "Aura ONE Limited Edition", "KoAO"},
+    {376, "Clara HD", "KoC"},
+    {377, "Forma", "KoF"},
+    {380, "Forma 32GB", "KoF"},
+    {382, "Nia", "KoN"},
+    {383, "Sage", "KoS"},
+    {384, "Libra H2O", "KoL"},
+    {386, "Clara 2E", "KoC"},
+    {387, "Elipsa", "KoE"},
+    {388, "Libra 2", "KoL"},
+    {389, "Elipsa 2E", "KoE"},
+    {390, "Libra Colour", "KoLC"},
+    {391, "Clara BW", "KoC"},
+    {393, "Clara Colour", "KoCC"},
 }};
 }
 
-DeviceIdentity DeviceIdentity::read(const QString &deviceRoot)
+DeviceIdentity DeviceIdentity::read(const std::string &deviceRoot)
 {
-    QFile file(QDir(deviceRoot).filePath(QStringLiteral(".kobo/version")));
-    if (!file.open(QIODevice::ReadOnly)) {
+    const std::string path = Files::joined(deviceRoot, ".kobo/version");
+    const auto content = Files::read(path);
+    if (!content) {
         DeviceIdentity identity;
-        identity.errorString = i18n("cannot read %1", file.fileName());
+        identity.errorString = i18n("cannot read %1", path);
         return identity;
     }
-    return parse(QString::fromLatin1(file.readLine()));
+    return parse(content->substr(0, content->find('\n')));
 }
 
-DeviceIdentity DeviceIdentity::parse(const QString &versionLine)
+DeviceIdentity DeviceIdentity::parse(const std::string &versionLine)
 {
     DeviceIdentity identity;
-    const QStringList fields = versionLine.trimmed().split(QLatin1Char(','));
-    if (fields.size() < 6 || fields.first().trimmed().isEmpty()) {
+    const StringList fields = Text::split(Text::trimmed(versionLine), ',');
+    if (fields.size() < 6 || Text::trimmed(fields.front()).empty()) {
         identity.errorString = i18n("unexpected .kobo/version content");
         return identity;
     }
-    identity.serial = fields.first().trimmed();
-    bool ok = false;
-    const int productId = fields.at(5).trimmed().right(3).toInt(&ok);
-    identity.productId = ok ? productId : 0;
+    identity.serial = Text::trimmed(fields.front());
+    const std::string product = Text::trimmed(fields.at(5));
+    identity.productId = int(Text::toInteger(product.substr(product.size() - std::min<std::size_t>(product.size(), 3))).value_or(0));
     identity.ok = true;
     return identity;
 }
@@ -71,46 +71,46 @@ std::optional<KoboModel> koboModel(int productId)
     return std::nullopt;
 }
 
-const QStringList &kccKoboProfiles()
+const StringList &kccKoboProfiles()
 {
-    static const QStringList profiles{
-        QStringLiteral("KoMT"),
-        QStringLiteral("KoG"),
-        QStringLiteral("KoGHD"),
-        QStringLiteral("KoA"),
-        QStringLiteral("KoAHD"),
-        QStringLiteral("KoAH2O"),
-        QStringLiteral("KoAO"),
-        QStringLiteral("KoN"),
-        QStringLiteral("KoC"),
-        QStringLiteral("KoCC"),
-        QStringLiteral("KoL"),
-        QStringLiteral("KoLC"),
-        QStringLiteral("KoF"),
-        QStringLiteral("KoS"),
-        QStringLiteral("KoE"),
+    static const StringList profiles{
+        "KoMT",
+        "KoG",
+        "KoGHD",
+        "KoA",
+        "KoAHD",
+        "KoAH2O",
+        "KoAO",
+        "KoN",
+        "KoC",
+        "KoCC",
+        "KoL",
+        "KoLC",
+        "KoF",
+        "KoS",
+        "KoE",
     };
     return profiles;
 }
 
-bool isColorComicProfile(const QString &profile)
+bool isColorComicProfile(const std::string &profile)
 {
-    return profile == QLatin1String("KoCC") || profile == QLatin1String("KoLC");
+    return profile == "KoCC" || profile == "KoLC";
 }
 
-QString comicConversionKey(const QString &profile)
+std::string comicConversionKey(const std::string &profile)
 {
-    return isColorComicProfile(profile) ? profile + QStringLiteral("+color") : profile;
+    return isColorComicProfile(profile) ? profile + "+color" : profile;
 }
 
-ComicProfileChoice chooseComicProfile(const DeviceIdentity &identity, const QString &override)
+ComicProfileChoice chooseComicProfile(const DeviceIdentity &identity, const std::string &override)
 {
-    if (!override.isEmpty()) {
-        return {override, QStringLiteral("override")};
+    if (!override.empty()) {
+        return {override, "override"};
     }
     if (identity.ok) {
         if (const auto model = koboModel(identity.productId)) {
-            return {model->kccProfile, QStringLiteral("model")};
+            return {model->kccProfile, "model"};
         }
     }
     return {};
