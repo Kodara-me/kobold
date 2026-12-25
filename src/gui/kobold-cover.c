@@ -15,6 +15,7 @@ struct _KoboldCover
   char *address;
   char *stamp;
   GCancellable *cancellable;
+  gboolean early; /* Asked before Komga could answer. */
 };
 
 G_DEFINE_FINAL_TYPE (KoboldCover, kobold_cover, ADW_TYPE_BIN)
@@ -41,13 +42,26 @@ show_texture (KoboldCover *self, GdkPaintable *texture)
   gtk_stack_set_visible_child_name (GTK_STACK (self->stack), texture != NULL ? "picture" : "missing");
 }
 
+static gboolean
+komga_ready (KoboldCover *self)
+{
+  return g_str_equal (kobold_item_text (kobold_app_get_state (self->app, KOBOLD_TOPIC_KOMGA), "state"), "ready");
+}
+
+static void load (KoboldCover *self);
+
 static void
 loaded (gpointer owner, GBytes *pixels, int width, int height)
 {
   KoboldCover *self = owner;
   g_clear_object (&self->cancellable);
   if (pixels == NULL)
-    return;
+    {
+      /* Komga became ready while the empty answer was on its way. */
+      if (self->early && komga_ready (self))
+        load (self);
+      return;
+    }
   GdkTexture *texture = gdk_memory_texture_new (width, height, GDK_MEMORY_R8G8B8, pixels, (gsize) width * 3);
   GHashTable *kept = kept_covers ();
   if (g_hash_table_size (kept) >= MAX_KEPT)
@@ -67,6 +81,7 @@ load (KoboldCover *self)
   show_texture (self, kept);
   if (kept != NULL || *self->address == '\0')
     return;
+  self->early = !komga_ready (self);
   self->cancellable = g_cancellable_new ();
   kobold_app_load_cover (self->app, self->address, self->height * gtk_widget_get_scale_factor (GTK_WIDGET (self)), self->cancellable, self, loaded);
 }
@@ -95,7 +110,7 @@ update_komga (gpointer data)
 {
   KoboldCover *self = data;
   gboolean missing = self->cancellable == NULL && *self->address != '\0' && gtk_picture_get_paintable (GTK_PICTURE (self->picture)) == NULL;
-  if (missing && g_str_equal (kobold_item_text (kobold_app_get_state (self->app, KOBOLD_TOPIC_KOMGA), "state"), "ready"))
+  if (missing && komga_ready (self))
     load (self);
 }
 
