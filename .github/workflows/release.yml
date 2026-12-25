@@ -27,7 +27,10 @@ jobs:
         # SPEC-INSTALL.md §3 without the AUR: makepkg runs with --nodeps, so kepubify (an AUR
         # runtime dependency) is not needed to build; its tests are skipped.
         run: |
-          pacman -Syu --noconfirm --needed \
+          # The container leaves out the sources of most locales: glibc brings them back.
+          sed -i '/^NoExtract/d' /etc/pacman.conf
+          pacman -Syu --noconfirm glibc
+          pacman -S --noconfirm --needed \
             git cmake ninja gettext pacman-contrib github-cli boost nlohmann-json curl sqlite libarchive libxml2 poppler \
             libpng libjpeg-turbo libwebp glib2-devel libsecret gtk4 libadwaita udisks2 \
             xorg-server-xvfb dbus python python-dbus python-gobject

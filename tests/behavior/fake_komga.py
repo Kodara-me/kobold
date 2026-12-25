@@ -19,7 +19,8 @@ def archive(entries):
     with zipfile.ZipFile(data, "w") as file:
         for name, content in entries:
             info = zipfile.ZipInfo(name, DATE)
-            info.compress_type = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
+            # Not compressed: the size would depend on the zlib of the machine.
+            info.compress_type = zipfile.ZIP_STORED
             file.writestr(info, content)
     return data.getvalue()
 

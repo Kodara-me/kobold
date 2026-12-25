@@ -24,7 +24,7 @@ manifest:
    "komgaBookId": "0VERNE001",
    "komgaFileHash": "hash-0VERNE001",
    "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
-   "komgaSizeBytes": 1027,
+   "komgaSizeBytes": 1366,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Jules Verne - Le Château des Carpathes.kepub.epub",
    "series": "Jules Verne",

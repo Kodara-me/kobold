@@ -76,7 +76,10 @@ jobs:
     steps:
       - name: Install dependencies
         run: |
-          pacman -Syu --noconfirm --needed \
+          # The container leaves out the sources of most locales: glibc brings them back.
+          sed -i '/^NoExtract/d' /etc/pacman.conf
+          pacman -Syu --noconfirm glibc
+          pacman -S --noconfirm --needed \
             git cmake ninja gettext boost nlohmann-json curl sqlite libarchive libxml2 poppler \
             libpng libjpeg-turbo libwebp glib2-devel libsecret gtk4 libadwaita udisks2 \
             xorg-server-xvfb dbus python python-dbus python-gobject

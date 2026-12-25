@@ -106,7 +106,7 @@ manifest:
    "komgaBookId": "0NARUTO01",
    "komgaFileHash": "hash-0NARUTO01",
    "komgaFileLastModified": "2026-09-01T10:00:00.000Z",
-   "komgaSizeBytes": 355,
+   "komgaSizeBytes": 362,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Masashi Kishimoto - Naruto 1.kepub.epub",
    "readingDirection": "rtl",

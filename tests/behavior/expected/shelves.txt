@@ -206,7 +206,7 @@ edits.json:
 {
     "books": [
         {
-            "fingerprint": "983-22bd570b2625955c185af859068f450b285f5bae",
+            "fingerprint": "1283-cb80eb7cc8874dc1cddb3c03eb51bbf1905d9a21",
             "manual": {
                 "ageRating": 12,
                 "genres": [
@@ -312,9 +312,9 @@ manifest:
  "books": [
   {
    "komgaBookId": "shelf:1:<Jane Doe - Alone.epub>",
-   "komgaFileHash": "983-22bd570b2625955c185af859068f450b285f5bae-704d5e27",
+   "komgaFileHash": "1283-cb80eb7cc8874dc1cddb3c03eb51bbf1905d9a21-704d5e27",
    "komgaFileLastModified": "NOW",
-   "komgaSizeBytes": 983,
+   "komgaSizeBytes": 1283,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Jane Doe - Uzumaki.kepub.epub",
    "series": "Uzumaki",
@@ -325,9 +325,9 @@ manifest:
   {
    "conversionProfile": "KoC",
    "komgaBookId": "shelf:1:<Naruto/Naruto v03.cbz>",
-   "komgaFileHash": "111-11cc16fd1399ae93e4dfecdebebcc8aaf8a56ebd-c6f06e65",
+   "komgaFileHash": "109-4887c626a417b0bdb2d9ac167d043817def01611-c6f06e65",
    "komgaFileLastModified": "NOW",
-   "komgaSizeBytes": 111,
+   "komgaSizeBytes": 109,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Naruto - Naruto v03.kepub.epub",
    "readingDirection": "rtl",
@@ -371,9 +371,9 @@ manifest:
  "books": [
   {
    "komgaBookId": "shelf:1:<Jane Doe - Alone.epub>",
-   "komgaFileHash": "983-22bd570b2625955c185af859068f450b285f5bae-704d5e27",
+   "komgaFileHash": "1283-cb80eb7cc8874dc1cddb3c03eb51bbf1905d9a21-704d5e27",
    "komgaFileLastModified": "NOW",
-   "komgaSizeBytes": 983,
+   "komgaSizeBytes": 1283,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Jane Doe - Uzumaki.kepub.epub",
    "series": "Uzumaki",
@@ -384,9 +384,9 @@ manifest:
   {
    "conversionProfile": "KoC",
    "komgaBookId": "shelf:1:<Naruto/Naruto v03.cbz>",
-   "komgaFileHash": "111-11cc16fd1399ae93e4dfecdebebcc8aaf8a56ebd-c6f06e65",
+   "komgaFileHash": "109-4887c626a417b0bdb2d9ac167d043817def01611-c6f06e65",
    "komgaFileLastModified": "NOW",
-   "komgaSizeBytes": 111,
+   "komgaSizeBytes": 109,
    "outputSizeBytes": "the size of the file",
    "path": "kobold/Naruto - Naruto v03.kepub.epub",
    "readingDirection": "rtl",

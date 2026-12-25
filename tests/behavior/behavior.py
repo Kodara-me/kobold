@@ -16,6 +16,7 @@ import difflib
 import hashlib
 import io
 import json
+import locale
 import os
 import pathlib
 import pty
@@ -312,6 +313,17 @@ def describe(path):
     return f"archive{stored}: " + ", ".join(entries)
 
 
+def has_french():
+    """The French scenarios need the French locale, which a small installation may not have."""
+    try:
+        locale.setlocale(locale.LC_ALL, "fr_CA.UTF-8")
+        return locale.localeconv()["decimal_point"] == ","
+    except locale.Error:
+        return False
+    finally:
+        locale.setlocale(locale.LC_ALL, "C")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("kobold")
@@ -332,6 +344,9 @@ def main():
 
     failed = 0
     names = [name for name in scenarios.ALL if options.only in (None, name)]
+    if not has_french():
+        print("skipped, without the locale fr_CA.UTF-8:", *[name for name in names if name.endswith("_fr")])
+        names = [name for name in names if not name.endswith("_fr")]
     with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
         for name, actual in zip(names, pool.map(play, names)):
             expected = HERE / "expected" / f"{name}.txt"
