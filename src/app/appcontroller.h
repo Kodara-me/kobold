@@ -3,6 +3,14 @@
 #pragma once
 
 #include "kobobookscontroller.h"
+#include "base/eventloop.h"
+#include "base/i18n.h"
+#include "base/text.h"
+
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 #include "kobomounter.h"
 #include "kobosyncrunner.h"
 #include "parentallock.h"
@@ -13,246 +21,117 @@
 #include "syncexecutor.h"
 #include "komgaclient.h"
 #include "selectionresolver.h"
-#include "variantlistmodel.h"
-
-#include <QHash>
-#include <QObject>
-#include <QSet>
-#include <QStringList>
-#include <qqmlregistration.h>
+#include "rowlist.h"
 
 #include <memory>
-
-class QNetworkAccessManager;
-class QTimer;
-class QQmlEngine;
-class QJSEngine;
 
 namespace Kobold
 {
 
 class ApiKeyStore;
+class HttpClient;
 class Runner;
 class SelectionStore;
 class SyncRunner;
 class Settings;
 class ThumbnailCache;
 
-// State and actions of the application, exposed to QML (SPEC-APP.md §3). Every rule comes
+// State and actions of the application (SPEC-APP.md §3), on the event loop's thread. Every rule comes
 // from the core and services libraries; this class only adapts them to list models.
-class AppController : public QObject
+class AppController
 {
-    Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
-
-    // "connecting", "noKey", "error" or "ready".
-    Q_PROPERTY(QString komgaState READ komgaState NOTIFY komgaChanged)
-    Q_PROPERTY(QString komgaMessage READ komgaMessage NOTIFY komgaChanged)
-    Q_PROPERTY(QString komgaUrl READ komgaUrl NOTIFY komgaChanged)
-    Q_PROPERTY(QString userEmail READ userEmail NOTIFY komgaChanged)
-
-    Q_PROPERTY(Kobold::VariantListModel *kobos READ kobos CONSTANT)
-    // The Manage Books window of one Kobo (SPEC-KOBO-BOOKS.md §6).
-    Q_PROPERTY(Kobold::KoboBooksController *koboBooks READ koboBooks CONSTANT)
-    // The metadata editors of shelf books and series (SPEC-SHELF.md §4.3, §4.4).
-    Q_PROPERTY(Kobold::ShelfEditController *shelfEditor READ shelfEditor CONSTANT)
-    // Appended to cover addresses: changes when a shelf cover was edited.
-    Q_PROPERTY(QString coverStamp READ coverStamp NOTIFY coverStampChanged)
-    Q_PROPERTY(QString currentKobo READ currentKobo WRITE setCurrentKobo NOTIFY currentKoboChanged)
-    Q_PROPERTY(QString currentKoboName READ currentKoboName NOTIFY currentKoboChanged)
-    Q_PROPERTY(bool currentKoboConnected READ currentKoboConnected NOTIFY currentKoboChanged)
-    // Komga Kobo sync of the current Kobo (SPEC-KOBO-SYNC.md §8): the problem found when it was
-    // connected, and its fix ("reinstall" or "changeKey").
-    Q_PROPERTY(bool currentKoboSyncInstalled READ currentKoboSyncInstalled NOTIFY koboSyncChanged)
-    Q_PROPERTY(QString currentKoboSyncMessage READ currentKoboSyncMessage NOTIFY koboSyncChanged)
-    Q_PROPERTY(QString currentKoboSyncFix READ currentKoboSyncFix NOTIFY koboSyncChanged)
-    Q_PROPERTY(bool koboSyncBusy READ koboSyncBusy NOTIFY koboSyncChanged)
-    // Outcome of the last Komga sync action, for the settings page.
-    Q_PROPERTY(QString koboSyncResult READ koboSyncResult NOTIFY koboSyncChanged)
-    Q_PROPERTY(bool koboSyncResultOk READ koboSyncResultOk NOTIFY koboSyncChanged)
-
-    Q_PROPERTY(Kobold::VariantListModel *libraries READ libraries CONSTANT)
-    Q_PROPERTY(QString libraryFilter READ libraryFilter WRITE setLibraryFilter NOTIFY filtersChanged)
-    Q_PROPERTY(QString seriesSearch READ seriesSearch WRITE setSeriesSearch NOTIFY filtersChanged)
-    Q_PROPERTY(bool multipleLibraries READ multipleLibraries NOTIFY libraryChanged)
-    Q_PROPERTY(bool libraryLoading READ libraryLoading NOTIFY libraryChanged)
-    Q_PROPERTY(Kobold::VariantListModel *series READ series CONSTANT)
-    Q_PROPERTY(Kobold::VariantListModel *collections READ collections CONSTANT)
-    Q_PROPERTY(Kobold::VariantListModel *readLists READ readLists CONSTANT)
-
-    // Sidebar rows: section headers ("header") and their series, collections or read lists.
-    Q_PROPERTY(Kobold::VariantListModel *sidebar READ sidebar CONSTANT)
-
-    Q_PROPERTY(Kobold::VariantListModel *books READ books CONSTANT)
-    // What the center pane shows: kind ("series", "collection", "readlist" or empty), id,
-    // title, details, followed, volumes.
-    Q_PROPERTY(QVariantMap currentItem READ currentItem NOTIFY currentItemChanged)
-    Q_PROPERTY(bool booksLoading READ booksLoading NOTIFY currentItemChanged)
-
-    Q_PROPERTY(Kobold::VariantListModel *selectionGroups READ selectionGroups CONSTANT)
-    Q_PROPERTY(Kobold::VariantListModel *selectionBooks READ selectionBooks CONSTANT)
-    // Selected files on the computer (SPEC-LOCAL.md §6), each {path, name, missing}.
-    Q_PROPERTY(Kobold::VariantListModel *localFiles READ localFiles CONSTANT)
-    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
-    Q_PROPERTY(QString selectionError READ selectionError NOTIFY selectionChanged)
-
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    // The running or last operation, for the progress dialog.
-    Q_PROPERTY(QString operationTitle READ operationTitle NOTIFY busyChanged)
-    Q_PROPERTY(QString currentStep READ currentStep NOTIFY progressChanged)
-    // Actions done and their number; total 0 while unknown.
-    Q_PROPERTY(int progressDone READ progressDone NOTIFY progressChanged)
-    Q_PROPERTY(int progressTotal READ progressTotal NOTIFY progressChanged)
-    // What is being done now: the step ("Downloading") and the book it concerns.
-    Q_PROPERTY(QString currentPhase READ currentPhase NOTIFY progressChanged)
-    Q_PROPERTY(QString currentBook READ currentBook NOTIFY progressChanged)
-    Q_PROPERTY(Kobold::VariantListModel *log READ log CONSTANT)
-    Q_PROPERTY(QStringList failures READ failures NOTIFY busyChanged)
-    Q_PROPERTY(int lastExitCode READ lastExitCode NOTIFY busyChanged)
-    // True when the last operation was a real sync that changed the Kobo (not a preview).
-    Q_PROPERTY(bool lastSyncWrote READ lastSyncWrote NOTIFY busyChanged)
-
-    Q_PROPERTY(Kobold::VariantListModel *diagnostics READ diagnostics CONSTANT)
-    Q_PROPERTY(bool diagnosticsRunning READ diagnosticsRunning NOTIFY diagnosticsChanged)
-
-    Q_PROPERTY(qint64 coverCacheSize READ coverCacheSize NOTIFY coverCacheChanged)
-    Q_PROPERTY(QStringList comicProfiles READ comicProfiles CONSTANT)
-    // Application icon (SPEC-APP.md §12.1): the id and the qrc URL of each choice.
-    Q_PROPERTY(QString appIcon READ appIcon WRITE setAppIcon NOTIFY appIconChanged)
-    Q_PROPERTY(QStringList appIcons READ appIcons CONSTANT)
-
-    // Parental control (SPEC-PARENTAL.md): on/off, locked view, and how many selected items
-    // the Kobo pane leaves out.
-    Q_PROPERTY(bool parentalEnabled READ parentalEnabled NOTIFY parentalChanged)
-    Q_PROPERTY(bool parentalLocked READ parentalLocked NOTIFY parentalChanged)
-    Q_PROPERTY(int parentalAgeLimit READ parentalAgeLimit NOTIFY parentalChanged)
-    Q_PROPERTY(QStringList parentalKeywords READ parentalKeywords NOTIFY parentalChanged)
-    Q_PROPERTY(int parentalAutoLockMinutes READ parentalAutoLockMinutes NOTIFY parentalChanged)
-    Q_PROPERTY(int hiddenSelectionCount READ hiddenSelectionCount NOTIFY selectionChanged)
-    // Komga's genres, each {name, adult}, for the settings page.
-    Q_PROPERTY(QVariantList komgaGenres READ komgaGenres NOTIFY parentalChanged)
-
-    // Mounting and ejecting (SPEC-MOUNT.md): whether the current Kobo is plugged in but not
-    // mounted, and the eject-after-sync setting.
-    Q_PROPERTY(bool currentKoboMountable READ currentKoboMountable NOTIFY currentKoboChanged)
-    Q_PROPERTY(int unknownUnmountedCount READ unknownUnmountedCount NOTIFY currentKoboChanged)
-    Q_PROPERTY(bool ejectAfterSync READ ejectAfterSync WRITE setEjectAfterSync NOTIFY currentKoboChanged)
-    Q_PROPERTY(bool seriesOnConnect READ seriesOnConnect WRITE setSeriesOnConnect NOTIFY currentKoboChanged)
-    Q_PROPERTY(bool showSeriesSteps READ showSeriesSteps WRITE setShowSeriesSteps NOTIFY currentKoboChanged)
-    // The last operation was a preview (its result is the list of changes).
-    Q_PROPERTY(bool lastDryRun READ lastDryRun NOTIFY busyChanged)
-    // Books the last sync copied with a series: they need the reconnection steps.
-    Q_PROPERTY(int lastSeriesPending READ lastSeriesPending NOTIFY busyChanged)
-
-    // Shelves (SPEC-SHELF.md): each {id, name, path, books, lastScan, available}.
-    Q_PROPERTY(Kobold::VariantListModel *shelves READ shelves CONSTANT)
-    Q_PROPERTY(bool hasShelves READ hasShelves NOTIFY shelvesChanged)
-    Q_PROPERTY(bool shelfScanning READ shelfScanning NOTIFY shelvesChanged)
-    Q_PROPERTY(QString shelfScanStatus READ shelfScanStatus NOTIFY shelvesChanged)
-
-    // Removal confirmations (SPEC-UNSYNC.md): the questions of the running sync, each
-    // {bookId, kind (1 or 3), label, size, removeByDefault}; and the books kept on the current
-    // Kobo, each {bookId, label, reason}.
-    Q_PROPERTY(QVariantList removalQuestions READ removalQuestions NOTIFY removalsToConfirm)
-    Q_PROPERTY(Kobold::VariantListModel *keptBooks READ keptBooks CONSTANT)
-
 public:
-    AppController(Settings *settings, ApiKeyStore *apiKeyStore, QNetworkAccessManager *network, QObject *parent = nullptr);
-    ~AppController() override;
-
-    // The instance QML uses; set by main() before loading QML.
-    static void setInstance(AppController *instance);
-    static AppController *create(QQmlEngine *qmlEngine, QJSEngine *jsEngine);
+    AppController(Settings *settings, ApiKeyStore *apiKeyStore, HttpClient *httpClient);
+    ~AppController();
 
     ThumbnailCache *thumbnails() const;
 
     // Reads the API key from the keychain and connects; also lists the Kobos.
-    Q_INVOKABLE void start();
+    void start();
     // Connects with this key without reading the keychain (tests, and after saving a key).
-    void connectWithKey(const QString &apiKey);
+    void connectWithKey(const std::string &apiKey);
 
-    QString komgaState() const;
-    QString komgaMessage() const;
-    QString komgaUrl() const;
-    QString userEmail() const;
+    std::string komgaState() const;
+    std::string komgaMessage() const;
+    std::string komgaUrl() const;
+    std::string userEmail() const;
 
-    VariantListModel *kobos() const;
-    QString currentKobo() const;
-    void setCurrentKobo(const QString &serial);
-    QString currentKoboName() const;
+    const RowList &kobos() const;
+    std::string currentKobo() const;
+    void setCurrentKobo(const std::string &serial);
+    std::string currentKoboName() const;
     bool currentKoboConnected() const;
-    Q_INVOKABLE void reloadKobos();
+    void reloadKobos();
 
     bool currentKoboSyncInstalled() const;
-    QString currentKoboSyncMessage() const;
-    QString currentKoboSyncFix() const;
+    std::string currentKoboSyncMessage() const;
+    std::string currentKoboSyncFix() const;
     bool koboSyncBusy() const;
-    QString koboSyncResult() const;
+    std::string koboSyncResult() const;
     bool koboSyncResultOk() const;
     // action: "install", "uninstall", "reinstall", "changeKey" or "reset".
-    Q_INVOKABLE void runKoboSync(const QString &serial, const QString &action);
+    void runKoboSync(const std::string &serial, const std::string &action);
     // Answers komgaCredentialsNeeded(); the password is used once and not kept.
-    Q_INVOKABLE void provideKomgaCredentials(const QString &email, const QString &password);
-    Q_INVOKABLE void cancelKomgaCredentials();
+    void provideKomgaCredentials(const std::string &email, const std::string &password);
+    void cancelKomgaCredentials();
 
-    VariantListModel *libraries() const;
-    QString libraryFilter() const;
-    void setLibraryFilter(const QString &libraryId);
-    QString seriesSearch() const;
-    void setSeriesSearch(const QString &text);
+    const RowList &libraries() const;
+    std::string libraryFilter() const;
+    void setLibraryFilter(const std::string &libraryId);
+    std::string seriesSearch() const;
+    void setSeriesSearch(const std::string &text);
     bool multipleLibraries() const;
     bool libraryLoading() const;
-    VariantListModel *series() const;
-    VariantListModel *collections() const;
-    VariantListModel *readLists() const;
-    Q_INVOKABLE void reloadLibrary();
+    const RowList &series() const;
+    const RowList &collections() const;
+    const RowList &readLists() const;
+    void reloadLibrary();
 
-    VariantListModel *sidebar() const;
-    Q_INVOKABLE void toggleSection(const QString &sectionId);
+    const RowList &sidebar() const;
+    void toggleSection(const std::string &sectionId);
 
-    VariantListModel *books() const;
-    QVariantMap currentItem() const;
+    const RowList &books() const;
+    Json currentItem() const;
     bool booksLoading() const;
     // kind: "series", "collection" or "readlist".
-    Q_INVOKABLE void openItem(const QString &kind, const QString &id);
-    Q_INVOKABLE void openSeries(const QString &seriesId);
+    void openItem(const std::string &kind, const std::string &id);
+    void openSeries(const std::string &seriesId);
     // Follows or stops following what the center pane shows; returns an error message.
-    Q_INVOKABLE QString setCurrentItemFollowed(bool followed, const QString &volumes = QString());
+    std::string setCurrentItemFollowed(bool followed, const std::string &volumes = std::string());
 
     // Selection of the current Kobo. Each returns an error message, empty on success.
-    Q_INVOKABLE QString setSeriesFollowed(const QString &seriesId, bool followed, const QString &volumes = QString());
-    Q_INVOKABLE QString setBookSelected(const QString &bookId, bool selected);
-    Q_INVOKABLE QString setCollectionFollowed(const QString &collectionId, bool followed);
-    Q_INVOKABLE QString setReadListFollowed(const QString &readListId, bool followed);
+    std::string setSeriesFollowed(const std::string &seriesId, bool followed, const std::string &volumes = std::string());
+    std::string setBookSelected(const std::string &bookId, bool selected);
+    std::string setCollectionFollowed(const std::string &collectionId, bool followed);
+    std::string setReadListFollowed(const std::string &readListId, bool followed);
     // kind: "series", "collection", "readlist" or "book".
-    Q_INVOKABLE QString removeFromSelection(const QString &kind, const QString &id);
+    std::string removeFromSelection(const std::string &kind, const std::string &id);
     // Error message for an invalid volume range, empty when valid (empty text is valid).
-    Q_INVOKABLE QString checkVolumes(const QString &volumes) const;
+    std::string checkVolumes(const std::string &volumes) const;
 
-    VariantListModel *selectionGroups() const;
-    VariantListModel *selectionBooks() const;
-    VariantListModel *localFiles() const;
+    const RowList &selectionGroups() const;
+    const RowList &selectionBooks() const;
+    const RowList &localFiles() const;
     // Adds files chosen in a file dialog; returns an error message, empty on success.
-    Q_INVOKABLE QString addLocalFiles(const QList<QUrl> &files);
-    Q_INVOKABLE QString removeLocalFile(const QString &path);
+    std::string addLocalFiles(const StringList &files);
+    std::string removeLocalFile(const std::string &path);
     int selectionCount() const;
-    QString selectionError() const;
+    std::string selectionError() const;
 
     bool busy() const;
-    QString operationTitle() const
+    std::string operationTitle() const
     {
         return m_operationTitle;
     }
-    QString currentStep() const
+    std::string currentStep() const
     {
         return m_currentStep;
     }
-    QString currentPhase() const
+    std::string currentPhase() const
     {
         return m_currentPhase;
     }
-    QString currentBook() const
+    std::string currentBook() const
     {
         return m_currentBook;
     }
@@ -264,67 +143,73 @@ public:
     {
         return m_progressTotal;
     }
-    VariantListModel *log() const;
-    QStringList failures() const;
+    const RowList &log() const;
+    StringList failures() const;
     int lastExitCode() const;
     bool lastSyncWrote() const;
-    Q_INVOKABLE void sync(bool dryRun);
-    Q_INVOKABLE void syncAll(bool dryRun);
-    Q_INVOKABLE void pullProgress(bool dryRun);
+    void sync(bool dryRun);
+    void syncAll(bool dryRun);
+    void pullProgress(bool dryRun);
 
-    VariantListModel *diagnostics() const;
+    const RowList &diagnostics() const;
     bool diagnosticsRunning() const;
-    Q_INVOKABLE void runDiagnostics();
+    void runDiagnostics();
 
     // Settings. Each returns an error message, empty on success.
-    Q_INVOKABLE QString setKomgaUrl(const QString &url);
+    std::string setKomgaUrl(const std::string &url);
     // Checks the key against Komga, stores it unless refused; result in apiKeyResult().
-    Q_INVOKABLE void checkAndSaveApiKey(const QString &apiKey);
-    Q_INVOKABLE QString renameKobo(const QString &serial, const QString &name);
+    void checkAndSaveApiKey(const std::string &apiKey);
+    std::string renameKobo(const std::string &serial, const std::string &name);
     // Back up the Kobo's database before each sync (SPEC-KOBO-BOOKS.md §4).
-    Q_INVOKABLE void setBackupBeforeSync(const QString &serial, bool backup);
+    void setBackupBeforeSync(const std::string &serial, bool backup);
     KoboBooksController *koboBooks() const
     {
-        return m_koboBooks;
+        return m_koboBooks.get();
     }
     ShelfEditController *shelfEditor() const
     {
-        return m_shelfEditor;
+        return m_shelfEditor.get();
     }
-    QString coverStamp() const
+    std::string coverStamp() const
     {
-        return m_coverStamp == 0 ? QString() : QStringLiteral("?v=%1").arg(m_coverStamp);
+        return m_coverStamp == 0 ? std::string() : std::to_string(m_coverStamp);
     }
     // Adult series titles while parental control hides them, for the books of a Kobo.
     KoboBooksAdultFilter koboBooksAdultFilter() const;
     // An empty profile restores the automatic choice from the model.
-    Q_INVOKABLE void setComicProfile(const QString &serial, const QString &profile);
+    void setComicProfile(const std::string &serial, const std::string &profile);
 
-    qint64 coverCacheSize() const;
-    Q_INVOKABLE void clearCoverCache();
+    std::int64_t coverCacheSize() const;
+    void clearCoverCache();
 
-    QString appIcon() const;
-    void setAppIcon(const QString &icon);
-    QStringList appIcons() const;
-    // qrc URL of an icon, for QML images.
-    Q_INVOKABLE QString appIconUrl(const QString &icon) const;
+    std::string appIcon() const;
+    void setAppIcon(const std::string &icon);
+    StringList appIcons() const;
+    std::string appIconPath(const std::string &icon) const;
+    // The folder that holds the pictures of the icons.
+    void setIconsFolder(const std::string &folder)
+    {
+        m_iconsFolder = folder;
+    }
 
     bool parentalEnabled() const;
     bool parentalLocked() const;
     int parentalAgeLimit() const;
-    QStringList parentalKeywords() const;
+    StringList parentalKeywords() const;
     int parentalAutoLockMinutes() const;
     int hiddenSelectionCount() const;
-    QVariantList komgaGenres() const;
+    Rows komgaGenres() const;
     // Each answers with parentalResult(ok, message).
-    Q_INVOKABLE void unlockParental(const QString &pin);
-    Q_INVOKABLE void enableParental(const QString &pin);
-    Q_INVOKABLE void disableParental(const QString &pin);
-    Q_INVOKABLE void lockParental();
+    void unlockParental(const std::string &pin);
+    void enableParental(const std::string &pin);
+    void disableParental(const std::string &pin);
+    void lockParental();
+    // The user did something: counts as activity for the inactivity lock.
+    void touch();
     // Returns an error message, empty on success.
-    Q_INVOKABLE QString setParentalRules(int ageLimit, const QStringList &keywords);
-    Q_INVOKABLE void setParentalAutoLockMinutes(int minutes);
-    Q_INVOKABLE void loadKomgaGenres();
+    std::string setParentalRules(int ageLimit, const StringList &keywords);
+    void setParentalAutoLockMinutes(int minutes);
+    void loadKomgaGenres();
     bool currentKoboMountable() const;
     // Kobos plugged in but never seen mounted: their name is not known yet.
     int unknownUnmountedCount() const;
@@ -347,91 +232,96 @@ public:
     }
     // Mounts the current Kobo, or with an empty serial the first unknown one; answers with
     // mountResult(ok, message).
-    Q_INVOKABLE void mountKobo(const QString &serial);
+    void mountKobo(const std::string &serial);
     // Ejects the current Kobo; answers with mountResult(ok, message).
-    Q_INVOKABLE void ejectCurrentKobo();
-    Q_INVOKABLE void ejectKobo(const QString &serial);
+    void ejectCurrentKobo();
+    void ejectKobo(const std::string &serial);
     // Tests use a fake; nullptr goes back to Solid.
     void setVolumeBackend(VolumeBackend *backend);
 
-    VariantListModel *shelves() const;
+    const RowList &shelves() const;
     bool hasShelves() const;
     bool shelfScanning() const;
-    QString shelfScanStatus() const;
+    std::string shelfScanStatus() const;
     // Each returns an error message, empty on success; adding a shelf scans it.
-    Q_INVOKABLE QString addShelf(const QString &name, const QUrl &folder);
+    std::string addShelf(const std::string &name, const std::string &path);
     // Creates the Kobold Library in the documents folder (SPEC-SHELF.md §2.1); returns an error.
-    Q_INVOKABLE QString createKoboldLibrary();
+    std::string createKoboldLibrary();
     // The books of a shelf series, for editing every volume at once.
-    Q_INVOKABLE QStringList seriesBookIds(const QString &seriesId) const;
-    Q_INVOKABLE QString koboldLibraryParent() const;
-    Q_INVOKABLE QString renameShelf(qint64 shelfId, const QString &name);
-    Q_INVOKABLE void removeShelf(qint64 shelfId);
+    StringList seriesBookIds(const std::string &seriesId) const;
+    std::string koboldLibraryParent() const;
+    std::string renameShelf(std::int64_t shelfId, const std::string &name);
+    void removeShelf(std::int64_t shelfId);
     // Scans one shelf, or every shelf with -1.
-    Q_INVOKABLE void scanShelf(qint64 shelfId);
+    void scanShelf(std::int64_t shelfId);
     // Tests use their own shelf database.
     void setShelfDatabase(std::unique_ptr<ShelfDatabase> database);
 
-    QVariantList removalQuestions() const;
-    VariantListModel *keptBooks() const;
+    Rows removalQuestions() const;
+    const RowList &keptBooks() const;
     // answers: book id → true to remove; a missing answer takes the default.
-    Q_INVOKABLE void answerRemovals(const QVariantMap &answers);
-    Q_INVOKABLE void cancelRemovals();
+    void answerRemovals(const std::map<std::string, bool> &answers);
+    void cancelRemovals();
     // Returns an error message, empty on success.
-    Q_INVOKABLE QString removeKeptBook(const QString &bookId);
+    std::string removeKeptBook(const std::string &bookId);
 
     // Tests keep the PIN in memory instead of the keychain.
-    void setParentalPinStore(ApiKeyStore *pinStore);
+    void setParentalPinStore(std::unique_ptr<ApiKeyStore> pinStore);
     // Names left out of operation output while locked.
     HiddenContent hiddenContent() const;
-    QStringList comicProfiles() const;
+    StringList comicProfiles() const;
 
-Q_SIGNALS:
-    void komgaChanged();
-    void currentKoboChanged();
-    void filtersChanged();
-    void libraryChanged();
-    void currentItemChanged();
-    void selectionChanged();
-    void busyChanged();
-    void coverStampChanged();
-    void progressChanged();
-    void diagnosticsChanged();
-    void coverCacheChanged();
-    void koboSyncChanged();
-    void appIconChanged();
-    void parentalChanged();
-    void parentalResult(bool ok, const QString &message);
+    // Signals.
+    Signal<> komgaChanged;
+    Signal<> currentKoboChanged;
+    Signal<> filtersChanged;
+    Signal<> libraryChanged;
+    Signal<> currentItemChanged;
+    Signal<> selectionChanged;
+    Signal<> busyChanged;
+    Signal<> coverStampChanged;
+    Signal<> progressChanged;
+    Signal<> diagnosticsChanged;
+    Signal<> coverCacheChanged;
+    Signal<> koboSyncChanged;
+    Signal<> appIconChanged;
+    Signal<> parentalChanged;
+    Signal<bool, const std::string &> parentalResult;
     // A sync waits for answers to removalQuestions.
-    void removalsToConfirm();
-    void shelvesChanged();
-    void mountResult(bool ok, const QString &message);
+    Signal<> removalsToConfirm;
+    Signal<> shelvesChanged;
+    Signal<bool, const std::string &> mountResult;
     // After setting the series on a Kobo's connection: what to tell the user.
-    void seriesSetOnConnect(bool ok, const QString &message);
+    Signal<bool, const std::string &> seriesSetOnConnect;
     // Komga refused to create a key with the API key: ask for the email and password.
-    void komgaCredentialsNeeded();
-    void apiKeyResult(bool ok, const QString &message);
+    Signal<> komgaCredentialsNeeded;
+    Signal<bool, const std::string &> apiKeyResult;
 
 private:
-    void setKomgaState(const QString &state, const QString &message);
+    void setKomgaState(const std::string &state, const std::string &message);
     void reloadSelection();
     void refreshViews();
     void rebuildSeries();
     void rebuildGroups();
     void rebuildBooks();
     void rebuildSidebar();
-    void collectCollectionBooks(int generation, QList<KomgaSeries> series, qsizetype index);
+    void collectCollectionBooks(int generation, std::vector<KomgaSeries> series, std::size_t index);
     void rebuildSelection();
     // Saves the store and resolves the selection again; returns an error message.
-    QString saveSelection();
-    void runOperation(Runner *runner, std::function<void(Runner *)> start);
-    void runSyncChain(QStringList mountPoints, bool dryRun);
+    std::string saveSelection();
+    // Follows the messages of an operation for the progress dialog.
+    void showOutput(Runner *runner);
+    // Destroys an object of m_running on the next turn.
+    void retire(const void *object);
+    void runSyncChain(StringList mountPoints, bool dryRun);
+    void syncNextKobo(const StringList &mountPoints,
+                      bool dryRun,
+                      const std::shared_ptr<std::vector<int>> &codes,
+                      const std::shared_ptr<StringList> &toEject);
     // Checks the Komga sync endpoint of a connected Kobo once per connection (§6).
-    void checkKoboSync(const QString &serial);
-    // Window icon and About logo; with updateLauncher, also the copy the launcher uses.
-    void applyAppIcon(bool updateLauncher);
+    void checkKoboSync(const std::string &serial);
     // True when this series is hidden right now.
-    bool hidesSeries(const QString &seriesId) const;
+    bool hidesSeries(const std::string &seriesId) const;
     void updateAdultSeries();
     // Komga's libraries and series, then the shelves', into the browsing lists.
     void mergeShelves();
@@ -443,135 +333,137 @@ private:
     void rebuildKeptBooks();
     void onParentalChanged();
 
-protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
 private:
-    QString libraryName(const QString &libraryId) const;
+    std::string libraryName(const std::string &libraryId) const;
 
     Settings *m_settings;
     ApiKeyStore *m_apiKeyStore;
-    QNetworkAccessManager *m_network;
-    KomgaClient *m_client;
-    ThumbnailCache *m_thumbnails;
+    HttpClient *m_httpClient;
+    std::unique_ptr<KomgaClient> m_client;
+    std::unique_ptr<ThumbnailCache> m_thumbnails;
 
-    QString m_komgaState = QStringLiteral("connecting");
-    QString m_komgaMessage;
-    QString m_userEmail;
+    std::string m_komgaState = "connecting";
+    std::string m_komgaMessage;
+    std::string m_userEmail;
 
-    VariantListModel *m_kobos;
-    QString m_currentKobo;
-    QString m_currentKoboName;
-    QString m_currentKoboMount;
+    RowList m_kobos;
+    std::string m_currentKobo;
+    std::string m_currentKoboName;
+    std::string m_currentKoboMount;
 
-    VariantListModel *m_libraries;
-    QString m_libraryFilter;
-    QString m_seriesSearch;
+    RowList m_libraries;
+    std::string m_libraryFilter;
+    std::string m_seriesSearch;
     bool m_libraryLoading = false;
-    QList<KomgaLibrary> m_libraryList;
-    QList<KomgaSeries> m_allSeries;
-    QList<KomgaCollection> m_allCollections;
-    QList<KomgaReadList> m_allReadLists;
-    VariantListModel *m_series;
-    VariantListModel *m_collections;
-    VariantListModel *m_readLists;
+    std::vector<KomgaLibrary> m_libraryList;
+    std::vector<KomgaSeries> m_allSeries;
+    std::vector<KomgaCollection> m_allCollections;
+    std::vector<KomgaReadList> m_allReadLists;
+    RowList m_series;
+    RowList m_collections;
+    RowList m_readLists;
 
-    VariantListModel *m_sidebar;
-    QStringList m_collapsedSections;
+    RowList m_sidebar;
+    StringList m_collapsedSections;
 
-    VariantListModel *m_books;
-    QString m_currentKind;
-    QString m_currentId;
+    RowList m_books;
+    std::string m_currentKind;
+    std::string m_currentId;
     KomgaSeries m_currentSeries;
     KomgaCollection m_currentCollection;
     KomgaReadList m_currentReadList;
-    QList<KomgaBook> m_seriesBooks;
+    std::vector<KomgaBook> m_seriesBooks;
     int m_openGeneration = 0;
     bool m_booksLoading = false;
 
     std::unique_ptr<SelectionStore> m_store;
     ResolvedSelection m_resolved;
     // Series of the direct books, from their metadata.
-    QHash<QString, KomgaBook> m_directBooks;
-    QString m_selectionError;
+    std::map<std::string, KomgaBook> m_directBooks;
+    std::string m_selectionError;
     int m_selectionGeneration = 0;
     // Kobo the resolved groups belong to; they stay shown while a reload resolves again.
-    QString m_resolvedKobo;
+    std::string m_resolvedKobo;
     // True from a reload until its books are known: unknown books may be adult ones.
     bool m_selectionPending = false;
-    VariantListModel *m_selectionGroups;
-    VariantListModel *m_selectionBooks;
+    RowList m_selectionGroups;
+    RowList m_selectionBooks;
 
     void resetProgress();
     bool m_busy = false;
-    QString m_operationTitle;
+    std::string m_operationTitle;
     bool m_lastDryRun = false;
     int m_lastSeriesPending = 0;
-    QString m_currentStep;
-    QString m_currentPhase;
-    QString m_currentBook;
+    std::string m_currentStep;
+    std::string m_currentPhase;
+    std::string m_currentBook;
     int m_progressDone = 0;
     int m_progressTotal = 0;
-    VariantListModel *m_log;
-    QStringList m_failures;
+    RowList m_log;
+    StringList m_failures;
     int m_lastExitCode = 0;
     bool m_lastSyncWrote = false;
-
-    std::unique_ptr<SolidVolumeBackend> m_solidVolumes;
-    KoboMounter *m_mounter = nullptr;
-    KoboBooksController *m_koboBooks = nullptr;
-    ShelfEditController *m_shelfEditor = nullptr;
+    std::unique_ptr<VolumeBackend> m_volumes;
+    std::unique_ptr<KoboMounter> m_mounter;
+    std::unique_ptr<KoboBooksController> m_koboBooks;
+    std::unique_ptr<ShelfEditController> m_shelfEditor;
     int m_coverStamp = 0;
     // Tests: where the Kobold Library goes instead of the documents folder.
-    QString m_koboldLibraryParent;
+    std::string m_koboldLibraryParent;
 
 public:
     // After an edit of shelf metadata: covers, sidebar and content shown again.
-    void shelvesEdited(const QStringList &bookIds, const QStringList &seriesIds);
-    void setKoboldLibraryParent(const QString &parent)
+    void shelvesEdited(const StringList &bookIds, const StringList &seriesIds);
+    void setKoboldLibraryParent(const std::string &parent)
     {
         m_koboldLibraryParent = parent;
     }
 
 private:
     // Polls the Kobos and reloads them when one appears, changes or goes.
-    static constexpr int KobosRefreshMs = 3000;
-    QTimer *m_kobosTimer = nullptr;
-    QString m_kobosSignature;
-    QString kobosSignature() const;
-    static QString kobosSignature(const QList<ConnectedKobo> &connected, const QList<UnmountedKobo> &unmounted);
-    void ejectMountPoint(const QString &mountPoint);
-    QList<UnmountedKobo> m_unmounted;
-    QHash<QString, QSet<QString>> m_readListSeries;
+    static constexpr std::chrono::seconds KobosRefresh{3};
+    Timer m_kobosTimer;
+    std::string m_kobosSignature;
+    std::string kobosSignature() const;
+    static std::string kobosSignature(const std::vector<ConnectedKobo> &connected, const std::vector<UnmountedKobo> &unmounted);
+    void ejectMountPoint(const std::string &mountPoint);
+    std::vector<UnmountedKobo> m_unmounted;
+    std::map<std::string, std::set<std::string>> m_readListSeries;
     bool m_readListSeriesLoaded = false;
-    QList<KomgaLibrary> m_komgaLibraries;
-    QList<KomgaSeries> m_komgaSeries;
+    std::vector<KomgaLibrary> m_komgaLibraries;
+    std::vector<KomgaSeries> m_komgaSeries;
     std::unique_ptr<ShelfDatabase> m_shelfDatabase;
-    std::unique_ptr<ShelfLibrary> m_shelfLibrary;
-    VariantListModel *m_shelves = nullptr;
-    QList<qint64> m_shelvesToScan;
-    ShelfScanner *m_shelfScanner = nullptr;
-    QString m_shelfScanStatus;
-    SyncRunner *m_activeSync = nullptr;
-    QList<RemovalQuestion> m_removalQuestions;
-    VariantListModel *m_keptBooks = nullptr;
-    VariantListModel *m_localFiles = nullptr;
-    ParentalLock *m_parental = nullptr;
-    QSet<QString> m_adultSeries;
+    std::shared_ptr<ShelfLibrary> m_shelfLibrary;
+    RowList m_shelves;
+    std::vector<std::int64_t> m_shelvesToScan;
+    std::shared_ptr<ShelfScanner> m_shelfScanner;
+    std::string m_shelfScanStatus;
+    std::shared_ptr<SyncRunner> m_activeSync;
+    std::vector<RemovalQuestion> m_removalQuestions;
+    RowList m_keptBooks;
+    RowList m_localFiles;
+    std::unique_ptr<ApiKeyStore> m_pinStore;
+    std::unique_ptr<ParentalLock> m_parental;
+    std::set<std::string> m_adultSeries;
     int m_hiddenSelectionCount = 0;
-    QStringList m_komgaGenres;
-    QHash<QString, KoboSyncStatus> m_koboSyncStatus;
+    StringList m_komgaGenres;
+    std::map<std::string, KoboSyncStatus> m_koboSyncStatus;
     // "<serial>@<mount point>" of the connections already checked.
-    QSet<QString> m_koboSyncChecked;
+    std::set<std::string> m_koboSyncChecked;
     // Connections (serial@mount point) whose series were already set (SPEC-KOBO-BOOKS.md §3.2).
-    QSet<QString> m_seriesChecked;
-    void setSeriesOnConnect(const QString &serial, const QString &name, const QString &mountPoint);
-    KoboSyncRunner *m_koboSyncRunner = nullptr;
-    QString m_koboSyncResult;
+    std::set<std::string> m_seriesChecked;
+    void setSeriesOnConnect(const std::string &serial, const std::string &name, const std::string &mountPoint);
+    std::shared_ptr<KoboSyncRunner> m_koboSyncRunner;
+    std::string m_koboSyncResult;
     bool m_koboSyncResultOk = true;
 
-    VariantListModel *m_diagnostics;
+    RowList m_diagnostics;
     bool m_diagnosticsRunning = false;
+    std::string m_iconsFolder;
+    // Operations and clients that destroy themselves at their end.
+    std::set<std::shared_ptr<void>> m_running;
+    // Last: the callbacks stop first.
+    Lifetime m_lifetime;
 };
 
 } // namespace Kobold

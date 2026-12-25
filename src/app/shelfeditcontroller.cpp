@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: MIT
 
 #include "shelfeditcontroller.h"
+#include "base/containers.h"
+#include "base/files.h"
+#include "base/httpclient.h"
+#include "base/i18n.h"
+#include "base/json.h"
+#include "base/text.h"
+
+#include <map>
+#include <regex>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "apikeystore.h"
 #include "shelfcovers.h"
 #include "shelfedits.h"
-
-#include <KLocalizedString>
-
-#include <QDir>
-#include <QRegularExpression>
 
 namespace Kobold
 {
@@ -17,105 +24,106 @@ namespace Kobold
 namespace
 {
 // Fields several books can share in one edit (SPEC-SHELF.md §4.4).
-const QStringList SharedFields{QStringLiteral("series"),
-                               QStringLiteral("authors"),
-                               QStringLiteral("genres"),
-                               QStringLiteral("tags"),
-                               QStringLiteral("ageRating"),
-                               QStringLiteral("publisher"),
-                               QStringLiteral("language"),
-                               QStringLiteral("readingDirection")};
+const StringList SharedFields{"series",
+                               "authors",
+                               "genres",
+                               "tags",
+                               "ageRating",
+                               "publisher",
+                               "language",
+                               "readingDirection"};
 
-QString fieldLabel(const QString &field)
+std::string fieldLabel(const std::string &field)
 {
-    static const QHash<QString, KLocalizedString> labels{
-        {QStringLiteral("title"), ki18nc("@label:textbox", "Title:")},
-        {QStringLiteral("sortTitle"), ki18nc("@label:textbox", "Sort title:")},
-        {QStringLiteral("authors"), ki18nc("@label:textbox", "Authors:")},
-        {QStringLiteral("series"), ki18nc("@label:textbox", "Series:")},
-        {QStringLiteral("number"), ki18nc("@label:textbox", "Volume:")},
-        {QStringLiteral("summary"), ki18nc("@label:textbox", "Summary:")},
-        {QStringLiteral("publisher"), ki18nc("@label:textbox", "Publisher:")},
-        {QStringLiteral("language"), ki18nc("@label:textbox", "Language:")},
-        {QStringLiteral("genres"), ki18nc("@label:textbox", "Genres:")},
-        {QStringLiteral("tags"), ki18nc("@label:textbox", "Tags:")},
-        {QStringLiteral("ageRating"), ki18nc("@label:textbox", "Age rating:")},
-        {QStringLiteral("releaseDate"), ki18nc("@label:textbox", "Release date:")},
-        {QStringLiteral("isbn"), ki18nc("@label:textbox", "ISBN:")},
-        {QStringLiteral("readingDirection"), ki18nc("@label:textbox", "Reading direction (rtl or ltr):")},
-        {QStringLiteral("cover"), ki18nc("@label", "Cover:")},
-        {QStringLiteral("name"), ki18nc("@label:textbox", "Name:")},
-        {QStringLiteral("sortName"), ki18nc("@label:textbox", "Sort name:")},
+    const std::map<std::string, std::string> labels{
+        {"title", i18nc("@label:textbox", "Title:")},
+        {"sortTitle", i18nc("@label:textbox", "Sort title:")},
+        {"authors", i18nc("@label:textbox", "Authors:")},
+        {"series", i18nc("@label:textbox", "Series:")},
+        {"number", i18nc("@label:textbox", "Volume:")},
+        {"summary", i18nc("@label:textbox", "Summary:")},
+        {"publisher", i18nc("@label:textbox", "Publisher:")},
+        {"language", i18nc("@label:textbox", "Language:")},
+        {"genres", i18nc("@label:textbox", "Genres:")},
+        {"tags", i18nc("@label:textbox", "Tags:")},
+        {"ageRating", i18nc("@label:textbox", "Age rating:")},
+        {"releaseDate", i18nc("@label:textbox", "Release date:")},
+        {"isbn", i18nc("@label:textbox", "ISBN:")},
+        {"readingDirection", i18nc("@label:textbox", "Reading direction (rtl or ltr):")},
+        {"cover", i18nc("@label", "Cover:")},
+        {"name", i18nc("@label:textbox", "Name:")},
+        {"sortName", i18nc("@label:textbox", "Sort name:")},
     };
-    return labels.contains(field) ? labels.value(field).toString() : field;
+    return contains(labels, field) ? valueOf(labels, field) : field;
 }
 
-QString sourceLabel(const QString &source)
+std::string sourceLabel(const std::string &source)
 {
-    if (source == QLatin1String("manual")) {
+    if (source == "manual") {
         return i18nc("@info value source", "manual");
     }
-    if (source == QLatin1String("online")) {
+    if (source == "online") {
         return i18nc("@info value source", "online");
     }
-    if (source == QLatin1String("embedded")) {
+    if (source == "embedded") {
         return i18nc("@info value source", "file");
     }
-    if (source == QLatin1String("names")) {
+    if (source == "names") {
         return i18nc("@info value source", "file name");
     }
-    if (source == QLatin1String("books")) {
+    if (source == "books") {
         return i18nc("@info value source", "its books");
     }
     return {};
 }
 
-QString seriesValue(const ShelfLibrary &library, const ShelfSeries &series, const QString &field)
+std::string seriesValue(const ShelfLibrary &library, const ShelfSeries &series, const std::string &field)
 {
-    const QString edited = ShelfMetadata::fieldText(series.edits, field);
-    if (!edited.isEmpty()) {
+    const std::string edited = ShelfMetadata::fieldText(series.edits, field);
+    if (!edited.empty()) {
         return edited;
     }
     const KomgaSeries komga = library.toKomgaSeries(series);
-    if (field == QLatin1String("name")) {
+    if (field == "name") {
         return series.name;
     }
-    if (field == QLatin1String("genres")) {
-        return komga.genres.join(QLatin1String(", "));
+    if (field == "genres") {
+        return Text::join(komga.genres, ", ");
     }
-    if (field == QLatin1String("ageRating")) {
-        return komga.ageRating >= 0 ? QString::number(komga.ageRating) : QString();
+    if (field == "ageRating") {
+        return komga.ageRating >= 0 ? std::to_string(komga.ageRating) : std::string();
     }
-    if (field == QLatin1String("readingDirection")) {
-        return komga.readingDirection == QLatin1String("RIGHT_TO_LEFT") ? QStringLiteral("rtl") : QString();
+    if (field == "readingDirection") {
+        return komga.readingDirection == "RIGHT_TO_LEFT" ? "rtl" : std::string();
     }
     return {};
 }
 
+std::string firstOf(const StringList &texts)
+{
+    return texts.empty() ? std::string() : texts.front();
+}
+
 bool isComic(const ShelfBook &book)
 {
-    return book.mediaType != QLatin1String("application/epub+zip") && book.mediaType != QLatin1String("application/pdf");
+    return book.mediaType != "application/epub+zip" && book.mediaType != "application/pdf";
 }
 }
 
-ShelfEditController::ShelfEditController(const Context &context, QObject *parent)
-    : QObject(parent)
-    , m_context(context)
-    , m_lookup(new MetadataLookup(context.network, this))
-    , m_fields(new VariantListModel({"field", "label", "value", "source", "sourceLabel", "manual", "mixed", "multiline"}, this))
-    , m_results(new VariantListModel({"label", "coverUrl", "source"}, this))
-    , m_comparison(new VariantListModel({"field", "label", "current", "found", "checked"}, this))
+ShelfEditController::ShelfEditController(const Context &context)
+    : m_context(context)
+    , m_lookup(std::make_unique<MetadataLookup>(context.httpClient))
 {
     if (context.lookupBaseUrl.isValid()) {
-        for (const QString &source : {QStringLiteral("openlibrary"), QStringLiteral("openlibrary-covers"), QStringLiteral("google"), QStringLiteral("comicvine")}) {
+        for (const char *source : {"openlibrary", "openlibrary-covers", "google", "comicvine"}) {
             m_lookup->setBaseUrl(source, context.lookupBaseUrl);
         }
     }
 }
 
-void ShelfEditController::setLookupBaseUrl(const QUrl &url)
+void ShelfEditController::setLookupBaseUrl(const Url &url)
 {
-    for (const QString &source : {QStringLiteral("openlibrary"), QStringLiteral("openlibrary-covers"), QStringLiteral("google"), QStringLiteral("comicvine")}) {
+    for (const char *source : {"openlibrary", "openlibrary-covers", "google", "comicvine"}) {
         m_lookup->setBaseUrl(source, url);
     }
 }
@@ -127,16 +135,16 @@ ShelfEditController::Target ShelfEditController::target() const
     if (!library) {
         return target;
     }
-    if (m_kind == QLatin1String("series")) {
-        target.series = library->findSeries(m_ids.value(0));
+    if (m_kind == "series") {
+        target.series = library->findSeries(firstOf(m_ids));
         if (target.series) {
             target.books = target.series->books;
         }
         return target;
     }
-    for (const QString &id : m_ids) {
+    for (const std::string &id : m_ids) {
         if (const auto found = library->findBook(id)) {
-            target.books.append(found->second);
+            target.books.push_back(found->second);
             if (m_ids.size() == 1) {
                 target.series = found->first;
             }
@@ -145,49 +153,49 @@ ShelfEditController::Target ShelfEditController::target() const
     return target;
 }
 
-QString ShelfEditController::title() const
+std::string ShelfEditController::title() const
 {
     const Target current = target();
-    if (m_kind == QLatin1String("series") && current.series) {
+    if (m_kind == "series" && current.series) {
         return current.series->name;
     }
-    if (m_kind == QLatin1String("book") && !current.books.isEmpty()) {
-        return current.books.first().effective().title;
+    if (m_kind == "book" && !current.books.empty()) {
+        return current.books.front().effective().title;
     }
     return i18np("1 book", "%1 books", current.books.size());
 }
 
-QString ShelfEditController::openBooks(const QStringList &bookIds)
+std::string ShelfEditController::openBooks(const StringList &bookIds)
 {
     ShelfLibrary *library = m_context.library ? m_context.library() : nullptr;
-    if (!library || bookIds.isEmpty()) {
+    if (!library || bookIds.empty()) {
         return i18n("no book to edit");
     }
-    for (const QString &id : bookIds) {
+    for (const std::string &id : bookIds) {
         if (!library->findBook(id)) {
             return i18n("no book or series %1 (see kobold shelf series and books)", id);
         }
     }
-    m_kind = bookIds.size() == 1 ? QStringLiteral("book") : QStringLiteral("books");
+    m_kind = bookIds.size() == 1 ? "book" : "books";
     m_ids = bookIds;
     m_pageCount = 0;
     if (bookIds.size() == 1) {
-        const auto found = library->findBook(bookIds.first());
+        const auto found = library->findBook(bookIds.front());
         const auto shelf = m_context.database()->shelf(found->second.shelfId);
         if (shelf) {
-            m_pageCount = ShelfMetadata::pageCount(QDir(shelf->path).filePath(found->second.path));
+            m_pageCount = ShelfMetadata::pageCount(Files::joined(shelf->path, found->second.path));
         }
     }
-    m_results->clear();
-    m_comparison->clear();
+    m_results.clear();
+    m_comparison.clear();
     m_found.clear();
-    setResult(QString());
+    setResult(std::string());
     rebuild();
-    Q_EMIT targetChanged();
+    targetChanged();
     return {};
 }
 
-QString ShelfEditController::openSeries(const QString &seriesId)
+std::string ShelfEditController::openSeries(const std::string &seriesId)
 {
     ShelfLibrary *library = m_context.library ? m_context.library() : nullptr;
     const auto series = library ? library->findSeries(seriesId) : std::nullopt;
@@ -195,59 +203,59 @@ QString ShelfEditController::openSeries(const QString &seriesId)
         return i18n("no book or series %1 (see kobold shelf series and books)", seriesId);
     }
     // A one-shot is its book.
-    if (series->key.isEmpty()) {
-        return openBooks({ShelfLibrary::bookId(series->shelfId, series->books.first().id)});
+    if (series->key.empty()) {
+        return openBooks({ShelfLibrary::bookId(series->shelfId, series->books.front().id)});
     }
-    m_kind = QStringLiteral("series");
+    m_kind = "series";
     m_ids = {seriesId};
     m_pageCount = 0;
-    m_results->clear();
-    m_comparison->clear();
+    m_results.clear();
+    m_comparison.clear();
     m_found.clear();
-    setResult(QString());
+    setResult(std::string());
     rebuild();
-    Q_EMIT targetChanged();
+    targetChanged();
     return {};
 }
 
 void ShelfEditController::rebuild()
 {
     const Target current = target();
-    QList<QVariantMap> rows;
-    const auto row = [&rows](const QString &field, const QString &value, const QString &source, bool manual, bool mixed) {
-        rows.append({{QStringLiteral("field"), field},
-                     {QStringLiteral("label"), fieldLabel(field)},
-                     {QStringLiteral("value"), value},
-                     {QStringLiteral("source"), source},
-                     {QStringLiteral("sourceLabel"), value.isEmpty() ? QString() : sourceLabel(source)},
-                     {QStringLiteral("manual"), manual},
-                     {QStringLiteral("mixed"), mixed},
-                     {QStringLiteral("multiline"), field == QLatin1String("summary")}});
+    Rows rows;
+    const auto row = [&rows](const std::string &field, const std::string &value, const std::string &source, bool manual, bool mixed) {
+        rows.push_back({{"field", field},
+                     {"label", fieldLabel(field)},
+                     {"value", value},
+                     {"source", source},
+                     {"sourceLabel", value.empty() ? std::string() : sourceLabel(source)},
+                     {"manual", manual},
+                     {"mixed", mixed},
+                     {"multiline", field == "summary"}});
     };
-    if (m_kind == QLatin1String("series") && current.series) {
+    if (m_kind == "series" && current.series) {
         ShelfLibrary *library = m_context.library();
         const SeriesEdit edit = m_context.database()->seriesEdit(current.series->shelfId, current.series->key);
-        for (const QString &field : ShelfMetadata::seriesFields()) {
-            if (field == QLatin1String("cover")) {
+        for (const std::string &field : ShelfMetadata::seriesFields()) {
+            if (field == "cover") {
                 continue;
             }
-            const QString source = ShelfMetadata::hasField(edit.manual, field) ? QStringLiteral("manual")
-                : ShelfMetadata::hasField(edit.online, field)                  ? QStringLiteral("online")
-                                                                               : QStringLiteral("books");
+            const std::string source = ShelfMetadata::hasField(edit.manual, field) ? "manual"
+                : ShelfMetadata::hasField(edit.online, field)                  ? "online"
+                                                                               : "books";
             row(field, seriesValue(*library, *current.series, field), source, ShelfMetadata::hasField(edit.manual, field), false);
         }
-    } else if (m_kind == QLatin1String("book") && !current.books.isEmpty()) {
-        const ShelfBook &book = current.books.first();
+    } else if (m_kind == "book" && !current.books.empty()) {
+        const ShelfBook &book = current.books.front();
         const BookMetadata metadata = book.effective();
-        for (const QString &field : ShelfMetadata::bookFields()) {
-            if (field != QLatin1String("cover")) {
+        for (const std::string &field : ShelfMetadata::bookFields()) {
+            if (field != "cover") {
                 row(field, ShelfMetadata::fieldText(metadata, field), book.sourceOf(field), ShelfMetadata::hasField(book.manual, field), false);
             }
         }
-    } else if (m_kind == QLatin1String("books")) {
-        for (const QString &field : SharedFields) {
-            QSet<QString> values;
-            QSet<QString> sources;
+    } else if (m_kind == "books") {
+        for (const std::string &field : SharedFields) {
+            std::set<std::string> values;
+            std::set<std::string> sources;
             bool manual = false;
             for (const ShelfBook &book : current.books) {
                 values.insert(ShelfMetadata::fieldText(book.effective(), field));
@@ -255,38 +263,38 @@ void ShelfEditController::rebuild()
                 manual = manual || ShelfMetadata::hasField(book.manual, field);
             }
             const bool mixed = values.size() > 1;
-            row(field, mixed ? QString() : values.values().value(0), sources.size() == 1 ? sources.values().first() : QString(), manual, mixed);
+            row(field, mixed ? std::string() : *values.begin(), sources.size() == 1 ? *sources.begin() : std::string(), manual, mixed);
         }
     }
-    m_fields->setItems(rows);
+    m_fields.setItems(rows);
 }
 
-QString ShelfEditController::coverChoice() const
+std::string ShelfEditController::coverChoice() const
 {
     const Target current = target();
-    if (m_kind == QLatin1String("series") && current.series) {
-        return current.series->edits.coverImage.isEmpty() ? QStringLiteral("file") : QStringLiteral("image");
+    if (m_kind == "series" && current.series) {
+        return current.series->edits.coverImage.empty() ? "file" : "image";
     }
-    if (m_kind != QLatin1String("book") || current.books.isEmpty()) {
+    if (m_kind != "book" || current.books.empty()) {
         return {};
     }
-    const BookMetadata metadata = current.books.first().effective();
-    return !metadata.coverImage.isEmpty() ? QStringLiteral("image") : metadata.coverPage >= 0 ? QStringLiteral("page") : QStringLiteral("file");
+    const BookMetadata metadata = current.books.front().effective();
+    return !metadata.coverImage.empty() ? "image" : metadata.coverPage >= 0 ? "page" : "file";
 }
 
 int ShelfEditController::coverPage() const
 {
     const Target current = target();
-    return m_kind == QLatin1String("book") && !current.books.isEmpty() ? current.books.first().effective().coverPage : -1;
+    return m_kind == "book" && !current.books.empty() ? current.books.front().effective().coverPage : -1;
 }
 
-QString ShelfEditController::coverUrl() const
+std::string ShelfEditController::coverUrl() const
 {
-    if (m_kind == QLatin1String("series")) {
-        return QStringLiteral("image://komga/series/%1?v=%2").arg(m_ids.value(0)).arg(m_coverStamp);
+    if (m_kind == "series") {
+        return "series/" + firstOf(m_ids);
     }
-    if (m_kind == QLatin1String("book")) {
-        return QStringLiteral("image://komga/book/%1?v=%2").arg(m_ids.value(0)).arg(m_coverStamp);
+    if (m_kind == "book") {
+        return "book/" + firstOf(m_ids);
     }
     return {};
 }
@@ -295,67 +303,67 @@ void ShelfEditController::setBusy(bool busy)
 {
     if (m_busy != busy) {
         m_busy = busy;
-        Q_EMIT busyChanged();
+        busyChanged();
     }
 }
 
-void ShelfEditController::setResult(const QString &error, const QString &message)
+void ShelfEditController::setResult(const std::string &error, const std::string &message)
 {
     m_errorString = error;
     m_message = message;
-    Q_EMIT resultChanged();
+    resultChanged();
 }
 
 void ShelfEditController::notify()
 {
     const Target current = target();
-    QStringList bookIds;
+    StringList bookIds;
     for (const ShelfBook &book : current.books) {
-        bookIds.append(ShelfLibrary::bookId(book.shelfId, book.id));
+        bookIds.push_back(ShelfLibrary::bookId(book.shelfId, book.id));
     }
-    QStringList seriesIds;
+    StringList seriesIds;
     if (current.series) {
-        seriesIds.append(current.series->id);
+        seriesIds.push_back(current.series->id);
     }
     ++m_coverStamp;
     if (m_context.changed) {
         m_context.changed(bookIds, seriesIds);
     }
     rebuild();
-    Q_EMIT targetChanged();
+    targetChanged();
 }
 
-QString ShelfEditController::save(const QVariantMap &values)
+std::string ShelfEditController::save(const std::map<std::string, std::string> &values)
 {
     const Target current = target();
-    if (current.books.isEmpty()) {
+    if (current.books.empty()) {
         return i18n("no book to edit");
     }
-    QString error;
+    std::string error;
     bool ok = false;
-    if (m_kind == QLatin1String("series")) {
+    if (m_kind == "series") {
         SeriesMetadata metadata;
-        QStringList fields;
+        StringList fields;
         for (auto it = values.cbegin(); it != values.cend(); ++it) {
-            if (!ShelfMetadata::seriesFields().contains(it.key()) || !ShelfMetadata::setFieldText(&metadata, it.key(), it.value().toString())) {
-                return i18n("\"%1\" is not a valid value for %2", it.value().toString(), it.key());
+            if (!contains(ShelfMetadata::seriesFields(), it->first) || !ShelfMetadata::setFieldText(&metadata, it->first, it->second)) {
+                return i18n("\"%1\" is not a valid value for %2", it->second, it->first);
             }
-            fields.append(it.key());
+            fields.push_back(it->first);
         }
         ok = ShelfEdits::setSeriesFields(m_context.database(), current.series->shelfId, current.series->key, ShelfEdits::Layer::Manual, metadata, fields, {}, &error);
     } else {
         BookMetadata metadata;
-        QStringList fields;
-        const QStringList allowed = m_kind == QLatin1String("books") ? SharedFields : ShelfMetadata::bookFields();
+        StringList fields;
+        const StringList allowed = m_kind == "books" ? SharedFields : ShelfMetadata::bookFields();
         for (auto it = values.cbegin(); it != values.cend(); ++it) {
-            if (!allowed.contains(it.key()) || !ShelfMetadata::setFieldText(&metadata, it.key(), it.value().toString())) {
-                return i18n("\"%1\" is not a valid value for %2", it.value().toString(), it.key());
+            if (!contains(allowed, it->first) || !ShelfMetadata::setFieldText(&metadata, it->first, it->second)) {
+                return i18n("\"%1\" is not a valid value for %2", it->second, it->first);
             }
-            fields.append(it.key());
+            fields.push_back(it->first);
         }
-        QList<qint64> bookIds;
+        std::vector<std::int64_t> bookIds;
         for (const ShelfBook &book : current.books) {
-            bookIds.append(book.id);
+            bookIds.push_back(book.id);
         }
         ok = ShelfEdits::setBookFields(m_context.database(), bookIds, ShelfEdits::Layer::Manual, metadata, fields, {}, &error);
     }
@@ -366,20 +374,20 @@ QString ShelfEditController::save(const QVariantMap &values)
     return {};
 }
 
-QString ShelfEditController::clear(const QString &field)
+std::string ShelfEditController::clear(const std::string &field)
 {
     const Target current = target();
-    if (current.books.isEmpty()) {
+    if (current.books.empty()) {
         return i18n("no book to edit");
     }
-    QString error;
+    std::string error;
     bool ok = false;
-    if (m_kind == QLatin1String("series")) {
+    if (m_kind == "series") {
         ok = ShelfEdits::setSeriesFields(m_context.database(), current.series->shelfId, current.series->key, ShelfEdits::Layer::Manual, {}, {}, {field}, &error);
     } else {
-        QList<qint64> bookIds;
+        std::vector<std::int64_t> bookIds;
         for (const ShelfBook &book : current.books) {
-            bookIds.append(book.id);
+            bookIds.push_back(book.id);
         }
         ok = ShelfEdits::setBookFields(m_context.database(), bookIds, ShelfEdits::Layer::Manual, {}, {}, {field}, &error);
     }
@@ -390,24 +398,24 @@ QString ShelfEditController::clear(const QString &field)
     return {};
 }
 
-QString ShelfEditController::saveCover(const BookMetadata &values, const SeriesMetadata &seriesValues, bool clearing)
+std::string ShelfEditController::saveCover(const BookMetadata &values, const SeriesMetadata &seriesValues, bool clearing)
 {
     const Target current = target();
-    if (current.books.isEmpty()) {
+    if (current.books.empty()) {
         return i18n("no book to edit");
     }
-    const QStringList fields = clearing ? QStringList() : QStringList{QStringLiteral("cover")};
-    const QStringList cleared = clearing ? QStringList{QStringLiteral("cover")} : QStringList();
-    QString error;
+    const StringList fields = clearing ? StringList() : StringList{"cover"};
+    const StringList cleared = clearing ? StringList{"cover"} : StringList();
+    std::string error;
     bool ok = true;
-    if (m_kind == QLatin1String("series")) {
+    if (m_kind == "series") {
         ok = ShelfEdits::setSeriesFields(m_context.database(), current.series->shelfId, current.series->key, ShelfEdits::Layer::Manual, seriesValues, fields, cleared, &error);
         // Back to the first book's cover: the online one goes too.
         if (ok && clearing) {
             ok = ShelfEdits::setSeriesFields(m_context.database(), current.series->shelfId, current.series->key, ShelfEdits::Layer::Online, {}, {}, cleared, &error);
         }
-    } else if (m_kind == QLatin1String("book")) {
-        const QList<qint64> bookIds{current.books.first().id};
+    } else if (m_kind == "book") {
+        const std::vector<std::int64_t> bookIds{current.books.front().id};
         ok = ShelfEdits::setBookFields(m_context.database(), bookIds, ShelfEdits::Layer::Manual, values, fields, cleared, &error);
         if (ok && clearing) {
             ok = ShelfEdits::setBookFields(m_context.database(), bookIds, ShelfEdits::Layer::Online, {}, {}, cleared, &error);
@@ -420,219 +428,219 @@ QString ShelfEditController::saveCover(const BookMetadata &values, const SeriesM
     return {};
 }
 
-QString ShelfEditController::setCoverPage(int page)
+std::string ShelfEditController::setCoverPage(int page)
 {
     BookMetadata values;
     values.coverPage = page;
     return saveCover(values, {}, false);
 }
 
-QString ShelfEditController::setCoverImage(const QUrl &file)
+std::string ShelfEditController::setCoverImage(const std::string &file)
 {
     BookMetadata values;
-    values.coverImage = file.toLocalFile();
+    values.coverImage = file;
     SeriesMetadata seriesValues;
-    seriesValues.coverImage = file.toLocalFile();
+    seriesValues.coverImage = file;
     return saveCover(values, seriesValues, false);
 }
 
-QString ShelfEditController::resetCover()
+std::string ShelfEditController::resetCover()
 {
     return saveCover({}, {}, true);
 }
 
-QString ShelfEditController::lookupText() const
+std::string ShelfEditController::lookupText() const
 {
     const Target current = target();
-    if (m_kind == QLatin1String("series") && current.series) {
+    if (m_kind == "series" && current.series) {
         return current.series->name;
     }
-    if (m_kind != QLatin1String("book") || current.books.isEmpty()) {
+    if (m_kind != "book" || current.books.empty()) {
         return {};
     }
-    const BookMetadata metadata = current.books.first().effective();
-    if (!metadata.isbn.isEmpty()) {
+    const BookMetadata metadata = current.books.front().effective();
+    if (!metadata.isbn.empty()) {
         return metadata.isbn;
     }
-    if (isComic(current.books.first()) && !metadata.series.isEmpty() && metadata.number) {
-        return QStringLiteral("%1 %2").arg(metadata.series, QString::number(*metadata.number));
+    if (isComic(current.books.front()) && !metadata.series.empty() && metadata.number) {
+        return formatted("%1 %2", metadata.series, Text::fromDouble(*metadata.number));
     }
     return metadata.title;
 }
 
-void ShelfEditController::search(const QString &text)
+void ShelfEditController::search(const std::string &text)
 {
     const Target current = target();
-    if (current.books.isEmpty() || m_kind == QLatin1String("books")) {
+    if (current.books.empty() || m_kind == "books") {
         return;
     }
     LookupQuery query;
-    query.series = m_kind == QLatin1String("series");
-    query.comic = isComic(current.books.first());
-    static const QRegularExpression isbn(QStringLiteral("^[0-9Xx-]{10,17}$"));
-    if (!query.series && isbn.match(text.trimmed()).hasMatch()) {
-        query.isbn = QString(text.trimmed()).remove(QLatin1Char('-'));
+    query.series = m_kind == "series";
+    query.comic = isComic(current.books.front());
+    const std::string trimmed = Text::trimmed(text);
+    if (!query.series && trimmed.size() >= 10 && trimmed.size() <= 17 && trimmed.find_first_not_of("0123456789Xx-") == std::string::npos) {
+        query.isbn = Text::replaced(trimmed, "-", "");
     } else {
-        query.title = text.trimmed();
+        query.title = trimmed;
         if (!query.series) {
-            query.author = current.books.first().effective().authors.value(0);
+            query.author = firstOf(current.books.front().effective().authors);
         }
     }
     m_lookup->setComicVineKey(m_comicVineKey);
-    m_results->clear();
-    m_comparison->clear();
+    m_results.clear();
+    m_comparison.clear();
     m_found.clear();
     m_chosen = -1;
     setBusy(true);
-    setResult(QString());
-    m_lookup->search(query, [this](const QList<LookupResult> &results, const QString &error) {
+    setResult(std::string());
+    m_lookup->search(query, [this](const std::vector<LookupResult> &results, const std::string &error) {
         setBusy(false);
         m_found = results;
-        QList<QVariantMap> rows;
+        Rows rows;
         for (const LookupResult &result : results) {
-            rows.append({{QStringLiteral("label"), result.label}, {QStringLiteral("coverUrl"), result.coverUrl.toString()}, {QStringLiteral("source"), result.source}});
+            rows.push_back({{"label", result.label}, {"coverUrl", result.coverUrl.toString()}, {"source", result.source}});
         }
-        m_results->setItems(rows);
-        if (results.isEmpty()) {
-            setResult(error.isEmpty() ? i18n("nothing found") : error);
-            Q_EMIT lookupFinished(false);
+        m_results.setItems(rows);
+        if (results.empty()) {
+            setResult(error.empty() ? i18n("nothing found") : error);
+            lookupFinished(false);
         }
     });
 }
 
 void ShelfEditController::choose(int index)
 {
-    if (index < 0 || index >= m_found.size()) {
+    if (index < 0 || index >= int(m_found.size())) {
         return;
     }
     m_chosen = index;
-    const LookupResult &result = m_found.at(index);
-    const bool series = m_kind == QLatin1String("series");
+    const LookupResult &result = m_found.at(std::size_t(index));
+    const bool series = m_kind == "series";
     const Target current = target();
-    QList<QVariantMap> rows;
-    for (const QString &field : series ? ShelfMetadata::seriesFields() : ShelfMetadata::bookFields()) {
-        const QString found = field == QLatin1String("cover") ? (result.coverUrl.isValid() ? result.coverUrl.toString() : QString())
+    Rows rows;
+    for (const std::string &field : series ? ShelfMetadata::seriesFields() : ShelfMetadata::bookFields()) {
+        const std::string found = field == "cover" ? (result.coverUrl.isValid() ? result.coverUrl.toString() : std::string())
             : series                                          ? ShelfMetadata::fieldText(result.series, field)
                                                               : ShelfMetadata::fieldText(result.metadata, field);
-        if (found.isEmpty()) {
+        if (found.empty()) {
             continue;
         }
-        QString now;
-        if (field != QLatin1String("cover")) {
-            now = series ? seriesValue(*m_context.library(), *current.series, field) : ShelfMetadata::fieldText(current.books.first().effective(), field);
+        std::string now;
+        if (field != "cover") {
+            now = series ? seriesValue(*m_context.library(), *current.series, field) : ShelfMetadata::fieldText(current.books.front().effective(), field);
         }
         // Nothing is checked over a value already there (SPEC-SHELF.md §4.3).
-        rows.append({{QStringLiteral("field"), field},
-                     {QStringLiteral("label"), fieldLabel(field)},
-                     {QStringLiteral("current"), now},
-                     {QStringLiteral("found"), found},
-                     {QStringLiteral("checked"), now.isEmpty() && field != QLatin1String("cover")}});
+        rows.push_back({{"field", field},
+                     {"label", fieldLabel(field)},
+                     {"current", now},
+                     {"found", found},
+                     {"checked", now.empty() && field != "cover"}});
     }
-    m_comparison->setItems(rows);
+    m_comparison.setItems(rows);
 }
 
-void ShelfEditController::setCompared(const QString &field, bool checked)
+void ShelfEditController::setCompared(const std::string &field, bool checked)
 {
-    QList<QVariantMap> rows = m_comparison->items();
-    for (QVariantMap &row : rows) {
-        if (row.value(QStringLiteral("field")).toString() == field) {
-            row.insert(QStringLiteral("checked"), checked);
+    Rows rows = m_comparison.items();
+    for (Json &row : rows) {
+        if (JsonValue::text(row, "field") == field) {
+            row["checked"] = checked;
         }
     }
-    m_comparison->setItems(rows);
+    m_comparison.setItems(rows);
 }
 
 void ShelfEditController::applyLookup(bool copyToVolumes)
 {
-    if (m_chosen < 0 || m_chosen >= m_found.size()) {
+    if (m_chosen < 0 || m_chosen >= int(m_found.size())) {
         return;
     }
-    QStringList chosen;
-    for (const QVariantMap &row : m_comparison->items()) {
-        if (row.value(QStringLiteral("checked")).toBool()) {
-            chosen.append(row.value(QStringLiteral("field")).toString());
+    StringList chosen;
+    for (const Json &row : m_comparison.items()) {
+        if (JsonValue::boolean(row, "checked")) {
+            chosen.push_back(JsonValue::text(row, "field"));
         }
     }
-    if (chosen.isEmpty()) {
+    if (chosen.empty()) {
         return;
     }
-    const LookupResult result = m_found.at(m_chosen);
-    const auto apply = [this, result, chosen, copyToVolumes](const QString &coverImage) {
+    const LookupResult result = m_found.at(std::size_t(m_chosen));
+    const auto apply = [this, result, chosen, copyToVolumes](const std::string &coverImage) {
         const Target current = target();
         BookMetadata bookValues = result.metadata;
         SeriesMetadata seriesValues = result.series;
-        QStringList fields = chosen;
-        if (fields.contains(QLatin1String("cover"))) {
-            if (coverImage.isEmpty()) {
-                fields.removeAll(QStringLiteral("cover"));
+        StringList fields = chosen;
+        if (contains(fields, "cover")) {
+            if (coverImage.empty()) {
+                std::erase(fields, "cover");
             }
             bookValues.coverImage = coverImage;
             bookValues.coverPage = -1;
             seriesValues.coverImage = coverImage;
         }
-        QString error;
+        std::string error;
         bool ok = false;
-        if (m_kind == QLatin1String("series")) {
+        if (m_kind == "series") {
             ok = ShelfEdits::setSeriesFields(m_context.database(), current.series->shelfId, current.series->key, ShelfEdits::Layer::Online, seriesValues, fields, {}, &error);
-            QStringList shared;
-            for (const QString &field : {QStringLiteral("genres"), QStringLiteral("ageRating")}) {
-                if (fields.contains(field)) {
-                    shared.append(field);
+            StringList shared;
+            for (const char *field : {"genres", "ageRating"}) {
+                if (contains(fields, field)) {
+                    shared.push_back(field);
                 }
             }
-            if (ok && copyToVolumes && !shared.isEmpty()) {
+            if (ok && copyToVolumes && !shared.empty()) {
                 BookMetadata copied;
                 copied.genres = seriesValues.genres;
                 copied.ageRating = seriesValues.ageRating;
-                QList<qint64> bookIds;
+                std::vector<std::int64_t> bookIds;
                 for (const ShelfBook &book : current.books) {
-                    bookIds.append(book.id);
+                    bookIds.push_back(book.id);
                 }
                 ok = ShelfEdits::setBookFields(m_context.database(), bookIds, ShelfEdits::Layer::Online, copied, shared, {}, &error);
             }
         } else {
-            ok = ShelfEdits::setBookFields(m_context.database(), {current.books.first().id}, ShelfEdits::Layer::Online, bookValues, fields, {}, &error);
+            ok = ShelfEdits::setBookFields(m_context.database(), {current.books.front().id}, ShelfEdits::Layer::Online, bookValues, fields, {}, &error);
         }
         setBusy(false);
         if (!ok) {
             setResult(error);
-            Q_EMIT lookupFinished(false);
+            lookupFinished(false);
             return;
         }
         notify();
-        setResult(QString(), i18n("Applied: %1.", fields.join(QLatin1String(", "))));
-        Q_EMIT lookupFinished(true);
+        setResult(std::string(), i18n("Applied: %1.", Text::join(fields, ", ")));
+        lookupFinished(true);
     };
     setBusy(true);
-    if (!chosen.contains(QLatin1String("cover"))) {
-        apply(QString());
+    if (!contains(chosen, "cover")) {
+        apply(std::string());
         return;
     }
-    m_lookup->fetchCover(result.coverUrl, [apply](const QByteArray &data) {
-        QString error;
+    m_lookup->fetchCover(result.coverUrl, [apply](const std::string &data) {
+        std::string error;
         apply(ShelfCovers::storeImage(data, &error));
     });
 }
 
-QString ShelfEditController::exportEdits(const QUrl &file)
+std::string ShelfEditController::exportEdits(const std::string &file)
 {
-    QString error;
-    if (!ShelfEdits::exportEdits(*m_context.database(), file.toLocalFile(), &error)) {
+    std::string error;
+    if (!ShelfEdits::exportEdits(*m_context.database(), file, &error)) {
         return error;
     }
     return {};
 }
 
-QString ShelfEditController::importEdits(const QUrl &file)
+std::string ShelfEditController::importEdits(const std::string &file)
 {
-    const ShelfEdits::ImportReport report = ShelfEdits::importEdits(m_context.database(), file.toLocalFile());
+    const ShelfEdits::ImportReport report = ShelfEdits::importEdits(m_context.database(), file);
     if (!report.ok) {
         return report.errorString;
     }
     if (m_context.changed) {
         m_context.changed({}, {});
     }
-    setResult(QString(),
+    setResult(std::string(),
               i18n("Imported: %1 book(s), %2 series; %3 book(s) not found on these shelves.", report.books, report.series, report.unmatched));
     return {};
 }
@@ -643,32 +651,32 @@ ApiKeyStore *ShelfEditController::keyStore()
         return m_context.comicVineKeys;
     }
     if (!m_ownKeyStore) {
-        m_ownKeyStore = new ApiKeyStore(ApiKeyStore::DefaultService, ApiKeyStore::ComicVineKey, this);
+        m_ownKeyStore = std::make_unique<ApiKeyStore>(ApiKeyStore::DefaultService, ApiKeyStore::ComicVineKey);
     }
-    return m_ownKeyStore;
+    return m_ownKeyStore.get();
 }
 
 void ShelfEditController::loadComicVineKey()
 {
     keyStore()->read([this](const ApiKeyStore::Result &result) {
-        m_comicVineKey = result.status == ApiKeyStore::Result::Status::Ok ? result.apiKey : QString();
-        Q_EMIT comicVineKeyChanged();
+        m_comicVineKey = result.status == ApiKeyStore::Result::Status::Ok ? result.apiKey : std::string();
+        comicVineKeyChanged();
     });
 }
 
-void ShelfEditController::setComicVineKey(const QString &key)
+void ShelfEditController::setComicVineKey(const std::string &key)
 {
-    const QString trimmed = key.trimmed();
+    const std::string trimmed = Text::trimmed(key);
     const auto done = [this, trimmed](const ApiKeyStore::Result &result) {
         if (result.status == ApiKeyStore::Result::Status::Error) {
             setResult(result.errorString);
             return;
         }
         m_comicVineKey = trimmed;
-        Q_EMIT comicVineKeyChanged();
-        setResult(QString(), trimmed.isEmpty() ? i18n("ComicVine key removed.") : i18n("ComicVine key stored in the keychain."));
+        comicVineKeyChanged();
+        setResult(std::string(), trimmed.empty() ? i18n("ComicVine key removed.") : i18n("ComicVine key stored in the keychain."));
     };
-    if (trimmed.isEmpty()) {
+    if (trimmed.empty()) {
         keyStore()->remove(done);
     } else {
         keyStore()->write(trimmed, done);

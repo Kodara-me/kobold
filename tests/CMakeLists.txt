@@ -56,6 +56,8 @@ foreach(name IN ITEMS installhinttest kobomountertest kobosyncrunnertest parenta
     kobold_add_test(${name} kobold-services)
 endforeach()
 
+kobold_add_test(appcontrollertest kobold-app)
+
 add_executable(commandlinetest commandlinetest.cpp ${PROJECT_SOURCE_DIR}/src/cli/commandline.cpp)
 target_include_directories(commandlinetest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src/cli)
 target_link_libraries(commandlinetest PRIVATE kobold-services kobold-warnings)
