@@ -18,7 +18,7 @@ add_library(kobold-gui-core STATIC
     kobold-kobo-books.c
     kobold-library.c
     kobold-list.c
-    kobold-pane.c
+    kobold-kobo-page.c
     kobold-settings.c
     kobold-shelf-editor.c
     kobold-ui.c

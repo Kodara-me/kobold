@@ -57,11 +57,11 @@ match, so the effect is visible before saving.
 
 The application starts **locked** when parental control is on. While locked:
 
-- adult series are hidden from the sidebar, the content pane and searches; adult books are
+- adult series are hidden from the sidebar, the content and searches; adult books are
   hidden from collections, read lists and series lists;
 - a **library**, collection or read list whose every series or book is adult is hidden too;
   counts (books, series) leave adult items out;
-- the Kobo pane leaves adult items out of the selection lists and says "2 items hidden"
+- the page of the Kobo leaves adult items out of the selection lists and says "2 items hidden"
   without names;
 - the activity log names an adult book "a hidden book" (sync, preview, progress);
 - covers of adult items are not requested.

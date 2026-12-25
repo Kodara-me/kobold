@@ -9,7 +9,7 @@
 #include "kobold-dialogs.h"
 #include "kobold-kobo-books.h"
 #include "kobold-library.h"
-#include "kobold-pane.h"
+#include "kobold-kobo-page.h"
 #include "kobold-settings.h"
 #include "kobold-shelf-editor.h"
 #include "kobold-window.h"
@@ -164,21 +164,49 @@ TEST(tellsThatNoKeyIsSet)
 TEST(followsAndChecks)
 {
     connectToKomga();
-    GtkWidget *const pane = part(KOBOLD_TYPE_PANE);
+    GtkWidget *const kobo = part(KOBOLD_TYPE_KOBO_PAGE);
     clickRow(part(KOBOLD_TYPE_LIBRARY), "Night Tales");
-    INTERFACE_WAIT_FOR(findListRow(pane, "Night Tales"));
-    clickRow(pane, "Night Tales");
-    INTERFACE_WAIT_FOR(!findListRow(pane, "Night Tales"));
+    INTERFACE_WAIT_FOR(findListRow(kobo, "Night Tales"));
+    clickRow(kobo, "Night Tales");
+    INTERFACE_WAIT_FOR(!findListRow(kobo, "Night Tales"));
+    // With one Kobo there is nothing to choose.
+    CHECK(!firstOf(kobo, GTK_TYPE_DROP_DOWN));
 
     kobold_app_open_item(app, "series", "NARUTO");
     INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_CONTENT), "Naruto 2"));
     GtkWidget *const check = firstOf(findListRow(part(KOBOLD_TYPE_CONTENT), "Naruto 2"), GTK_TYPE_CHECK_BUTTON);
     CHECK(check);
     gtk_check_button_set_active(GTK_CHECK_BUTTON(check), TRUE);
-    INTERFACE_WAIT_FOR(findListRow(pane, "Naruto — Naruto 2"));
-    clickRow(pane, "Naruto — Naruto 2");
-    INTERFACE_WAIT_FOR(!findListRow(pane, "Naruto — Naruto 2"));
+    CHECK(!gtk_widget_get_mapped(kobo));
+    CHECK(click(findNamed(window, "kobo")));
+    INTERFACE_WAIT_FOR(gtk_widget_get_mapped(kobo) && findListRow(kobo, "Naruto — Naruto 2"));
+    clickRow(kobo, "Naruto — Naruto 2");
+    INTERFACE_WAIT_FOR(!findListRow(kobo, "Naruto — Naruto 2"));
+    // The series is still open behind: its row in the library goes back to it.
+    g_signal_emit_by_name(firstOf(part(KOBOLD_TYPE_LIBRARY), GTK_TYPE_LIST_VIEW), "activate", 1U);
+    INTERFACE_WAIT_FOR(gtk_widget_get_mapped(part(KOBOLD_TYPE_CONTENT)));
     INTERFACE_WAIT_FOR(!gtk_check_button_get_active(GTK_CHECK_BUTTON(firstOf(findListRow(part(KOBOLD_TYPE_CONTENT), "Naruto 2"), GTK_TYPE_CHECK_BUTTON))));
+}
+
+// Only then is there one to choose, and more than one to sync.
+TEST(choosesAmongSeveralKobos)
+{
+    connectToKomga();
+    GtkWidget *const kobo = part(KOBOLD_TYPE_KOBO_PAGE);
+    clickRow(part(KOBOLD_TYPE_LIBRARY), "Naruto");
+    INTERFACE_WAIT_FOR(findListRow(kobo, "Naruto"));
+    CHECK(!g_action_group_get_action_enabled(G_ACTION_GROUP(window), "sync-all"));
+
+    library->connectKobo("KOBOeReader1", "N418190054321");
+    gtk_widget_activate_action(window, "win.reload-kobos", nullptr);
+    GtkWidget *chooser = nullptr;
+    INTERFACE_WAIT_FOR(chooser = firstOf(kobo, GTK_TYPE_DROP_DOWN));
+    INTERFACE_WAIT_FOR(g_action_group_get_action_enabled(G_ACTION_GROUP(window), "sync-all"));
+    const std::string first = stateText(KOBOLD_TOPIC_KOBO, "serial");
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(chooser), 1 - gtk_drop_down_get_selected(GTK_DROP_DOWN(chooser)));
+    INTERFACE_WAIT_FOR(stateText(KOBOLD_TOPIC_KOBO, "serial") != first);
+    // Each one has its own selection.
+    INTERFACE_WAIT_FOR(!findListRow(kobo, "Naruto"));
 }
 
 // The last reference stops the thread of the controllers: a window that is closed keeps none.
@@ -224,20 +252,20 @@ TEST(syncs)
 {
     connectToKomga();
     kobold_app_select_book(app, "N1", TRUE, window, kobold_toast_error);
-    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_PANE), "Naruto — Naruto 1"));
-    clickButton(part(KOBOLD_TYPE_PANE), "Preview");
+    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto — Naruto 1"));
+    gtk_widget_activate_action(window, "win.preview", nullptr);
     INTERFACE_WAIT_FOR(dialog() && findLabel(dialog(), "Preview finished."));
     clickButton(dialog(), "Close");
     INTERFACE_WAIT_FOR(!dialog());
-    clickButton(part(KOBOLD_TYPE_PANE), "Sync");
+    clickButton(window, "Sync");
     INTERFACE_WAIT_FOR(dialog() && findLabel(dialog(), "Sync finished."));
     CHECK(Files::exists(library->media + "/KOBOeReader/kobold"));
     clickButton(dialog(), "Close");
     INTERFACE_WAIT_FOR(!dialog());
 
-    clickRow(part(KOBOLD_TYPE_PANE), "Naruto — Naruto 1");
-    INTERFACE_WAIT_FOR(!findListRow(part(KOBOLD_TYPE_PANE), "Naruto — Naruto 1"));
-    clickButton(part(KOBOLD_TYPE_PANE), "Sync");
+    clickRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto — Naruto 1");
+    INTERFACE_WAIT_FOR(!findListRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto — Naruto 1"));
+    clickButton(window, "Sync");
     INTERFACE_WAIT_FOR(dialog() && findRow(dialog(), "Naruto — Naruto 1"));
     GtkWidget *const check = firstOf(findRow(dialog(), "Naruto — Naruto 1"), GTK_TYPE_CHECK_BUTTON);
     CHECK(check);
@@ -245,8 +273,8 @@ TEST(syncs)
     CHECK(gtk_check_button_get_active(GTK_CHECK_BUTTON(check)));
     gtk_check_button_set_active(GTK_CHECK_BUTTON(check), FALSE);
     clickButton(dialog(), "Continue");
-    INTERFACE_WAIT_FOR(findLabel(part(KOBOLD_TYPE_PANE), "Kept on the Kobo"));
-    CHECK(findListRow(part(KOBOLD_TYPE_PANE), "Naruto - Naruto 1"));
+    INTERFACE_WAIT_FOR(findLabel(part(KOBOLD_TYPE_KOBO_PAGE), "Kept on the Kobo"));
+    CHECK(findListRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto - Naruto 1"));
 }
 
 // An operation that ends at once is shown too.
@@ -254,9 +282,9 @@ TEST(tellsThatASyncFailed)
 {
     connectToKomga();
     kobold_app_select_book(app, "N1", TRUE, window, kobold_toast_error);
-    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_PANE), "Naruto — Naruto 1"));
+    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto — Naruto 1"));
     setEnvironment("PATH", library->folder.filePath("nothing"));
-    clickButton(part(KOBOLD_TYPE_PANE), "Sync");
+    clickButton(window, "Sync");
     INTERFACE_WAIT_FOR(dialog() && findLabel(dialog(), "kepubify"));
 }
 
@@ -267,8 +295,8 @@ TEST(asksBeforeClosingDuringASync)
     silent.silent = true;
     library->server.setResponse("GET /api/v1/books/N1/file", silent);
     kobold_app_select_book(app, "N1", TRUE, window, kobold_toast_error);
-    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_PANE), "Naruto — Naruto 1"));
-    clickButton(part(KOBOLD_TYPE_PANE), "Sync");
+    INTERFACE_WAIT_FOR(findListRow(part(KOBOLD_TYPE_KOBO_PAGE), "Naruto — Naruto 1"));
+    clickButton(window, "Sync");
     INTERFACE_WAIT_FOR(kobold_item_flag(state(KOBOLD_TOPIC_OPERATION), "busy") && dialog());
     gtk_window_close(GTK_WINDOW(window));
     INTERFACE_WAIT_FOR(findButton(window, "Quit Anyway"));
@@ -366,13 +394,12 @@ TEST(fitsANarrowWindow)
     // With the 5 pixels of border on each side that it has without a compositor.
     gtk_window_set_default_size(GTK_WINDOW(window), 370, 650);
     GtkWidget *const split = part(ADW_TYPE_NAVIGATION_SPLIT_VIEW);
-    GtkWidget *const overlay = part(ADW_TYPE_OVERLAY_SPLIT_VIEW);
     INTERFACE_WAIT_FOR(adw_navigation_split_view_get_collapsed(ADW_NAVIGATION_SPLIT_VIEW(split)));
-    CHECK(adw_overlay_split_view_get_collapsed(ADW_OVERLAY_SPLIT_VIEW(overlay)));
     INTERFACE_WAIT_FOR(gtk_widget_get_width(window) == 360);
     adw_navigation_split_view_set_show_content(ADW_NAVIGATION_SPLIT_VIEW(split), TRUE);
     gtk_widget_activate_action(window, "win.show-kobo", nullptr);
-    INTERFACE_WAIT_FOR(adw_overlay_split_view_get_show_sidebar(ADW_OVERLAY_SPLIT_VIEW(overlay)));
+    INTERFACE_WAIT_FOR(gtk_widget_get_mapped(part(KOBOLD_TYPE_KOBO_PAGE)));
+    CHECK(findButton(window, "Sync"));
     // Anything too wide is a warning, which ends the test.
     for (const char *const page : {"komga", "kobos", "shelves", "parental", "application"}) {
         openSettings(page);

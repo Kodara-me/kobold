@@ -40,7 +40,7 @@ because removing would lose the only copy.
 - A Komga book kept in case 1 stays on the Kobo and in the manifest with `kept: true`; later
   syncs neither update nor ask about it again. Selecting it again clears the mark.
 - A book kept in case 3 stays with `kept: true` and the reason `not in Komga`.
-- The Kobo pane lists kept books under **Kept on the Kobo**, each with a **Remove Now**
+- The page of the Kobo lists kept books under **Kept on the Kobo**, each with a **Remove Now**
   action (which asks once more).
 
 ## 5. Command line

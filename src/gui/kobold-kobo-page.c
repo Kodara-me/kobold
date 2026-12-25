@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 
-#include "kobold-pane.h"
+#include "kobold-kobo-page.h"
 #include "kobold-list.h"
 
 typedef enum
@@ -12,18 +12,20 @@ typedef enum
   N_SECTIONS
 } Section;
 
-struct _KoboldPane
+struct _KoboldKoboPage
 {
   AdwBin parent_instance;
   KoboldApp *app;
+  GtkWidget *header;
+  GtkWidget *name;
   GtkWidget *kobos;
   GtkStringList *names;
   GPtrArray *serials;
   GtkWidget *state;
   GtkWidget *mount;
+  GtkWidget *mount_unknown;
   GtkWidget *eject;
   GtkWidget *banner;
-  GtkWidget *count;
   GtkWidget *hidden;
   GtkWidget *error;
   GtkWidget *add;
@@ -33,12 +35,12 @@ struct _KoboldPane
   gboolean updating;
 };
 
-G_DEFINE_FINAL_TYPE (KoboldPane, kobold_pane, ADW_TYPE_BIN)
+G_DEFINE_FINAL_TYPE (KoboldKoboPage, kobold_kobo_page, ADW_TYPE_BIN)
 
 static guint opened;
 
 static const KoboldItem *
-kobo (KoboldPane *self)
+kobo (KoboldKoboPage *self)
 {
   return kobold_app_get_state (self->app, KOBOLD_TOPIC_KOBO);
 }
@@ -67,7 +69,7 @@ section_title (gpointer owner, int section)
 static void
 show_row (gpointer owner, KoboldRow *row, KoboldRowView *view)
 {
-  KoboldPane *self = owner;
+  KoboldKoboPage *self = owner;
   gboolean idle = !kobold_item_flag (kobold_app_get_state (self->app, KOBOLD_TOPIC_OPERATION), "busy");
   const char *remove = C_ ("@action:button", "Remove from Selection");
   g_autofree char *cover = NULL;
@@ -115,7 +117,7 @@ show_row (gpointer owner, KoboldRow *row, KoboldRowView *view)
 static void
 activated (gpointer owner, KoboldRow *row)
 {
-  KoboldPane *self = owner;
+  KoboldKoboPage *self = owner;
   if (kobold_row_get_section (row) != SECTION_GROUPS)
     return;
   kobold_app_open_item (self->app, kobold_row_get_text (row, "kind"), kobold_row_get_text (row, "id"));
@@ -125,13 +127,13 @@ activated (gpointer owner, KoboldRow *row)
 static void
 remove_kept (gpointer owner, const char *id)
 {
-  kobold_app_remove_kept_book (KOBOLD_PANE (owner)->app, id, owner, kobold_toast_error);
+  kobold_app_remove_kept_book (KOBOLD_KOBO_PAGE (owner)->app, id, owner, kobold_toast_error);
 }
 
 static void
 clicked (gpointer owner, KoboldRow *row)
 {
-  KoboldPane *self = owner;
+  KoboldKoboPage *self = owner;
   switch ((Section) kobold_row_get_section (row))
     {
     case SECTION_GROUPS:
@@ -157,7 +159,7 @@ clicked (gpointer owner, KoboldRow *row)
 static const KoboldListHooks hooks = { .show = show_row, .activated = activated, .clicked = clicked, .section_title = section_title };
 
 static void
-update_stack (KoboldPane *self)
+update_stack (KoboldKoboPage *self)
 {
   guint rows = 0;
   for (int i = 0; i < N_SECTIONS; i++)
@@ -166,7 +168,7 @@ update_stack (KoboldPane *self)
 }
 
 static void
-update_section (KoboldPane *self, Section section, KoboldTopic topic, const char *key)
+update_section (KoboldKoboPage *self, Section section, KoboldTopic topic, const char *key)
 {
   g_autoptr (KoboldList) list = kobold_app_get (self->app, topic);
   kobold_rows_update (self->sections[section], list, key, section);
@@ -200,16 +202,14 @@ update_kept (gpointer data)
 static void
 update_selection (gpointer data)
 {
-  KoboldPane *self = data;
+  KoboldKoboPage *self = data;
   const KoboldItem *selection = kobold_app_get_state (self->app, KOBOLD_TOPIC_SELECTION);
-  gint64 count = kobold_item_number (selection, "count");
   gint64 hidden = kobold_item_number (selection, "hidden");
-  g_autofree char *count_number = g_strdup_printf ("%" G_GINT64_FORMAT, count);
   g_autofree char *hidden_number = g_strdup_printf ("%" G_GINT64_FORMAT, hidden);
-  g_autofree char *count_text = kobold_format (ngettext ("1 book selected", "%1 books selected", (gulong) count), count_number, NULL);
+  g_autofree char *summary = kobold_kobo_summary (self->app);
   g_autofree char *hidden_text = kobold_format (ngettext ("1 item hidden", "%1 items hidden", (gulong) hidden), hidden_number, NULL);
   gboolean known = *kobold_item_text (kobo (self), "serial") != '\0';
-  kobold_set_optional_label (self->count, known ? count_text : "");
+  kobold_set_label (self->state, summary);
   kobold_set_optional_label (self->hidden, hidden > 0 ? hidden_text : "");
   /* Without a Kobo, the empty list already says what to do. */
   kobold_set_optional_label (self->error, known ? kobold_item_text (selection, "error") : "");
@@ -217,18 +217,31 @@ update_selection (gpointer data)
 
 /* --- The Kobo --- */
 
+char *
+kobold_kobo_summary (KoboldApp *app)
+{
+  const KoboldItem *item = kobold_app_get_state (app, KOBOLD_TOPIC_KOBO);
+  const char *state = kobold_item_flag (item, "connected") ? _ ("Connected") : kobold_item_flag (item, "mountable") ? _ ("Plugged in, not mounted") : _ ("Not connected");
+  gint64 count = kobold_item_number (kobold_app_get_state (app, KOBOLD_TOPIC_SELECTION), "count");
+  g_autofree char *number = g_strdup_printf ("%" G_GINT64_FORMAT, count);
+  g_autofree char *books = kobold_format (ngettext ("1 book", "%1 books", (gulong) count), number, NULL);
+  return g_strjoin (" · ", state, books, NULL);
+}
+
 static void
 update_kobo (gpointer data)
 {
-  KoboldPane *self = data;
+  KoboldKoboPage *self = data;
   const KoboldItem *item = kobo (self);
   const char *serial = kobold_item_text (item, "serial");
   gboolean connected = kobold_item_flag (item, "connected");
   gboolean mountable = kobold_item_flag (item, "mountable");
   gboolean idle = !kobold_item_flag (kobold_app_get_state (self->app, KOBOLD_TOPIC_OPERATION), "busy");
-  const char *state = *serial == '\0' ? _ ("Plug in a Kobo") : connected ? _ ("Connected") : mountable ? _ ("Plugged in, not mounted") : _ ("Not connected");
-  kobold_set_label (self->state, state);
-  gtk_widget_set_visible (self->mount, mountable || (*serial == '\0' && kobold_item_number (item, "unknownUnmounted") > 0));
+  gtk_widget_set_visible (self->header, *serial != '\0');
+  kobold_set_label (self->name, kobold_item_text (item, "name"));
+  gtk_widget_set_visible (self->mount, mountable);
+  gtk_widget_set_visible (self->mount_unknown, kobold_item_number (item, "unknownUnmounted") > 0);
+  gtk_widget_set_sensitive (self->mount_unknown, idle);
   gtk_widget_set_visible (self->eject, connected);
   gtk_widget_set_sensitive (self->mount, idle);
   gtk_widget_set_sensitive (self->add, *serial != '\0');
@@ -238,7 +251,10 @@ update_kobo (gpointer data)
   if (g_ptr_array_find_with_equal_func (self->serials, serial, g_str_equal, &position))
     gtk_drop_down_set_selected (GTK_DROP_DOWN (self->kobos), position);
   self->updating = FALSE;
-  gtk_widget_set_sensitive (self->kobos, self->serials->len > 0 && idle);
+  gtk_widget_set_sensitive (self->kobos, idle);
+  /* There is something to choose with several Kobos only. */
+  gtk_widget_set_visible (self->kobos, self->serials->len > 1);
+  gtk_widget_set_visible (self->name, self->serials->len <= 1);
 
   const char *message = kobold_item_text (item, "syncMessage");
   gboolean reinstall = g_str_equal (kobold_item_text (item, "syncFix"), "reinstall");
@@ -254,7 +270,7 @@ update_kobo (gpointer data)
 static void
 update_kobos (gpointer data)
 {
-  KoboldPane *self = data;
+  KoboldKoboPage *self = data;
   g_autoptr (KoboldList) list = kobold_app_get (self->app, KOBOLD_TOPIC_KOBOS);
   self->updating = TRUE;
   g_autoptr (GStrvBuilder) names = g_strv_builder_new ();
@@ -265,8 +281,6 @@ update_kobos (gpointer data)
       g_ptr_array_add (self->serials, g_strdup (kobold_item_text (item, "serial")));
       g_strv_builder_add (names, kobold_item_text (item, "name"));
     }
-  if (self->serials->len == 0)
-    g_strv_builder_add (names, _ ("No Kobo known yet"));
   g_auto (GStrv) texts = g_strv_builder_end (names);
   gtk_string_list_splice (self->names, 0, g_list_model_get_n_items (G_LIST_MODEL (self->names)), (const char *const *) texts);
   self->updating = FALSE;
@@ -277,11 +291,11 @@ static void
 update_operation (gpointer data)
 {
   update_kobo (data);
-  kobold_list_view_refresh (KOBOLD_PANE (data)->list);
+  kobold_list_view_refresh (KOBOLD_KOBO_PAGE (data)->list);
 }
 
 static void
-kobo_chosen (KoboldPane *self)
+kobo_chosen (KoboldKoboPage *self)
 {
   guint position = gtk_drop_down_get_selected (GTK_DROP_DOWN (self->kobos));
   if (!self->updating && position < self->serials->len)
@@ -289,14 +303,14 @@ kobo_chosen (KoboldPane *self)
 }
 
 static void
-mount_clicked (KoboldPane *self)
+mount_clicked (KoboldKoboPage *self)
 {
   const KoboldItem *item = kobo (self);
   kobold_app_mount_kobo (self->app, kobold_item_flag (item, "mountable") ? kobold_item_text (item, "serial") : "");
 }
 
 static void
-banner_clicked (KoboldPane *self)
+banner_clicked (KoboldKoboPage *self)
 {
   const KoboldItem *item = kobo (self);
   kobold_app_run_kobo_sync (self->app, kobold_item_text (item, "serial"), kobold_item_text (item, "syncFix"));
@@ -307,7 +321,7 @@ banner_clicked (KoboldPane *self)
 static void
 files_chosen (GObject *source, GAsyncResult *result, gpointer data)
 {
-  g_autoptr (KoboldPane) self = data;
+  g_autoptr (KoboldKoboPage) self = data;
   g_autoptr (GListModel) files = gtk_file_dialog_open_multiple_finish (GTK_FILE_DIALOG (source), result, NULL);
   if (files == NULL || self->app == NULL)
     return;
@@ -325,7 +339,7 @@ files_chosen (GObject *source, GAsyncResult *result, gpointer data)
 }
 
 static void
-add_clicked (KoboldPane *self)
+add_clicked (KoboldKoboPage *self)
 {
   g_autoptr (GtkFileDialog) dialog = gtk_file_dialog_new ();
   gtk_file_dialog_set_title (dialog, C_ ("@title:window", "Add Files to the Selection"));
@@ -341,26 +355,26 @@ add_clicked (KoboldPane *self)
 /* --- The widget --- */
 
 static void
-kobold_pane_dispose (GObject *object)
+kobold_kobo_page_dispose (GObject *object)
 {
-  KoboldPane *self = KOBOLD_PANE (object);
+  KoboldKoboPage *self = KOBOLD_KOBO_PAGE (object);
   adw_bin_set_child (ADW_BIN (self), NULL);
   for (int i = 0; i < N_SECTIONS; i++)
     g_clear_object (&self->sections[i]);
   g_clear_pointer (&self->serials, g_ptr_array_unref);
   g_clear_object (&self->app);
-  G_OBJECT_CLASS (kobold_pane_parent_class)->dispose (object);
+  G_OBJECT_CLASS (kobold_kobo_page_parent_class)->dispose (object);
 }
 
 static void
-kobold_pane_class_init (KoboldPaneClass *klass)
+kobold_kobo_page_class_init (KoboldKoboPageClass *klass)
 {
-  G_OBJECT_CLASS (klass)->dispose = kobold_pane_dispose;
-  opened = g_signal_new ("opened", KOBOLD_TYPE_PANE, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
+  G_OBJECT_CLASS (klass)->dispose = kobold_kobo_page_dispose;
+  opened = g_signal_new ("opened", KOBOLD_TYPE_KOBO_PAGE, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 static void
-kobold_pane_init (KoboldPane *self)
+kobold_kobo_page_init (KoboldKoboPage *self)
 {
 }
 
@@ -371,87 +385,58 @@ status_page (const char *icon, const char *title, const char *description)
   adw_status_page_set_icon_name (ADW_STATUS_PAGE (page), icon);
   adw_status_page_set_title (ADW_STATUS_PAGE (page), title);
   adw_status_page_set_description (ADW_STATUS_PAGE (page), description);
-  gtk_widget_add_css_class (page, "compact");
   return page;
 }
 
-static GtkWidget *
-action_button (const char *label, const char *tooltip, const char *action)
-{
-  GtkWidget *button = gtk_button_new_with_label (label);
-  gtk_widget_set_tooltip_text (button, tooltip);
-  gtk_widget_set_hexpand (button, TRUE);
-  gtk_actionable_set_action_name (GTK_ACTIONABLE (button), action);
-  return button;
-}
-
 GtkWidget *
-kobold_pane_new (KoboldApp *app)
+kobold_kobo_page_new (KoboldApp *app)
 {
-  KoboldPane *self = g_object_new (KOBOLD_TYPE_PANE, NULL);
+  KoboldKoboPage *self = g_object_new (KOBOLD_TYPE_KOBO_PAGE, NULL);
   self->app = g_object_ref (app);
   self->serials = g_ptr_array_new_with_free_func (g_free);
 
   self->names = gtk_string_list_new (NULL);
   self->kobos = gtk_drop_down_new (G_LIST_MODEL (self->names), NULL);
-  gtk_widget_set_hexpand (self->kobos, TRUE);
+  gtk_widget_set_halign (self->kobos, GTK_ALIGN_START);
   gtk_widget_set_tooltip_text (self->kobos, _ ("The Kobo whose selection is shown and synced"));
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->kobos), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("Current Kobo"), -1);
   g_signal_connect_object (self->kobos, "notify::selected", G_CALLBACK (kobo_chosen), self, G_CONNECT_SWAPPED);
-  GtkWidget *refresh = kobold_icon_button ("view-refresh-symbolic", C_ ("@action:button", "Look for Kobos"));
-  gtk_actionable_set_action_name (GTK_ACTIONABLE (refresh), "win.reload-kobos");
-  GtkWidget *first = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  gtk_box_append (GTK_BOX (first), self->kobos);
-  gtk_box_append (GTK_BOX (first), refresh);
+  self->name = gtk_label_new (NULL);
+  gtk_label_set_xalign (GTK_LABEL (self->name), 0);
+  gtk_label_set_wrap (GTK_LABEL (self->name), TRUE);
+  gtk_label_set_wrap_mode (GTK_LABEL (self->name), PANGO_WRAP_WORD_CHAR);
+  gtk_widget_add_css_class (self->name, "title-2");
 
-  self->state = gtk_label_new (NULL);
-  gtk_label_set_xalign (GTK_LABEL (self->state), 0);
-  gtk_label_set_ellipsize (GTK_LABEL (self->state), PANGO_ELLIPSIZE_END);
-  gtk_widget_set_hexpand (self->state, TRUE);
-  gtk_widget_add_css_class (self->state, "dimmed");
-  self->mount = gtk_button_new_with_label (C_ ("@action:button", "Mount"));
-  g_signal_connect_object (self->mount, "clicked", G_CALLBACK (mount_clicked), self, G_CONNECT_SWAPPED);
-  self->eject = kobold_icon_button ("media-eject-symbolic", C_ ("@action:button", "Eject"));
-  gtk_widget_set_tooltip_text (self->eject, _ ("Unmount and power off the Kobo, so that it indexes its books"));
-  gtk_actionable_set_action_name (GTK_ACTIONABLE (self->eject), "win.eject");
-  GtkWidget *second = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  gtk_box_append (GTK_BOX (second), self->state);
-  gtk_box_append (GTK_BOX (second), self->mount);
-  gtk_box_append (GTK_BOX (second), self->eject);
-
-  GtkWidget *sync = action_button (C_ ("@action:button", "Sync"), _ ("Copy the selection to the Kobo and remove deselected books"), "win.sync");
-  gtk_widget_add_css_class (sync, "suggested-action");
-  GtkWidget *third = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  gtk_box_set_homogeneous (GTK_BOX (third), TRUE);
-  gtk_box_append (GTK_BOX (third), sync);
-  gtk_box_append (GTK_BOX (third), action_button (C_ ("@action:button", "Preview"), _ ("Show what a sync would change, without changing anything"), "win.preview"));
-
-  self->count = kobold_note ("");
+  self->state = kobold_note ("");
   self->hidden = kobold_note ("");
   self->error = kobold_note ("");
   gtk_widget_remove_css_class (self->error, "dimmed");
   gtk_widget_add_css_class (self->error, "error");
-  GtkWidget *counts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
-  gtk_widget_set_hexpand (counts, TRUE);
-  gtk_widget_set_valign (counts, GTK_ALIGN_CENTER);
-  gtk_box_append (GTK_BOX (counts), self->count);
-  gtk_box_append (GTK_BOX (counts), self->hidden);
-  gtk_box_append (GTK_BOX (counts), self->error);
+  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 3);
+  gtk_widget_set_hexpand (texts, TRUE);
+  gtk_widget_set_valign (texts, GTK_ALIGN_CENTER);
+  GtkWidget *const lines[] = { self->name, self->kobos, self->state, self->hidden, self->error };
+  for (guint i = 0; i < G_N_ELEMENTS (lines); i++)
+    gtk_box_append (GTK_BOX (texts), lines[i]);
+
+  self->mount = gtk_button_new_with_label (C_ ("@action:button", "Mount"));
+  gtk_widget_set_valign (self->mount, GTK_ALIGN_CENTER);
+  g_signal_connect_object (self->mount, "clicked", G_CALLBACK (mount_clicked), self, G_CONNECT_SWAPPED);
   self->add = kobold_icon_button ("list-add-symbolic", C_ ("@action:button", "Add Files…"));
   g_signal_connect_object (self->add, "clicked", G_CALLBACK (add_clicked), self, G_CONNECT_SWAPPED);
-  GtkWidget *fourth = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-  gtk_box_append (GTK_BOX (fourth), counts);
-  gtk_box_append (GTK_BOX (fourth), self->add);
-
-  GtkWidget *top = gtk_box_new (GTK_ORIENTATION_VERTICAL, 9);
+  self->eject = kobold_icon_button ("media-eject-symbolic", C_ ("@action:button", "Eject"));
+  gtk_widget_set_tooltip_text (self->eject, _ ("Unmount and power off the Kobo, so that it indexes its books"));
+  gtk_actionable_set_action_name (GTK_ACTIONABLE (self->eject), "win.eject");
+  GtkWidget *top = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
   gtk_widget_set_margin_start (top, 12);
   gtk_widget_set_margin_end (top, 12);
   gtk_widget_set_margin_top (top, 6);
   gtk_widget_set_margin_bottom (top, 6);
-  gtk_box_append (GTK_BOX (top), first);
-  gtk_box_append (GTK_BOX (top), second);
-  gtk_box_append (GTK_BOX (top), third);
-  gtk_box_append (GTK_BOX (top), fourth);
+  gtk_box_append (GTK_BOX (top), texts);
+  gtk_box_append (GTK_BOX (top), self->mount);
+  gtk_box_append (GTK_BOX (top), self->add);
+  gtk_box_append (GTK_BOX (top), self->eject);
+  self->header = kobold_clamp (top);
 
   GListStore *models = g_list_store_new (G_TYPE_LIST_MODEL);
   for (int i = 0; i < N_SECTIONS; i++)
@@ -464,19 +449,31 @@ kobold_pane_new (KoboldApp *app)
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->list), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("Selection"), -1);
   GtkWidget *scrolled = gtk_scrolled_window_new ();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), self->list);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), kobold_clamp (self->list));
   self->stack = gtk_stack_new ();
   gtk_widget_set_vexpand (self->stack, TRUE);
   gtk_stack_add_named (GTK_STACK (self->stack), scrolled, "list");
-  gtk_stack_add_named (GTK_STACK (self->stack), status_page ("tablet-symbolic", _ ("No Kobo"), _ ("Plug in a Kobo to start.")), "none");
-  gtk_stack_add_named (GTK_STACK (self->stack), status_page ("folder-documents-symbolic", _ ("Nothing selected yet"), _ ("Check books or follow series in the content pane.")), "empty");
+  GtkWidget *none = status_page ("tablet-symbolic", _ ("No Kobo"), _ ("Plug in a Kobo to start."));
+  self->mount_unknown = gtk_button_new_with_label (C_ ("@action:button", "Mount"));
+  g_signal_connect_object (self->mount_unknown, "clicked", G_CALLBACK (mount_clicked), self, G_CONNECT_SWAPPED);
+  GtkWidget *look = gtk_button_new_with_label (C_ ("@action:button", "Look for Kobos"));
+  gtk_actionable_set_action_name (GTK_ACTIONABLE (look), "win.reload-kobos");
+  GtkWidget *buttons = gtk_box_new (GTK_ORIENTATION_VERTICAL, 12);
+  gtk_widget_set_halign (buttons, GTK_ALIGN_CENTER);
+  gtk_widget_add_css_class (self->mount_unknown, "pill");
+  gtk_widget_add_css_class (look, "pill");
+  gtk_box_append (GTK_BOX (buttons), self->mount_unknown);
+  gtk_box_append (GTK_BOX (buttons), look);
+  adw_status_page_set_child (ADW_STATUS_PAGE (none), buttons);
+  gtk_stack_add_named (GTK_STACK (self->stack), none, "none");
+  gtk_stack_add_named (GTK_STACK (self->stack), status_page ("folder-documents-symbolic", _ ("Nothing selected yet"), _ ("Open a series in the library, then follow it or check its books.")), "empty");
 
   self->banner = adw_banner_new ("");
   adw_banner_set_use_markup (ADW_BANNER (self->banner), FALSE);
   g_signal_connect_object (self->banner, "button-clicked", G_CALLBACK (banner_clicked), self, G_CONNECT_SWAPPED);
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append (GTK_BOX (box), self->banner);
-  gtk_box_append (GTK_BOX (box), top);
+  gtk_box_append (GTK_BOX (box), self->header);
   gtk_box_append (GTK_BOX (box), self->stack);
   adw_bin_set_child (ADW_BIN (self), box);
 

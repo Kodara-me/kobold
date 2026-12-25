@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kobold\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 16:17-0500\n"
+"POT-Creation-Date: 2026-12-25 16:59-0500\n"
 "PO-Revision-Date: 2026-10-17\n"
 "Last-Translator: Kira <kira@kodara.me>\n"
 "Language-Team: French\n"
@@ -3240,69 +3240,58 @@ msgstr ""
 msgid "Eject the Kobo so that it indexes the changes."
 msgstr "Éjectez le Kobo pour qu'il indexe les changements."
 
-#: src/gui/kobold-content.c:49
+#: src/gui/kobold-content.c:51
 msgctxt "@action:button"
 msgid "Edit Book…"
 msgstr "Modifier le livre…"
 
-#: src/gui/kobold-content.c:118
+#: src/gui/kobold-content.c:116
 msgctxt "@option:check"
 msgid "Follow on %1"
 msgstr "Suivre sur %1"
 
-#: src/gui/kobold-content.c:118
+#: src/gui/kobold-content.c:116
 msgctxt "@option:check"
 msgid "Follow this series on %1"
 msgstr "Suivre cette série sur %1"
 
-#: src/gui/kobold-content.c:120
+#: src/gui/kobold-content.c:118
 msgid "Plug in a Kobo to choose its books"
 msgstr "Branchez un Kobo pour choisir ses livres"
 
-#: src/gui/kobold-content.c:178
+#: src/gui/kobold-content.c:176
 msgid ""
 "Leave empty for every volume, or enter a range such as 1-10 or 1-3,7,10-"
 msgstr ""
 "Laisser vide pour tous les tomes, ou saisir une plage comme 1-10 ou 1-3,7,10-"
 
-#: src/gui/kobold-content.c:237
+#: src/gui/kobold-content.c:235
 msgctxt "@action:button"
 msgid "Edit Series…"
 msgstr "Modifier la série…"
 
-#: src/gui/kobold-content.c:239 src/gui/kobold-shelf-editor.c:609
+#: src/gui/kobold-content.c:237 src/gui/kobold-shelf-editor.c:609
 msgctxt "@action:button"
 msgid "Find Metadata…"
 msgstr "Chercher les métadonnées…"
 
-#: src/gui/kobold-content.c:260
+#: src/gui/kobold-content.c:258
 msgid "Volumes, such as 1-3,7 (all when empty)"
 msgstr "Tomes, par exemple 1-3,7 (tous si vide)"
 
-#: src/gui/kobold-content.c:287 src/gui/kobold-pane.c:56
+#: src/gui/kobold-content.c:285 src/gui/kobold-kobo-page.c:58
 #: src/gui/kobold-settings.c:376
 msgctxt "@title:group"
 msgid "Books"
 msgstr "Livres"
 
-#: src/gui/kobold-content.c:295 src/gui/kobold-kobo-books.c:99
+#: src/gui/kobold-content.c:293 src/gui/kobold-kobo-books.c:99
 msgid "Loading books…"
 msgstr "Chargement des livres…"
 
-#: src/gui/kobold-content.c:297 src/gui/kobold-kobo-books.c:99
+#: src/gui/kobold-content.c:295 src/gui/kobold-kobo-books.c:99
 msgid "No books"
 msgstr "Aucun livre"
-
-#: src/gui/kobold-content.c:311
-msgid "Choose a series in the sidebar"
-msgstr "Choisir une série dans la barre latérale"
-
-#: src/gui/kobold-content.c:312
-msgid ""
-"Check books, or follow the whole series, to put them on the current Kobo."
-msgstr ""
-"Cocher des livres, ou suivre toute la série, pour les mettre sur le Kobo "
-"actuel."
 
 #: src/gui/kobold-dialogs.c:47 src/gui/kobold-settings.c:565
 #: src/gui/kobold-ui.c:141
@@ -3551,9 +3540,8 @@ msgstr "Relancer"
 msgid "Checking…"
 msgstr "Vérification…"
 
-#: src/gui/kobold-gui.c:32 src/gui/kobold-window.c:147
-#: src/gui/kobold-window.c:237 src/gui/kobold-window.c:444
-#: src/gui/kobold-window.c:477
+#: src/gui/kobold-gui.c:32 src/gui/kobold-window.c:262
+#: src/gui/kobold-window.c:488 src/gui/kobold-window.c:521
 msgid "Kobold"
 msgstr "Kobold"
 
@@ -3782,33 +3770,173 @@ msgctxt "@action:button"
 msgid "Refresh"
 msgstr "Actualiser"
 
-#: src/gui/kobold-library.c:46
+#: src/gui/kobold-kobo-page.c:56
+msgctxt "@title:group"
+msgid "Followed"
+msgstr "Suivis"
+
+#: src/gui/kobold-kobo-page.c:60
+msgctxt "@title:group"
+msgid "Local Files"
+msgstr "Fichiers locaux"
+
+#: src/gui/kobold-kobo-page.c:62
+msgctxt "@title:group"
+msgid "Kept on the Kobo"
+msgstr "Gardés sur le Kobo"
+
+#: src/gui/kobold-kobo-page.c:74
+msgctxt "@action:button"
+msgid "Remove from Selection"
+msgstr "Retirer de la sélection"
+
+#: src/gui/kobold-kobo-page.c:96
+msgctxt "@action:button"
+msgid "Stop Following"
+msgstr "Ne plus suivre"
+
+#: src/gui/kobold-kobo-page.c:104
+msgid "Missing on the computer"
+msgstr "Absent de l'ordinateur"
+
+#: src/gui/kobold-kobo-page.c:108
+msgctxt "@action:button"
+msgid "Remove Now"
+msgstr "Retirer maintenant"
+
+#: src/gui/kobold-kobo-page.c:150
+msgid "%1 will be deleted from the Kobo now."
+msgstr "%1 sera supprimé du Kobo maintenant."
+
+#: src/gui/kobold-kobo-page.c:151
+msgctxt "@action:button"
+msgid "Remove"
+msgstr "Retirer"
+
+#: src/gui/kobold-kobo-page.c:151
+msgctxt "@title:dialog"
+msgid "Remove from the Kobo?"
+msgstr "Retirer du Kobo ?"
+
+#: src/gui/kobold-kobo-page.c:224 src/gui/kobold-settings.c:438
+msgid "Connected"
+msgstr "Connecté"
+
+#: src/gui/kobold-kobo-page.c:224
+msgid "Not connected"
+msgstr "Non connecté"
+
+#: src/gui/kobold-kobo-page.c:224
+msgid "Plugged in, not mounted"
+msgstr "Branché, non monté"
+
+#: src/gui/kobold-kobo-page.c:263 src/gui/kobold-settings.c:401
+msgctxt "@action:button"
+msgid "Reinstall"
+msgstr "Réinstaller"
+
+#: src/gui/kobold-kobo-page.c:264 src/gui/kobold-settings.c:402
+msgctxt "@action:button"
+msgid "Change Key…"
+msgstr "Changer de clé…"
+
+#: src/gui/kobold-kobo-page.c:345
+msgctxt "@title:window"
+msgid "Add Files to the Selection"
+msgstr "Ajouter des fichiers à la sélection"
+
+#: src/gui/kobold-kobo-page.c:347
+msgid "Books (EPUB, PDF, CBZ, CBR)"
+msgstr "Livres (EPUB, PDF, CBZ, CBR)"
+
+#: src/gui/kobold-kobo-page.c:401
+msgid "The Kobo whose selection is shown and synced"
+msgstr "Le Kobo dont la sélection est affichée et synchronisée"
+
+#: src/gui/kobold-kobo-page.c:402
+msgid "Current Kobo"
+msgstr "Kobo actuel"
+
+#: src/gui/kobold-kobo-page.c:422 src/gui/kobold-kobo-page.c:457
+msgctxt "@action:button"
+msgid "Mount"
+msgstr "Monter"
+
+#: src/gui/kobold-kobo-page.c:425
+msgctxt "@action:button"
+msgid "Add Files…"
+msgstr "Ajouter des fichiers…"
+
+#: src/gui/kobold-kobo-page.c:427
+msgctxt "@action:button"
+msgid "Eject"
+msgstr "Éjecter"
+
+#: src/gui/kobold-kobo-page.c:428
+msgid "Unmount and power off the Kobo, so that it indexes its books"
+msgstr "Démonter et mettre hors tension le Kobo, pour qu'il indexe ses livres"
+
+#: src/gui/kobold-kobo-page.c:449
+msgid "Selection"
+msgstr "Sélection"
+
+#: src/gui/kobold-kobo-page.c:456 src/gui/kobold-library.c:124
+msgid "No Kobo"
+msgstr "Aucun Kobo"
+
+#: src/gui/kobold-kobo-page.c:456
+msgid "Plug in a Kobo to start."
+msgstr "Branchez un Kobo pour commencer."
+
+#: src/gui/kobold-kobo-page.c:459
+msgctxt "@action:button"
+msgid "Look for Kobos"
+msgstr "Chercher des Kobo"
+
+#: src/gui/kobold-kobo-page.c:469
+msgid "Nothing selected yet"
+msgstr "Rien n'est sélectionné pour l'instant"
+
+#: src/gui/kobold-kobo-page.c:469
+msgid "Open a series in the library, then follow it or check its books."
+msgstr ""
+"Ouvrir une série de la bibliothèque, puis la suivre ou cocher ses livres."
+
+#: src/gui/kobold-library.c:53
 msgctxt "@action:button"
 msgid "Follow %1 on %2"
 msgstr "Suivre %1 sur %2"
 
-#: src/gui/kobold-library.c:46
+#: src/gui/kobold-library.c:53
 msgctxt "@action:button"
 msgid "Stop Following %1 on %2"
 msgstr "Ne plus suivre %1 sur %2"
 
-#: src/gui/kobold-library.c:97 src/gui/kobold-shelf-editor.c:259
+#: src/gui/kobold-library.c:104 src/gui/kobold-shelf-editor.c:259
 msgid "No Results"
 msgstr "Aucun résultat"
 
-#: src/gui/kobold-library.c:97
+#: src/gui/kobold-library.c:104
 msgid "No series"
 msgstr "Aucune série"
 
-#: src/gui/kobold-library.c:159 src/gui/kobold-library.c:160
+#: src/gui/kobold-library.c:125
+msgid "Plug in a Kobo"
+msgstr "Branchez un Kobo"
+
+#: src/gui/kobold-library.c:132
+msgid "Needs attention"
+msgstr "À vérifier"
+
+#: src/gui/kobold-library.c:246 src/gui/kobold-library.c:247
 msgid "Search series"
 msgstr "Rechercher une série"
 
-#: src/gui/kobold-library.c:167 src/gui/kobold-window.c:472
+#: src/gui/kobold-library.c:255
 msgid "Library"
 msgstr "Bibliothèque"
 
-#: src/gui/kobold-library.c:176
+#: src/gui/kobold-library.c:264
 msgid "Loading the library…"
 msgstr "Chargement de la bibliothèque…"
 
@@ -3819,169 +3947,6 @@ msgstr "Replié"
 #: src/gui/kobold-list.c:254
 msgid "Expanded"
 msgstr "Déplié"
-
-#: src/gui/kobold-pane.c:54
-msgctxt "@title:group"
-msgid "Followed"
-msgstr "Suivis"
-
-#: src/gui/kobold-pane.c:58
-msgctxt "@title:group"
-msgid "Local Files"
-msgstr "Fichiers locaux"
-
-#: src/gui/kobold-pane.c:60
-msgctxt "@title:group"
-msgid "Kept on the Kobo"
-msgstr "Gardés sur le Kobo"
-
-#: src/gui/kobold-pane.c:72
-msgctxt "@action:button"
-msgid "Remove from Selection"
-msgstr "Retirer de la sélection"
-
-#: src/gui/kobold-pane.c:94
-msgctxt "@action:button"
-msgid "Stop Following"
-msgstr "Ne plus suivre"
-
-#: src/gui/kobold-pane.c:102
-msgid "Missing on the computer"
-msgstr "Absent de l'ordinateur"
-
-#: src/gui/kobold-pane.c:106
-msgctxt "@action:button"
-msgid "Remove Now"
-msgstr "Retirer maintenant"
-
-#: src/gui/kobold-pane.c:148
-msgid "%1 will be deleted from the Kobo now."
-msgstr "%1 sera supprimé du Kobo maintenant."
-
-#: src/gui/kobold-pane.c:149
-msgctxt "@action:button"
-msgid "Remove"
-msgstr "Retirer"
-
-#: src/gui/kobold-pane.c:149
-msgctxt "@title:dialog"
-msgid "Remove from the Kobo?"
-msgstr "Retirer du Kobo ?"
-
-#: src/gui/kobold-pane.c:209
-msgid "1 book selected"
-msgid_plural "%1 books selected"
-msgstr[0] "%1 livre sélectionné"
-msgstr[1] "%1 livres sélectionnés"
-
-#: src/gui/kobold-pane.c:229 src/gui/kobold-settings.c:438
-msgid "Connected"
-msgstr "Connecté"
-
-#: src/gui/kobold-pane.c:229
-msgid "Not connected"
-msgstr "Non connecté"
-
-#: src/gui/kobold-pane.c:229
-msgid "Plug in a Kobo"
-msgstr "Branchez un Kobo"
-
-#: src/gui/kobold-pane.c:229
-msgid "Plugged in, not mounted"
-msgstr "Branché, non monté"
-
-#: src/gui/kobold-pane.c:247 src/gui/kobold-settings.c:401
-msgctxt "@action:button"
-msgid "Reinstall"
-msgstr "Réinstaller"
-
-#: src/gui/kobold-pane.c:248 src/gui/kobold-settings.c:402
-msgctxt "@action:button"
-msgid "Change Key…"
-msgstr "Changer de clé…"
-
-#: src/gui/kobold-pane.c:269
-msgid "No Kobo known yet"
-msgstr "Aucun Kobo connu"
-
-#: src/gui/kobold-pane.c:331
-msgctxt "@title:window"
-msgid "Add Files to the Selection"
-msgstr "Ajouter des fichiers à la sélection"
-
-#: src/gui/kobold-pane.c:333
-msgid "Books (EPUB, PDF, CBZ, CBR)"
-msgstr "Livres (EPUB, PDF, CBZ, CBR)"
-
-#: src/gui/kobold-pane.c:398
-msgid "The Kobo whose selection is shown and synced"
-msgstr "Le Kobo dont la sélection est affichée et synchronisée"
-
-#: src/gui/kobold-pane.c:399
-msgid "Current Kobo"
-msgstr "Kobo actuel"
-
-#: src/gui/kobold-pane.c:401
-msgctxt "@action:button"
-msgid "Look for Kobos"
-msgstr "Chercher des Kobo"
-
-#: src/gui/kobold-pane.c:412
-msgctxt "@action:button"
-msgid "Mount"
-msgstr "Monter"
-
-#: src/gui/kobold-pane.c:414
-msgctxt "@action:button"
-msgid "Eject"
-msgstr "Éjecter"
-
-#: src/gui/kobold-pane.c:415
-msgid "Unmount and power off the Kobo, so that it indexes its books"
-msgstr "Démonter et mettre hors tension le Kobo, pour qu'il indexe ses livres"
-
-#: src/gui/kobold-pane.c:422
-msgid "Copy the selection to the Kobo and remove deselected books"
-msgstr "Copier la sélection sur le Kobo et retirer les livres désélectionnés"
-
-#: src/gui/kobold-pane.c:422
-msgctxt "@action:button"
-msgid "Sync"
-msgstr "Synchroniser"
-
-#: src/gui/kobold-pane.c:427
-msgctxt "@action:button"
-msgid "Preview"
-msgstr "Aperçu"
-
-#: src/gui/kobold-pane.c:427
-msgid "Show what a sync would change, without changing anything"
-msgstr "Montrer ce qu'une synchronisation changerait, sans rien modifier"
-
-#: src/gui/kobold-pane.c:440
-msgctxt "@action:button"
-msgid "Add Files…"
-msgstr "Ajouter des fichiers…"
-
-#: src/gui/kobold-pane.c:464
-msgid "Selection"
-msgstr "Sélection"
-
-#: src/gui/kobold-pane.c:471
-msgid "No Kobo"
-msgstr "Aucun Kobo"
-
-#: src/gui/kobold-pane.c:471
-msgid "Plug in a Kobo to start."
-msgstr "Branchez un Kobo pour commencer."
-
-#: src/gui/kobold-pane.c:472
-msgid "Check books or follow series in the content pane."
-msgstr "Cochez des livres ou suivez des séries dans le panneau central."
-
-#: src/gui/kobold-pane.c:472
-msgid "Nothing selected yet"
-msgstr "Rien n'est sélectionné pour l'instant"
 
 #: src/gui/kobold-settings.c:152
 msgid "Connected as %1"
@@ -4595,7 +4560,7 @@ msgstr "Vider le cache des couvertures"
 msgid "Size on disk"
 msgstr "Taille sur le disque"
 
-#: src/gui/kobold-settings.c:1070 src/gui/kobold-window.c:267
+#: src/gui/kobold-settings.c:1070 src/gui/kobold-window.c:292
 msgid "Preferences"
 msgstr "Préférences"
 
@@ -4765,105 +4730,118 @@ msgctxt "@action:button"
 msgid "Quit Anyway"
 msgstr "Quitter quand même"
 
-#: src/gui/kobold-window.c:153
+#: src/gui/kobold-window.c:151
 msgid "Adult content is hidden; enter the PIN to show it"
 msgstr "Le contenu adulte est caché ; saisissez le NIP pour l'afficher"
 
-#: src/gui/kobold-window.c:153
+#: src/gui/kobold-window.c:151
 msgid "Hide adult content again"
 msgstr "Cacher de nouveau le contenu adulte"
 
-#: src/gui/kobold-window.c:249
+#: src/gui/kobold-window.c:161 src/gui/kobold-window.c:533
+msgid "Kobo"
+msgstr "Kobo"
+
+#: src/gui/kobold-window.c:274
 msgctxt "@info:credit"
 msgid "AI pair programmer: specifications and code"
 msgstr "Programmeuse IA en binôme : spécifications et code"
 
-#: src/gui/kobold-window.c:261
+#: src/gui/kobold-window.c:286
 msgid "Sync"
 msgstr "Synchroniser"
 
-#: src/gui/kobold-window.c:262
+#: src/gui/kobold-window.c:287
 msgid "Preview the sync"
 msgstr "Prévisualiser la synchronisation"
 
-#: src/gui/kobold-window.c:263
+#: src/gui/kobold-window.c:288 src/gui/kobold-window.c:513
 msgid "Search the library"
 msgstr "Chercher dans la bibliothèque"
 
-#: src/gui/kobold-window.c:264
+#: src/gui/kobold-window.c:289
 msgid "Reload the library"
 msgstr "Recharger la bibliothèque"
 
-#: src/gui/kobold-window.c:265
+#: src/gui/kobold-window.c:290
 msgid "Look for Kobos"
 msgstr "Chercher des Kobo"
 
-#: src/gui/kobold-window.c:266
-msgid "Show or hide the Kobo panel"
-msgstr "Afficher ou masquer le panneau du Kobo"
+#: src/gui/kobold-window.c:291
+msgid "Show the Kobo"
+msgstr "Afficher le Kobo"
 
-#: src/gui/kobold-window.c:268
+#: src/gui/kobold-window.c:293
 msgid "Close the window"
 msgstr "Fermer la fenêtre"
 
-#: src/gui/kobold-window.c:370
-msgctxt "@action:inmenu"
-msgid "Sync All Connected Kobos"
-msgstr "Synchroniser tous les Kobo connectés"
-
-#: src/gui/kobold-window.c:371
-msgctxt "@action:inmenu"
-msgid "Send Reading Progress"
-msgstr "Envoyer la progression de lecture"
-
-#: src/gui/kobold-window.c:372
-msgctxt "@action:inmenu"
-msgid "Preview Reading Progress"
-msgstr "Aperçu de la progression de lecture"
-
-#: src/gui/kobold-window.c:373
+#: src/gui/kobold-window.c:419
 msgctxt "@action:inmenu"
 msgid "Reload Library"
 msgstr "Recharger la bibliothèque"
 
-#: src/gui/kobold-window.c:374
+#: src/gui/kobold-window.c:420
 msgctxt "@action:inmenu"
 msgid "Diagnostics"
 msgstr "Diagnostic"
 
-#: src/gui/kobold-window.c:375
+#: src/gui/kobold-window.c:421
 msgctxt "@action:inmenu"
 msgid "Preferences"
 msgstr "Préférences"
 
-#: src/gui/kobold-window.c:376
+#: src/gui/kobold-window.c:422
 msgctxt "@action:inmenu"
 msgid "Keyboard Shortcuts"
 msgstr "Raccourcis clavier"
 
-#: src/gui/kobold-window.c:377
+#: src/gui/kobold-window.c:423
 msgctxt "@action:inmenu"
 msgid "About Kobold"
 msgstr "À propos de Kobold"
 
-#: src/gui/kobold-window.c:391
+#: src/gui/kobold-window.c:429
 msgctxt "@action:button"
 msgid "Main Menu"
 msgstr "Menu principal"
 
-#: src/gui/kobold-window.c:412
+#: src/gui/kobold-window.c:437
+msgctxt "@action:inmenu"
+msgid "Preview Sync"
+msgstr "Aperçu de la synchronisation"
+
+#: src/gui/kobold-window.c:438
+msgctxt "@action:inmenu"
+msgid "Sync All Connected Kobos"
+msgstr "Synchroniser tous les Kobo connectés"
+
+#: src/gui/kobold-window.c:439
+msgctxt "@action:inmenu"
+msgid "Send Reading Progress"
+msgstr "Envoyer la progression de lecture"
+
+#: src/gui/kobold-window.c:440
+msgctxt "@action:inmenu"
+msgid "Preview Reading Progress"
+msgstr "Aperçu de la progression de lecture"
+
+#: src/gui/kobold-window.c:443
+msgctxt "@action:button"
+msgid "Sync"
+msgstr "Synchroniser"
+
+#: src/gui/kobold-window.c:445
+msgid "More about the sync"
+msgstr "Autres actions de synchronisation"
+
+#: src/gui/kobold-window.c:447
+msgid "Copy the selection to the Kobo and remove deselected books"
+msgstr "Copier la sélection sur le Kobo et retirer les livres désélectionnés"
+
+#: src/gui/kobold-window.c:469
 msgctxt "@action:button"
 msgid "Open Preferences…"
 msgstr "Ouvrir les préférences…"
-
-#: src/gui/kobold-window.c:424
-msgctxt "@action:inmenu"
-msgid "Show Kobo Panel"
-msgstr "Afficher le panneau du Kobo"
-
-#: src/gui/kobold-window.c:490
-msgid "Kobo"
-msgstr "Kobo"
 
 #: data/me.kodara.kobold.desktop:4
 msgid "Kobo Sync for Komga"
@@ -4932,7 +4910,9 @@ msgstr "Une nouvelle application pour GNOME, sans Qt ni KDE."
 
 #: data/me.kodara.kobold.metainfo.xml:41
 msgid "New GTK 4 and libadwaita interface, usable from a 360 pixel wide window"
-msgstr "Nouvelle interface GTK 4 et libadwaita, utilisable dès une fenêtre de 360 pixels de large"
+msgstr ""
+"Nouvelle interface GTK 4 et libadwaita, utilisable dès une fenêtre de 360 "
+"pixels de large"
 
 #: data/me.kodara.kobold.metainfo.xml:42
 msgid "Sideload mode for each Kobo"
@@ -4980,3 +4960,37 @@ msgstr ""
 #: data/me.kodara.kobold.metainfo.xml:56
 msgid "Parental control, mount and eject, English and French"
 msgstr "Contrôle parental, montage et éjection, anglais et français"
+
+#~ msgid "1 book selected"
+#~ msgid_plural "%1 books selected"
+#~ msgstr[0] "%1 livre sélectionné"
+#~ msgstr[1] "%1 livres sélectionnés"
+
+#~ msgid "Choose a series in the sidebar"
+#~ msgstr "Choisir une série dans la barre latérale"
+
+#~ msgid ""
+#~ "Check books, or follow the whole series, to put them on the current Kobo."
+#~ msgstr ""
+#~ "Cocher des livres, ou suivre toute la série, pour les mettre sur le Kobo "
+#~ "actuel."
+
+#~ msgid "No Kobo known yet"
+#~ msgstr "Aucun Kobo connu"
+
+#~ msgctxt "@action:button"
+#~ msgid "Preview"
+#~ msgstr "Aperçu"
+
+#~ msgid "Show what a sync would change, without changing anything"
+#~ msgstr "Montrer ce qu'une synchronisation changerait, sans rien modifier"
+
+#~ msgid "Check books or follow series in the content pane."
+#~ msgstr "Cochez des livres ou suivez des séries dans le panneau central."
+
+#~ msgid "Show or hide the Kobo panel"
+#~ msgstr "Afficher ou masquer le panneau du Kobo"
+
+#~ msgctxt "@action:inmenu"
+#~ msgid "Show Kobo Panel"
+#~ msgstr "Afficher le panneau du Kobo"

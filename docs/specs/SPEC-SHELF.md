@@ -120,7 +120,7 @@ the next source.
 ## 6. Browsing, selection and sync
 
 - The sidebar shows a section per shelf after the Komga libraries, with its series; the
-  content pane, follow switch and volume ranges work as for Komga
+  content, follow switch and volume ranges work as for Komga
   ([SPEC-SELECTION.md](SPEC-SELECTION.md)).
 - Ids: books `shelf:<shelf id>:<book id>`, series `shelf:<shelf id>:s<series id>`. The
   selection stores them like Komga ids; following a shelf series picks up new volumes found

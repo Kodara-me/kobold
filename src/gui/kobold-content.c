@@ -10,7 +10,6 @@ struct _KoboldContent
   AdwBin parent_instance;
   KoboldApp *app;
   GListStore *rows;
-  GtkWidget *stack;
   GtkWidget *cover;
   GtkWidget *title;
   GtkWidget *details;
@@ -40,7 +39,10 @@ show_book (gpointer owner, KoboldRow *row, KoboldRowView *view)
   KoboldContent *self = owner;
   const char *id = kobold_row_get_text (row, "id");
   const char *selection = kobold_row_get_text (row, "selection");
-  kobold_row_view_set_texts (view, kobold_row_get_text (row, "title"), kobold_row_get_text (row, "subtitle"));
+  /* The switch of a followed series already says why its books are checked. */
+  const KoboldItem *content = kobold_app_get_state (self->app, KOBOLD_TOPIC_CONTENT);
+  gboolean said = g_str_equal (selection, "group") && kobold_item_flag (content, "followed");
+  kobold_row_view_set_texts (view, kobold_row_get_text (row, "title"), said ? "" : kobold_row_get_text (row, "subtitle"));
   g_autofree char *cover = g_strconcat ("book/", id, NULL);
   kobold_row_view_set_cover (view, cover);
   /* A book followed with its series is not chosen one by one. */
@@ -101,11 +103,7 @@ update (gpointer data)
   const KoboldItem *item = kobold_app_get_state (self->app, KOBOLD_TOPIC_CONTENT);
   const char *kind = kobold_item_text (item, "kind");
   if (*kind == '\0')
-    {
-      gtk_stack_set_visible_child_name (GTK_STACK (self->stack), "nothing");
-      return;
-    }
-  gtk_stack_set_visible_child_name (GTK_STACK (self->stack), "item");
+    return;
   gboolean series = g_str_equal (kind, "series");
   const char *cover = kobold_item_text (item, "cover");
   gtk_widget_set_visible (self->cover, *cover != '\0');
@@ -136,7 +134,7 @@ update (gpointer data)
   self->updating = FALSE;
   gtk_widget_set_sensitive (self->follow, can);
   gtk_widget_set_sensitive (self->volumes, can);
-  gtk_widget_set_visible (self->volumes, series);
+  gtk_widget_set_visible (self->volumes, series && kobold_item_flag (item, "followed"));
   update_books_stack (self);
 }
 
@@ -287,7 +285,7 @@ kobold_content_new (KoboldApp *app)
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->list), GTK_ACCESSIBLE_PROPERTY_LABEL, C_ ("@title:group", "Books"), -1);
   GtkWidget *scrolled = gtk_scrolled_window_new ();
   gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), self->list);
+  gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), kobold_clamp (self->list));
   GtkWidget *spinner = adw_spinner_new ();
   gtk_widget_set_size_request (spinner, 32, 32);
   gtk_widget_set_halign (spinner, GTK_ALIGN_CENTER);
@@ -303,17 +301,10 @@ kobold_content_new (KoboldApp *app)
   gtk_stack_add_named (GTK_STACK (self->books_stack), empty, "empty");
 
   GtkWidget *item = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (item), make_header (self));
+  gtk_box_append (GTK_BOX (item), kobold_clamp (make_header (self)));
   gtk_box_append (GTK_BOX (item), self->books_stack);
 
-  GtkWidget *nothing = adw_status_page_new ();
-  adw_status_page_set_icon_name (ADW_STATUS_PAGE (nothing), "folder-documents-symbolic");
-  adw_status_page_set_title (ADW_STATUS_PAGE (nothing), _ ("Choose a series in the sidebar"));
-  adw_status_page_set_description (ADW_STATUS_PAGE (nothing), _ ("Check books, or follow the whole series, to put them on the current Kobo."));
-  self->stack = gtk_stack_new ();
-  gtk_stack_add_named (GTK_STACK (self->stack), nothing, "nothing");
-  gtk_stack_add_named (GTK_STACK (self->stack), item, "item");
-  adw_bin_set_child (ADW_BIN (self), self->stack);
+  adw_bin_set_child (ADW_BIN (self), item);
 
   kobold_watch (app, KOBOLD_TOPIC_CONTENT, update, self);
   kobold_watch (app, KOBOLD_TOPIC_BOOKS, update_books, self);

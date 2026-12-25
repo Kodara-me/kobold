@@ -123,7 +123,7 @@ int main(int argc, char **argv)
     app = kobold_app_new(icons);
     g_free(icons);
     window = kobold_window_new(application, app);
-    resize(1240, 780);
+    resize(970, 730);
     gtk_window_present(GTK_WINDOW(window));
     kobold_app_start(app);
     kobold_app_save_api_key(app, "demo");
@@ -149,7 +149,7 @@ int main(int argc, char **argv)
     take("4-preview");
     closeDialog();
 
-    resize(800, 780);
+    resize(700, 730);
     take("5-medium");
     // The border of a window without a compositor is 5 pixels wide.
     resize(370, 730);
@@ -161,14 +161,13 @@ int main(int argc, char **argv)
     take("5-narrow-series");
     gtk_widget_activate_action(window, "win.show-kobo", nullptr);
     take("5-narrow-kobo");
-    gtk_widget_activate_action(window, "win.show-kobo", nullptr);
     openSettings("komga");
     take("5-narrow-settings");
     closeDialog();
     kobold_show_kobo_books(window, app, kobold_item_text(state(KOBOLD_TOPIC_KOBO), "serial"));
     take("5-narrow-kobo-books");
     closeDialog();
-    resize(1240, 780);
+    resize(970, 730);
 
     for (const char *const page : {"komga", "kobos", "shelves", "parental", "application"}) {
         openSettings(page);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 
 #include "kobold-library.h"
+#include "kobold-kobo-page.h"
 #include "kobold-list.h"
 
 struct _KoboldLibrary
@@ -8,6 +9,11 @@ struct _KoboldLibrary
   AdwBin parent_instance;
   KoboldApp *app;
   GListStore *rows;
+  GtkWidget *kobo;
+  GtkWidget *kobo_name;
+  GtkWidget *kobo_state;
+  gboolean kobo_shown;
+  GtkWidget *search_bar;
   GtkWidget *search;
   GtkWidget *stack;
   GtkWidget *status;
@@ -17,6 +23,7 @@ struct _KoboldLibrary
 G_DEFINE_FINAL_TYPE (KoboldLibrary, kobold_library, ADW_TYPE_BIN)
 
 static guint opened;
+static guint kobo_opened;
 
 static gboolean
 is_header (KoboldRow *row)
@@ -35,7 +42,7 @@ show_row (gpointer owner, KoboldRow *row, KoboldRowView *view)
   kobold_row_view_set_texts (view, title, header ? "" : kobold_row_get_text (row, "subtitle"));
   kobold_row_view_set_heading (view, header, kobold_row_get_flag (row, "expanded"));
   kobold_row_view_set_note (view, header ? kobold_row_get_text (row, "subtitle") : "");
-  kobold_row_view_set_current (view, kobold_row_get_flag (row, "current"));
+  kobold_row_view_set_current (view, !self->kobo_shown && kobold_row_get_flag (row, "current"));
   g_autofree char *cover = series ? g_strconcat ("series/", kobold_row_get_text (row, "id"), NULL) : NULL;
   kobold_row_view_set_cover (view, cover);
   /* A collection or a read list is followed from its own page. */
@@ -108,9 +115,47 @@ update_rows (gpointer data)
 }
 
 static void
+update_kobo (gpointer data)
+{
+  KoboldLibrary *self = data;
+  const KoboldItem *kobo = kobold_app_get_state (self->app, KOBOLD_TOPIC_KOBO);
+  if (*kobold_item_text (kobo, "serial") == '\0')
+    {
+      kobold_set_label (self->kobo_name, _ ("No Kobo"));
+      kobold_set_label (self->kobo_state, _ ("Plug in a Kobo"));
+      return;
+    }
+  g_autofree char *summary = kobold_kobo_summary (self->app);
+  /* The page of the Kobo tells what is wrong, and mends it. */
+  gboolean wrong = *kobold_item_text (kobo, "syncMessage") != '\0';
+  kobold_set_label (self->kobo_name, kobold_item_text (kobo, "name"));
+  kobold_set_label (self->kobo_state, wrong ? _ ("Needs attention") : summary);
+}
+
+static void
 refresh (gpointer data)
 {
+  update_kobo (data);
   kobold_list_view_refresh (KOBOLD_LIBRARY (data)->list);
+}
+
+void
+kobold_library_set_kobo_shown (KoboldLibrary *self, gboolean shown)
+{
+  if (self->kobo_shown == shown)
+    return;
+  self->kobo_shown = shown;
+  if (shown)
+    gtk_widget_add_css_class (self->kobo, "current");
+  else
+    gtk_widget_remove_css_class (self->kobo, "current");
+  kobold_list_view_refresh (self->list);
+}
+
+static void
+kobo_clicked (KoboldLibrary *self)
+{
+  g_signal_emit (self, kobo_opened, 0);
 }
 
 static void
@@ -122,7 +167,14 @@ search_changed (KoboldLibrary *self)
 void
 kobold_library_focus_search (KoboldLibrary *self)
 {
+  gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (self->search_bar), TRUE);
   gtk_widget_grab_focus (self->search);
+}
+
+void
+kobold_library_bind_search (KoboldLibrary *self, GtkWidget *toggle)
+{
+  g_object_bind_property (self->search_bar, "search-mode-enabled", toggle, "active", G_BINDING_BIDIRECTIONAL | G_BINDING_SYNC_CREATE);
 }
 
 static void
@@ -140,12 +192,47 @@ static void
 kobold_library_class_init (KoboldLibraryClass *klass)
 {
   G_OBJECT_CLASS (klass)->dispose = kobold_library_dispose;
+  kobo_opened = g_signal_new ("kobo-opened", KOBOLD_TYPE_LIBRARY, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
   opened = g_signal_new ("opened", KOBOLD_TYPE_LIBRARY, G_SIGNAL_RUN_LAST, 0, NULL, NULL, NULL, G_TYPE_NONE, 0);
 }
 
 static void
 kobold_library_init (KoboldLibrary *self)
 {
+}
+
+static GtkWidget *
+make_line (const char *style)
+{
+  GtkWidget *label = gtk_label_new (NULL);
+  gtk_label_set_xalign (GTK_LABEL (label), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+  gtk_widget_add_css_class (label, style);
+  return label;
+}
+
+/* The Kobo comes before the library: it is a place to go to, as a series is. */
+static GtkWidget *
+make_kobo (KoboldLibrary *self)
+{
+  self->kobo_name = make_line ("heading");
+  self->kobo_state = make_line ("caption");
+  gtk_widget_add_css_class (self->kobo_state, "dimmed");
+  GtkWidget *texts = gtk_box_new (GTK_ORIENTATION_VERTICAL, 2);
+  gtk_box_append (GTK_BOX (texts), self->kobo_name);
+  gtk_box_append (GTK_BOX (texts), self->kobo_state);
+  GtkWidget *icon = gtk_image_new_from_icon_name ("tablet-symbolic");
+  gtk_image_set_pixel_size (GTK_IMAGE (icon), 24);
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12);
+  gtk_box_append (GTK_BOX (box), icon);
+  gtk_box_append (GTK_BOX (box), texts);
+  self->kobo = gtk_button_new ();
+  gtk_button_set_child (GTK_BUTTON (self->kobo), box);
+  gtk_widget_set_name (self->kobo, "kobo");
+  gtk_widget_add_css_class (self->kobo, "flat");
+  gtk_widget_add_css_class (self->kobo, "kobold-kobo");
+  g_signal_connect_object (self->kobo, "clicked", G_CALLBACK (kobo_clicked), self, G_CONNECT_SWAPPED);
+  return self->kobo;
 }
 
 GtkWidget *
@@ -158,9 +245,10 @@ kobold_library_new (KoboldApp *app)
   self->search = gtk_search_entry_new ();
   gtk_search_entry_set_placeholder_text (GTK_SEARCH_ENTRY (self->search), _ ("Search series"));
   gtk_accessible_update_property (GTK_ACCESSIBLE (self->search), GTK_ACCESSIBLE_PROPERTY_LABEL, _ ("Search series"), -1);
-  gtk_widget_set_margin_start (self->search, 9);
-  gtk_widget_set_margin_end (self->search, 9);
-  gtk_widget_set_margin_bottom (self->search, 6);
+  gtk_widget_set_hexpand (self->search, TRUE);
+  self->search_bar = gtk_search_bar_new ();
+  gtk_search_bar_set_child (GTK_SEARCH_BAR (self->search_bar), self->search);
+  gtk_search_bar_connect_entry (GTK_SEARCH_BAR (self->search_bar), GTK_EDITABLE (self->search));
   g_signal_connect_object (self->search, "search-changed", G_CALLBACK (search_changed), self, G_CONNECT_SWAPPED);
 
   self->list = kobold_list_view_new (app, G_LIST_MODEL (self->rows), &hooks, self, 42);
@@ -183,7 +271,8 @@ kobold_library_new (KoboldApp *app)
   gtk_stack_add_named (GTK_STACK (self->stack), self->status, "status");
 
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_box_append (GTK_BOX (box), self->search);
+  gtk_box_append (GTK_BOX (box), self->search_bar);
+  gtk_box_append (GTK_BOX (box), make_kobo (self));
   gtk_box_append (GTK_BOX (box), self->stack);
   adw_bin_set_child (ADW_BIN (self), box);
 
@@ -193,6 +282,8 @@ kobold_library_new (KoboldApp *app)
   /* What the star of a series says and allows. */
   kobold_watch (app, KOBOLD_TOPIC_KOBO, refresh, self);
   kobold_watch (app, KOBOLD_TOPIC_OPERATION, refresh, self);
+  kobold_watch (app, KOBOLD_TOPIC_SELECTION, update_kobo, self);
+  update_kobo (self);
   update_rows (self);
   return GTK_WIDGET (self);
 }

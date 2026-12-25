@@ -40,6 +40,9 @@ void kobold_toast_error (gpointer widget, const char *error);
 typedef void (*KoboldConfirmed) (gpointer owner, const char *data);
 void kobold_confirm (GtkWidget *owner, const char *heading, const char *body, const char *accept, gboolean destructive, KoboldConfirmed confirmed, const char *data);
 
+/* Keeps a page readable on a wide window. */
+GtkWidget *kobold_clamp (GtkWidget *child);
+
 /* A titled group of rows. */
 GtkWidget *kobold_group (const char *title, const char *description);
 /* A row that does something: a title, a description and a button. clicked may be NULL, to connect made instead. */

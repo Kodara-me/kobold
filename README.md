@@ -48,7 +48,8 @@ features as the CLI (SPEC-APP.md):
   sideload mode, backup before sync and the books on the Kobo; parental control; application
   icon; cover cache. **Diagnostics** (`kobold doctor`) is in the main menu.
 
-The current Kobo is chosen in the pane on the right. The window fits from 360 pixels wide, and
+The window opens on the current Kobo and what is selected for it; with several Kobos, that is
+also where to choose one. It fits from 360 pixels wide, and
 follows the light or dark style of the system. When the Komga sync endpoint of a connected Kobo
 is broken (for example after a firmware update), the window offers to reinstall it.
 
@@ -204,7 +205,7 @@ kobold select remove-file notes.pdf    # leaves the Kobo at the next sync, after
 kobold select list                      # local files missing on the computer are marked
 ```
 
-In the application: the **+** button of the Kobo pane.
+In the application: the **+** button on the page of the Kobo.
 
 ### Shelves: books outside Komga
 

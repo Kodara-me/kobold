@@ -182,10 +182,10 @@ Exit codes: those of SPEC.md §12. `status` exits with 0 for `ok` and for "not i
   - a short note: EPUB books are synced by Komga over Wi-Fi; comics and PDF stay with
     Kobold; the selection does not apply to EPUB books.
 - Sign-in dialog for §4.2: email and password fields, the reason in one sentence, Cancel.
-- Main window: when the check finds a problem on the current Kobo, an `InlineMessage`
-  (warning) above the panes with the message of §6 and its action (Reinstall or Change
+- Main window: when the check finds a problem on the current Kobo, an
+  `AdwBanner` on the page of the Kobo with the message of §6 and its action (Reinstall or Change
   Key…).
-- Content pane: on a Komga-synced Kobo, EPUB books show "Synced by Komga" as subtitle and
+- Content: on a Komga-synced Kobo, EPUB books show "Synced by Komga" as subtitle and
   cannot be checked; the series header says so when all its books are EPUB.
 
 ## 9. Safety

@@ -67,12 +67,12 @@ public:
     }
 
     // Plugs a Kobo in, a Clara HD.
-    void connectKobo() const
+    void connectKobo(const std::string &volume = "KOBOeReader", const std::string &serial = Serial) const
     {
-        const std::string root = media + "/KOBOeReader";
+        const std::string root = media + "/" + volume;
         Files::createFolders(root + "/.kobo");
         writeFile(root + "/.kobo/KoboReader.sqlite");
-        writeFile(root + "/.kobo/version", Serial + ",4.9.77,4.38.21908,4.9.77,4.9.77,00000000-0000-0000-0000-000000000376\n");
+        writeFile(root + "/.kobo/version", serial + ",4.9.77,4.38.21908,4.9.77,4.9.77,00000000-0000-0000-0000-000000000376\n");
     }
 
     static std::string page(const std::vector<Json> &content)

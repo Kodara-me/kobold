@@ -201,9 +201,20 @@ kobold_set_switch (GtkWidget *row, gboolean active)
 }
 
 /* The window's look, on top of libadwaita's. */
+GtkWidget *
+kobold_clamp (GtkWidget *child)
+{
+  /* A list has to stay the one that scrolls, to make only the rows on the screen. */
+  GtkWidget *clamp = GTK_IS_SCROLLABLE (child) ? adw_clamp_scrollable_new () : adw_clamp_new ();
+  g_object_set (clamp, "maximum-size", 760, "tightening-threshold", 700, "child", child, NULL);
+  return clamp;
+}
+
 static const char style[] = ".kobold-list row { padding: 0; }"
                             ".kobold-row { padding: 6px 9px; border-radius: 9px; }"
                             ".kobold-row.current { background-color: alpha(currentColor, 0.1); }"
+                            ".kobold-kobo { margin: 0 6px 6px 6px; padding: 9px; border-radius: 9px; }"
+                            ".kobold-kobo.current { background-color: alpha(currentColor, 0.1); }"
                             ".kobold-row .heading { margin-top: 3px; margin-bottom: 3px; }"
                             ".kobold-cover { border-radius: 4px; }"
                             ".kobold-text, .kobold-text text { background: none; }";

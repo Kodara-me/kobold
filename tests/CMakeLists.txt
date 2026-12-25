@@ -69,7 +69,7 @@ if(XVFB_RUN)
     set(display 100)
     foreach(tests IN ITEMS
         "tellsThatNoKeyIsSet letsEverythingGo followsAndChecks coversComeOnceKomgaAnswers searches"
-        "syncs tellsThatASyncFailed asksBeforeClosingDuringASync"
+        "syncs choosesAmongSeveralKobos tellsThatASyncFailed asksBeforeClosingDuringASync"
         "hidesAdultContent changesTheSettings opensEveryPage"
         "fitsANarrowWindow editsAShelf changesTheBooksOfAKobo"
     )

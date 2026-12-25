@@ -31,39 +31,47 @@ Kobo, settings and diagnostics. Out of scope: automatic sync on connection and n
 
 ## 4. Window layout
 
-Three parts side by side: the library (`AdwNavigationSplitView` sidebar), what is open in it,
-and the current Kobo (`AdwOverlaySplitView` pane).
+Two columns (`AdwNavigationSplitView`): where to go, and what is there. The window stays
+simple: one main action, and nothing said twice *(decision, 2026-12-25)*.
 
 ```
-┌ Library      [☰] ┬ Voyages extraordinaires [▯] ┬ Kobo         – □ × ┐
-│ Search series    │ cover, title                │ [Clara 2E    ▾] [⟳] │
-│ ▾ Comics         │ Follow this series      (●) │ Connected       [⏏] │
-│   series…      ☆ │ Volumes…                    │ [ Sync ] [ Preview ]│
-│ ▾ Novels         │ ☑ book                      │ Followed            │
-│ ▸ Collections    │ ☑ book                      │ Books               │
-└──────────────────┴─────────────────────────────┴─────────────────────┘
+┌ [⌕]   Kobold   [☰] ┬                      [ Sync |▾]  – □ × ┐
+│ ▯ Clara 2E         │ Clara 2E                      [+] [⏏]  │
+│   Connected · 16 … │ Connected · 16 books                   │
+│ ▾ Comics           │ Followed                               │
+│   series…        ☆ │   series…                          [−] │
+│ ▾ Novels           │ Books                                  │
+│ ▸ Collections      │   book…                            [−] │
+└────────────────────┴────────────────────────────────────────┘
 ```
 
-- **Main menu**, in the library's header bar: **Sync All Connected Kobos**, **Send Reading
-  Progress**, **Preview Reading Progress**; **Reload Library**, **Diagnostics**;
+- **Sidebar**: the current Kobo, then the library (§5). The window opens on the page of the
+  Kobo (§7); a row of the library opens its content (§6) in its place.
+- **Sync** is in the header bar of every page. The menu beside it has **Preview Sync**,
+  **Sync All Connected Kobos** (with several known Kobos only), **Send Reading Progress** and
+  **Preview Reading Progress**.
+- **Main menu**, in the sidebar's header bar: **Reload Library**, **Diagnostics**;
   **Preferences**, **Keyboard Shortcuts**, **About Kobold**. The padlock of the parental
-  control is beside it when that control is on.
-- **Width**: up to 960 sp the Kobo pane slides over the content; up to 620 sp the library and
-  the content are two pages of one stack. Everything stays usable from 360 px. The size of
-  the window is kept in `$XDG_STATE_HOME/kobold/window.ini`.
+  control is in that header bar when that control is on.
+- **Width**: up to 620 sp the sidebar and the page are two pages of one stack. Everything
+  stays usable from 360 px. The size of the window is kept in
+  `$XDG_STATE_HOME/kobold/window.ini`.
 - **Current Kobo**: the single connected Kobo; else the Kobo used last (`koboldrc`, group
-  `Application`, key `CurrentKobo`); else the first known. Without any known Kobo, the pane
+  `Application`, key `CurrentKobo`); else the first known. Without any known Kobo, its page
   says so and the selection controls are disabled.
 - Without an API key or with an unreachable Komga, an `AdwBanner` gives the cause and an
   **Open Preferences…** button.
 - **Keyboard**: every control is reached with the keyboard. Shortcuts: Ctrl+S sync, Ctrl+P
-  preview, Ctrl+F search, F5 or Ctrl+R reload the library, Ctrl+K look for Kobos, F9 Kobo
-  pane, Ctrl+, preferences, Ctrl+? shortcuts, Ctrl+W or Ctrl+Q close.
+  preview, Ctrl+F search, F5 or Ctrl+R reload the library, Ctrl+K look for Kobos,
+  Alt+Home the Kobo, Ctrl+, preferences, Ctrl+? shortcuts, Ctrl+W or Ctrl+Q close.
 
 ## 5. Library (sidebar)
 
-- A search field filtering series by name, then a list with **collapsible sections**: one per
-  Komga library or shelf with its series, then **Collections** and **Read Lists**.
+- The current Kobo first: its name, whether it is connected and how many books are selected, or
+  "Needs attention" when its page has a problem to tell.
+- A search button shows a field filtering series by name. The library is a list with
+  **collapsible sections**: one per Komga library or shelf with its series, then
+  **Collections** and **Read Lists**.
 - Section headers show the name and the number of items; clicking toggles the section
   (collapsed sections are remembered). While searching, every section is expanded.
 - Rows show the cover, the title and the number of books.
@@ -80,20 +88,20 @@ and the current Kobo (`AdwOverlaySplitView` pane).
 
 ## 6. Content
 
-- Empty until a row is chosen (`AdwStatusPage`: "Choose a series in the sidebar").
 - Header: cover, title, details (library, number of books, *Read right to left*), a
-  **Follow** switch, and for a series a **Volumes** field with an apply button (range
+  **Follow** switch, and for a followed series a **Volumes** field with an apply button (range
   validated per SPEC-SELECTION.md §4; an invalid range is refused with the reason).
 - Books of a series (volume order), of a read list (list order), or of every series of a
   collection, with a check box, the cover, the title, and a subtitle:
   - selected directly: checked; toggling removes it;
-  - selected through a followed group: checked and disabled, subtitle *Selected through …*;
+  - selected through a followed group: checked and disabled, subtitle *Selected through …*
+    unless the switch above already says so;
   - books sync would skip show the reason in the subtitle.
 
-## 7. Current Kobo (pane)
+## 7. Current Kobo (page)
 
-- The Kobo chooser, its connection state, **Mount** or **Eject**, **Sync** and **Preview**,
-  the number of books selected, and **+** to add local files.
+- Its name, or a chooser with several known Kobos; its connection state and the number of books
+  selected; **Mount** or **Eject**, and **+** to add local files.
 - **Followed**, **Books**, **Local Files** and **Kept on the Kobo**, each row with a visible
   button to remove it; clicking a followed series opens it.
 
@@ -172,7 +180,7 @@ SVG icon (the default of §12.1), installed as listed in SPEC-INSTALL.md §6.1.
 
 ## 14. Acceptance criteria
 
-1. `kobold-gui` starts with its three parts, the sidebar sections of the reference server and
+1. `kobold-gui` starts on the page of the Kobo, with the sidebar sections of the reference server and
    their covers, without GTK warnings.
 2. The Manga section lists only Naruto and Ranma ½; collapsing it hides them; the search field
    narrows by name and expands every section.
@@ -192,6 +200,6 @@ SVG icon (the default of §12.1), installed as listed in SPEC-INSTALL.md §6.1.
     `kobold-services`.
 11. At 360 px wide, every page and dialog fits without cutting a control.
 12. One click on a series row's **Follow** button follows the series on the current Kobo
-    (the Kobo pane lists it under *Followed*); a second click stops following it; the button
+    (the page of the Kobo lists it under *Followed*); a second click stops following it; the button
     is reachable with the keyboard and has an accessible name.
 13. Closing the window while a sync runs asks first; refusing keeps the sync going.
