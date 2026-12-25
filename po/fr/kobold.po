@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kobold\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 15:41-0500\n"
+"POT-Creation-Date: 2026-12-25 16:17-0500\n"
 "PO-Revision-Date: 2026-10-17\n"
 "Last-Translator: Kira <kira@kodara.me>\n"
 "Language-Team: French\n"
@@ -697,7 +697,7 @@ msgstr "aucun Kobo n'attend d'être monté"
 msgid "several Kobos are not mounted (%1); pass --kobo <name>"
 msgstr "plusieurs Kobo ne sont pas montés (%1) ; indiquez --kobo <nom>"
 
-#: src/cli/devicecommand.cpp:143 src/cli/main.cpp:297
+#: src/cli/devicecommand.cpp:143 src/cli/main.cpp:329
 msgid "no Kobo connected"
 msgstr "aucun Kobo connecté"
 
@@ -1014,7 +1014,7 @@ msgstr[1] "%1 livres, %2 sélectionné(s)."
 msgid "Add books with: kobold select add <id>..."
 msgstr "Ajoutez des livres avec : kobold select add <id>..."
 
-#: src/cli/main.cpp:73
+#: src/cli/main.cpp:92
 msgid ""
 "Commands:\n"
 "  config set-url <url>   Set the Komga server URL\n"
@@ -1178,32 +1178,40 @@ msgstr ""
 "  shelf set-comicvine-key  Lire la clé d'API ComicVine sur l'entrée standard "
 "et l'enregistrer"
 
-#: src/cli/main.cpp:135
+#: src/cli/main.cpp:154
 msgid "Show this help."
 msgstr "Afficher cette aide."
 
-#: src/cli/main.cpp:136
+#: src/cli/main.cpp:155
 msgid "Show the version."
 msgstr "Afficher la version."
 
-#: src/cli/main.cpp:137
+#: src/cli/main.cpp:156
+msgid "Show who wrote Kobold."
+msgstr "Afficher qui a écrit Kobold."
+
+#: src/cli/main.cpp:157
+msgid "Show the license."
+msgstr "Afficher la licence."
+
+#: src/cli/main.cpp:158
 msgid "config set-api-key: store the key without checking it against Komga."
 msgstr ""
 "config set-api-key : enregistrer la clé sans la vérifier auprès de Komga."
 
-#: src/cli/main.cpp:138
+#: src/cli/main.cpp:159
 msgid "config set-profile: remove the comic profile override of the Kobo."
 msgstr "config set-profile : retirer le profil BD imposé au Kobo."
 
-#: src/cli/main.cpp:139
+#: src/cli/main.cpp:160
 msgid "Use the Kobo mounted at <path> instead of detecting it."
 msgstr "Utiliser le Kobo monté à <path> au lieu de le détecter."
 
-#: src/cli/main.cpp:140
+#: src/cli/main.cpp:161
 msgid "Print debug messages."
 msgstr "Afficher les messages de débogage."
 
-#: src/cli/main.cpp:141
+#: src/cli/main.cpp:162
 msgid ""
 "sync, pull-progress, kobo-sync: print the planned changes without modifying "
 "anything."
@@ -1211,12 +1219,12 @@ msgstr ""
 "sync, pull-progress, kobo-sync : afficher les changements prévus sans rien "
 "modifier."
 
-#: src/cli/main.cpp:142
+#: src/cli/main.cpp:163
 msgid "sync: accept a Kobo previously synced from another Komga server."
 msgstr ""
 "sync : accepter un Kobo synchronisé auparavant depuis un autre serveur Komga."
 
-#: src/cli/main.cpp:143
+#: src/cli/main.cpp:164
 msgid ""
 "library, select search: only consider the Komga library <library> (id or "
 "name)."
@@ -1224,54 +1232,54 @@ msgstr ""
 "library, select search : ne considérer que la bibliothèque Komga <library> "
 "(identifiant ou nom)."
 
-#: src/cli/main.cpp:144
+#: src/cli/main.cpp:165
 msgid ""
 "select add/remove: follow or stop following the series <series> (id or name)."
 msgstr ""
 "select add/remove : suivre ou ne plus suivre la série <series> (identifiant "
 "ou nom)."
 
-#: src/cli/main.cpp:145
+#: src/cli/main.cpp:166
 msgid ""
 "select add/remove: follow or stop following the collection <collection>."
 msgstr ""
 "select add/remove : suivre ou ne plus suivre la collection <collection>."
 
-#: src/cli/main.cpp:146
+#: src/cli/main.cpp:167
 msgid "select add/remove: follow or stop following the read list <readlist>."
 msgstr ""
 "select add/remove : suivre ou ne plus suivre la liste de lecture <readlist>."
 
-#: src/cli/main.cpp:147
+#: src/cli/main.cpp:168
 msgid ""
 "select add --series: only the volumes in <range>, e.g. 1-10 or 1-3,7,10-."
 msgstr ""
 "select add --series : seulement les tomes de <range>, par exemple 1-10 ou "
 "1-3,7,10-."
 
-#: src/cli/main.cpp:148
+#: src/cli/main.cpp:169
 msgid "The Kobo to work on, by name or serial number (see kobold device list)."
 msgstr ""
 "Le Kobo à utiliser, par nom ou numéro de série (voir kobold device list)."
 
-#: src/cli/main.cpp:149
+#: src/cli/main.cpp:170
 msgid "kobo-sync install: read the Kobo's Komga key from standard input."
 msgstr "kobo-sync install : lire la clé Komga du Kobo sur l'entrée standard."
 
-#: src/cli/main.cpp:150
+#: src/cli/main.cpp:171
 msgid "kobo-sync set-key: create a new Komga key instead of reading one."
 msgstr ""
 "kobo-sync set-key : créer une nouvelle clé Komga au lieu d'en lire une."
 
-#: src/cli/main.cpp:151
+#: src/cli/main.cpp:172
 msgid "kobo-sync set-key: delete the former key in Komga."
 msgstr "kobo-sync set-key : supprimer l'ancienne clé dans Komga."
 
-#: src/cli/main.cpp:152
+#: src/cli/main.cpp:173
 msgid "kobo-sync uninstall: also delete the Kobo's key in Komga."
 msgstr "kobo-sync uninstall : supprimer aussi la clé du Kobo dans Komga."
 
-#: src/cli/main.cpp:153
+#: src/cli/main.cpp:174
 msgid ""
 "sync, kobo-sync reset, device hide/show/undo/restore: answer every question "
 "with its default."
@@ -1279,11 +1287,11 @@ msgstr ""
 "sync, kobo-sync reset, device hide/show/undo/restore : répondre à chaque "
 "question par défaut."
 
-#: src/cli/main.cpp:154
+#: src/cli/main.cpp:175
 msgid "sync: remove the books that left the selection without asking."
 msgstr "sync : retirer sans demander les livres sortis de la sélection."
 
-#: src/cli/main.cpp:155
+#: src/cli/main.cpp:176
 msgid ""
 "sync: remove the books their library (Komga or a shelf) no longer has, "
 "without asking."
@@ -1291,46 +1299,46 @@ msgstr ""
 "sync : retirer sans demander les livres que leur bibliothèque (Komga ou une "
 "étagère) n'a plus."
 
-#: src/cli/main.cpp:156
+#: src/cli/main.cpp:177
 msgid "sync: eject the Kobo afterwards when the sync changed it."
 msgstr "sync : éjecter ensuite le Kobo si la synchronisation l'a modifié."
 
-#: src/cli/main.cpp:157
+#: src/cli/main.cpp:178
 msgid "Ask for the parental PIN and show adult content."
 msgstr "Demander le NIP parental et afficher le contenu adulte."
 
-#: src/cli/main.cpp:158
+#: src/cli/main.cpp:179
 msgid "parental disable: forget a lost PIN."
 msgstr "parental disable : oublier un NIP perdu."
 
-#: src/cli/main.cpp:159
+#: src/cli/main.cpp:180
 msgid "device books: only the hidden books."
 msgstr "device books : seulement les livres masqués."
 
-#: src/cli/main.cpp:160
+#: src/cli/main.cpp:181
 msgid "device books: only the books shown on the Kobo."
 msgstr "device books : seulement les livres affichés sur le Kobo."
 
-#: src/cli/main.cpp:161
+#: src/cli/main.cpp:182
 msgid ""
 "device books: only the books from <origin>: store, komga, kobold or other."
 msgstr ""
 "device books : seulement les livres de <origine> : store, komga, kobold ou "
 "other."
 
-#: src/cli/main.cpp:162
+#: src/cli/main.cpp:183
 msgid ""
 "device books: only the books whose title, author or series contains <text>."
 msgstr ""
 "device books : seulement les livres dont le titre, l'auteur ou la série "
 "contient <texte>."
 
-#: src/cli/main.cpp:163
+#: src/cli/main.cpp:184
 msgid "shelf edit: set <field>=<value> (repeat for several fields)."
 msgstr ""
 "shelf edit : définir <champ>=<valeur> (à répéter pour plusieurs champs)."
 
-#: src/cli/main.cpp:164
+#: src/cli/main.cpp:185
 msgid ""
 "shelf edit: clear the manual value of <field>, falling back to the next "
 "source."
@@ -1338,36 +1346,48 @@ msgstr ""
 "shelf edit : effacer la valeur manuelle de <champ>, pour revenir à la source "
 "suivante."
 
-#: src/cli/main.cpp:165
+#: src/cli/main.cpp:186
 msgid "shelf lookup: use result <n> (1 is the first)."
 msgstr "shelf lookup : utiliser le résultat <n> (1 est le premier)."
 
-#: src/cli/main.cpp:166
+#: src/cli/main.cpp:187
 msgid "shelf lookup: apply these fields (comma separated, or all)."
 msgstr ""
 "shelf lookup : appliquer ces champs (séparés par des virgules, ou all)."
 
-#: src/cli/main.cpp:167
+#: src/cli/main.cpp:188
 msgid "sync, pull-progress: run for every connected Kobo."
 msgstr "sync, pull-progress : exécuter pour chaque Kobo connecté."
 
-#: src/cli/main.cpp:179
+#: src/cli/main.cpp:196
+msgid "Kobold was written by:"
+msgstr "Kobold a été écrit par :"
+
+#: src/cli/main.cpp:198
+msgid "Please report bugs to %1."
+msgstr "Signalez les bogues sur %1."
+
+#: src/cli/main.cpp:202
+msgid "This program is distributed under the terms of the MIT License."
+msgstr "Ce programme est distribué selon les termes de la licence MIT."
+
+#: src/cli/main.cpp:211
 msgid "Command to run, see above."
 msgstr "Commande à exécuter, voir ci-dessus."
 
-#: src/cli/main.cpp:179
+#: src/cli/main.cpp:211
 msgid "Synchronize Komga books with a Kobo e-reader"
 msgstr "Synchroniser les livres de Komga avec une liseuse Kobo"
 
-#: src/cli/main.cpp:193
+#: src/cli/main.cpp:225
 msgid "--all only applies to sync, pull-progress and device eject"
 msgstr "--all ne s'applique qu'à sync, pull-progress et device eject"
 
-#: src/cli/main.cpp:292
+#: src/cli/main.cpp:324
 msgid "--all cannot be combined with --kobo or --device"
 msgstr "--all ne peut pas être combiné avec --kobo ou --device"
 
-#: src/cli/main.cpp:406
+#: src/cli/main.cpp:438
 msgid "unknown command \"%1\"; see kobold --help"
 msgstr "commande « %1 » inconnue ; voir kobold --help"
 
@@ -3260,7 +3280,7 @@ msgid "Volumes, such as 1-3,7 (all when empty)"
 msgstr "Tomes, par exemple 1-3,7 (tous si vide)"
 
 #: src/gui/kobold-content.c:287 src/gui/kobold-pane.c:56
-#: src/gui/kobold-settings.c:371
+#: src/gui/kobold-settings.c:376
 msgctxt "@title:group"
 msgid "Books"
 msgstr "Livres"
@@ -3284,7 +3304,7 @@ msgstr ""
 "Cocher des livres, ou suivre toute la série, pour les mettre sur le Kobo "
 "actuel."
 
-#: src/gui/kobold-dialogs.c:47 src/gui/kobold-settings.c:560
+#: src/gui/kobold-dialogs.c:47 src/gui/kobold-settings.c:565
 #: src/gui/kobold-ui.c:141
 msgctxt "@action:button"
 msgid "Cancel"
@@ -3309,12 +3329,12 @@ msgctxt "@title:dialog"
 msgid "Unlock Adult Content"
 msgstr "Déverrouiller le contenu adulte"
 
-#: src/gui/kobold-dialogs.c:163 src/gui/kobold-settings.c:267
+#: src/gui/kobold-dialogs.c:163 src/gui/kobold-settings.c:268
 msgctxt "@action:button"
 msgid "Turn Off"
 msgstr "Désactiver"
 
-#: src/gui/kobold-dialogs.c:163 src/gui/kobold-settings.c:267
+#: src/gui/kobold-dialogs.c:163 src/gui/kobold-settings.c:268
 msgctxt "@action:button"
 msgid "Turn On"
 msgstr "Activer"
@@ -3854,7 +3874,7 @@ msgid_plural "%1 books selected"
 msgstr[0] "%1 livre sélectionné"
 msgstr[1] "%1 livres sélectionnés"
 
-#: src/gui/kobold-pane.c:229 src/gui/kobold-settings.c:433
+#: src/gui/kobold-pane.c:229 src/gui/kobold-settings.c:438
 msgid "Connected"
 msgstr "Connecté"
 
@@ -3870,12 +3890,12 @@ msgstr "Branchez un Kobo"
 msgid "Plugged in, not mounted"
 msgstr "Branché, non monté"
 
-#: src/gui/kobold-pane.c:247 src/gui/kobold-settings.c:396
+#: src/gui/kobold-pane.c:247 src/gui/kobold-settings.c:401
 msgctxt "@action:button"
 msgid "Reinstall"
 msgstr "Réinstaller"
 
-#: src/gui/kobold-pane.c:248 src/gui/kobold-settings.c:397
+#: src/gui/kobold-pane.c:248 src/gui/kobold-settings.c:402
 msgctxt "@action:button"
 msgid "Change Key…"
 msgstr "Changer de clé…"
@@ -3963,38 +3983,38 @@ msgstr "Cochez des livres ou suivez des séries dans le panneau central."
 msgid "Nothing selected yet"
 msgstr "Rien n'est sélectionné pour l'instant"
 
-#: src/gui/kobold-settings.c:151
+#: src/gui/kobold-settings.c:152
 msgid "Connected as %1"
 msgstr "Connecté en tant que %1"
 
-#: src/gui/kobold-settings.c:167
+#: src/gui/kobold-settings.c:168
 msgid "Checking the key with Komga…"
 msgstr "Vérification de la clé auprès de Komga…"
 
-#: src/gui/kobold-settings.c:174
+#: src/gui/kobold-settings.c:175
 msgctxt "@title"
 msgid "Komga"
 msgstr "Komga"
 
-#: src/gui/kobold-settings.c:175
+#: src/gui/kobold-settings.c:176
 msgid "For example %1"
 msgstr "Par exemple %1"
 
-#: src/gui/kobold-settings.c:176
+#: src/gui/kobold-settings.c:177
 msgctxt "@title:group"
 msgid "Server"
 msgstr "Serveur"
 
-#: src/gui/kobold-settings.c:179
+#: src/gui/kobold-settings.c:180
 msgid "Server URL"
 msgstr "URL du serveur"
 
-#: src/gui/kobold-settings.c:185
+#: src/gui/kobold-settings.c:186
 msgctxt "@title:group"
 msgid "API Key"
 msgstr "Clé d'API"
 
-#: src/gui/kobold-settings.c:185
+#: src/gui/kobold-settings.c:186
 msgid ""
 "Create one in Komga under My Account, API Keys. It is kept in the keyring of "
 "the system."
@@ -4002,31 +4022,31 @@ msgstr ""
 "Créez-en une dans Komga, sous Mon compte, Clés d'API. Elle est gardée dans "
 "le trousseau du système."
 
-#: src/gui/kobold-settings.c:187 src/gui/kobold-settings.c:393
+#: src/gui/kobold-settings.c:188 src/gui/kobold-settings.c:398
 msgid "Status"
 msgstr "État"
 
-#: src/gui/kobold-settings.c:192
+#: src/gui/kobold-settings.c:193
 msgid "New API key"
 msgstr "Nouvelle clé d'API"
 
-#: src/gui/kobold-settings.c:230
+#: src/gui/kobold-settings.c:231
 msgid "Serial %1, connected"
 msgstr "N° de série %1, connecté"
 
-#: src/gui/kobold-settings.c:230
+#: src/gui/kobold-settings.c:231
 msgid "Serial %1, not connected"
 msgstr "N° de série %1, non connecté"
 
-#: src/gui/kobold-settings.c:243
+#: src/gui/kobold-settings.c:244
 msgid "Comics are converted with the KCC profile %1."
 msgstr "Les BD sont converties avec le profil KCC %1."
 
-#: src/gui/kobold-settings.c:244
+#: src/gui/kobold-settings.c:245
 msgid "No profile: comics are skipped for this Kobo."
 msgstr "Aucun profil : les BD sont ignorées pour ce Kobo."
 
-#: src/gui/kobold-settings.c:248
+#: src/gui/kobold-settings.c:249
 msgid ""
 "See every book of the Kobo, hide or show them, with a backup and a way to "
 "undo."
@@ -4034,95 +4054,95 @@ msgstr ""
 "Voir tous les livres du Kobo, les masquer ou les afficher, avec une "
 "sauvegarde et un moyen d'annuler."
 
-#: src/gui/kobold-settings.c:251
+#: src/gui/kobold-settings.c:252
 msgid "Installed"
 msgstr "Installée"
 
-#: src/gui/kobold-settings.c:251
+#: src/gui/kobold-settings.c:252
 msgid "Not installed"
 msgstr "Non installée"
 
-#: src/gui/kobold-settings.c:252
+#: src/gui/kobold-settings.c:253
 msgid "Komga is not ready."
 msgstr "Komga n'est pas prêt."
 
-#: src/gui/kobold-settings.c:265
+#: src/gui/kobold-settings.c:266
 msgid "Off"
 msgstr "Désactivé"
 
-#: src/gui/kobold-settings.c:265
+#: src/gui/kobold-settings.c:266
 msgid "On"
 msgstr "Activé"
 
-#: src/gui/kobold-settings.c:270
+#: src/gui/kobold-settings.c:271
 msgid "Working…"
 msgstr "En cours…"
 
-#: src/gui/kobold-settings.c:295
+#: src/gui/kobold-settings.c:300
 msgid "%1 will download every book again from Komga at its next sync."
 msgstr ""
 "%1 téléchargera de nouveau tous les livres de Komga à sa prochaine "
 "synchronisation."
 
-#: src/gui/kobold-settings.c:296
+#: src/gui/kobold-settings.c:301
 msgctxt "@action:button"
 msgid "Force Full Sync"
 msgstr "Forcer la synchronisation complète"
 
-#: src/gui/kobold-settings.c:296
+#: src/gui/kobold-settings.c:301
 msgctxt "@title:dialog"
 msgid "Force Full Sync"
 msgstr "Forcer une synchronisation complète"
 
-#: src/gui/kobold-settings.c:301
+#: src/gui/kobold-settings.c:306
 msgid "%1 uses the Komga sync. Sideload mode removes it. Continue?"
 msgstr ""
 "%1 utilise la synchronisation Komga. Le mode sideload la retire. Continuer ?"
 
-#: src/gui/kobold-settings.c:302
+#: src/gui/kobold-settings.c:307
 msgctxt "@action:button"
 msgid "Turn On Sideload Mode"
 msgstr "Activer le mode sideload"
 
-#: src/gui/kobold-settings.c:302
+#: src/gui/kobold-settings.c:307
 msgctxt "@title:dialog"
 msgid "Turn On Sideload Mode"
 msgstr "Activer le mode sideload"
 
-#: src/gui/kobold-settings.c:366 src/gui/kobold-settings.c:565
+#: src/gui/kobold-settings.c:371 src/gui/kobold-settings.c:570
 msgid "Name"
 msgstr "Nom"
 
-#: src/gui/kobold-settings.c:373
+#: src/gui/kobold-settings.c:378
 msgid "Books on the Kobo"
 msgstr "Livres du Kobo"
 
-#: src/gui/kobold-settings.c:373
+#: src/gui/kobold-settings.c:378
 msgctxt "@action:button"
 msgid "Manage…"
 msgstr "Gérer…"
 
-#: src/gui/kobold-settings.c:376
+#: src/gui/kobold-settings.c:381
 msgctxt "@option:check"
 msgid "Back up the database before each sync"
 msgstr "Sauvegarder la base de données avant chaque synchronisation"
 
-#: src/gui/kobold-settings.c:376
+#: src/gui/kobold-settings.c:381
 msgid "Backups older than 90 days are removed; the five most recent are kept."
 msgstr ""
 "Les sauvegardes de plus de 90 jours sont supprimées ; les cinq plus récentes "
 "sont gardées."
 
-#: src/gui/kobold-settings.c:380
+#: src/gui/kobold-settings.c:385
 msgctxt "@item:inlistbox"
 msgid "Automatic"
 msgstr "Automatique"
 
-#: src/gui/kobold-settings.c:385
+#: src/gui/kobold-settings.c:390
 msgid "Comic profile"
 msgstr "Profil BD"
 
-#: src/gui/kobold-settings.c:391
+#: src/gui/kobold-settings.c:396
 msgid ""
 "EPUB books come from Komga over Wi-Fi; comics and PDF stay with Kobold. The "
 "selection does not apply to EPUB books."
@@ -4130,25 +4150,25 @@ msgstr ""
 "Les livres EPUB arrivent de Komga par Wi-Fi ; les BD et les PDF restent "
 "gérés par Kobold. La sélection ne s'applique pas aux livres EPUB."
 
-#: src/gui/kobold-settings.c:391
+#: src/gui/kobold-settings.c:396
 msgctxt "@title:group"
 msgid "Komga Sync"
 msgstr "Synchronisation Komga"
 
-#: src/gui/kobold-settings.c:395
+#: src/gui/kobold-settings.c:400
 msgctxt "@action:button"
 msgid "Install"
 msgstr "Installer"
 
-#: src/gui/kobold-settings.c:395
+#: src/gui/kobold-settings.c:400
 msgid "Install on the Kobo"
 msgstr "Installer sur le Kobo"
 
-#: src/gui/kobold-settings.c:396
+#: src/gui/kobold-settings.c:401
 msgid "Install again on the Kobo"
 msgstr "Réinstaller sur le Kobo"
 
-#: src/gui/kobold-settings.c:397
+#: src/gui/kobold-settings.c:402
 msgid ""
 "Creates a new Komga key for this Kobo; the former one can then be deleted in "
 "Komga."
@@ -4156,38 +4176,38 @@ msgstr ""
 "Crée une nouvelle clé Komga pour ce Kobo ; l'ancienne peut ensuite être "
 "supprimée dans Komga."
 
-#: src/gui/kobold-settings.c:397
+#: src/gui/kobold-settings.c:402
 msgid "Key of the Kobo"
 msgstr "Clé du Kobo"
 
-#: src/gui/kobold-settings.c:398
+#: src/gui/kobold-settings.c:403
 msgctxt "@action:button"
 msgid "Force Full Sync…"
 msgstr "Forcer une synchronisation complète…"
 
-#: src/gui/kobold-settings.c:398
+#: src/gui/kobold-settings.c:403
 msgid "Full sync"
 msgstr "Synchronisation complète"
 
-#: src/gui/kobold-settings.c:398
+#: src/gui/kobold-settings.c:403
 msgid "The Kobo downloads every book again from Komga."
 msgstr "Le Kobo télécharge de nouveau tous les livres de Komga."
 
-#: src/gui/kobold-settings.c:399
+#: src/gui/kobold-settings.c:404
 msgid "Remove from the Kobo"
 msgstr "Retirer du Kobo"
 
-#: src/gui/kobold-settings.c:399
+#: src/gui/kobold-settings.c:404
 msgctxt "@action:button"
 msgid "Uninstall"
 msgstr "Désinstaller"
 
-#: src/gui/kobold-settings.c:405
+#: src/gui/kobold-settings.c:410
 msgctxt "@title:group"
 msgid "Sideload Mode"
 msgstr "Mode sideload"
 
-#: src/gui/kobold-settings.c:406
+#: src/gui/kobold-settings.c:411
 msgid ""
 "The Kobo reads its own books without a Kobo account; Home becomes My Books "
 "and Discover becomes Activity. The Kobo no longer syncs, so it cannot be "
@@ -4200,15 +4220,15 @@ msgstr ""
 "l’autre. Le fichier de configuration d’origine est conservé dans .kobold sur "
 "la Kobo."
 
-#: src/gui/kobold-settings.c:408
+#: src/gui/kobold-settings.c:413
 msgid "Sideload mode"
 msgstr "Mode sideload"
 
-#: src/gui/kobold-settings.c:447
+#: src/gui/kobold-settings.c:452
 msgid "No Kobo known yet. Plug one in: it appears here."
 msgstr "Aucun Kobo connu pour l'instant. Branchez-en un : il apparaît ici."
 
-#: src/gui/kobold-settings.c:469
+#: src/gui/kobold-settings.c:474
 msgid ""
 "Creates the folder \"%1\" in %2, with its own icon, and adds it as a shelf. "
 "Put books there, then rescan."
@@ -4216,38 +4236,38 @@ msgstr ""
 "Crée le dossier « %1 » dans %2, avec sa propre icône, et l'ajoute comme "
 "étagère. Mets-y des livres, puis relance l'analyse."
 
-#: src/gui/kobold-settings.c:495
+#: src/gui/kobold-settings.c:500
 msgctxt "@title"
 msgid "Kobos"
 msgstr "Kobo"
 
-#: src/gui/kobold-settings.c:496
+#: src/gui/kobold-settings.c:501
 msgctxt "@title:group"
 msgid "Known Kobos"
 msgstr "Kobo connus"
 
-#: src/gui/kobold-settings.c:498
+#: src/gui/kobold-settings.c:503
 msgctxt "@title:group"
 msgid "Every Sync"
 msgstr "Toutes les synchronisations"
 
-#: src/gui/kobold-settings.c:499
+#: src/gui/kobold-settings.c:504
 msgid "A sync that changed a Kobo ejects it, so that it indexes its books."
 msgstr ""
 "Une synchronisation qui a modifié un Kobo l'éjecte, pour qu'il indexe ses "
 "livres."
 
-#: src/gui/kobold-settings.c:499
+#: src/gui/kobold-settings.c:504
 msgctxt "@option:check"
 msgid "Eject after sync"
 msgstr "Éjecter après la synchronisation"
 
-#: src/gui/kobold-settings.c:500
+#: src/gui/kobold-settings.c:505
 msgctxt "@option:check"
 msgid "Set series when a Kobo is connected"
 msgstr "Définir les séries au branchement d'une Kobo"
 
-#: src/gui/kobold-settings.c:501
+#: src/gui/kobold-settings.c:506
 msgid ""
 "The Kobo groups books by series only once it has imported them: Kobold sets "
 "their series as soon as the Kobo is connected again, after a backup of its "
@@ -4257,7 +4277,7 @@ msgstr ""
 "définit leur série dès que la Kobo est rebranchée, après une sauvegarde de "
 "sa base de données."
 
-#: src/gui/kobold-settings.c:502
+#: src/gui/kobold-settings.c:507
 msgid ""
 "After a sync that copied books of a series, explains how to reconnect the "
 "Kobo so that they are grouped."
@@ -4265,77 +4285,77 @@ msgstr ""
 "Après une synchronisation qui a copié des livres d'une série, explique "
 "comment rebrancher la Kobo pour qu'ils soient regroupés."
 
-#: src/gui/kobold-settings.c:502
+#: src/gui/kobold-settings.c:507
 msgctxt "@option:check"
 msgid "Show the steps to group new books by series"
 msgstr "Afficher les étapes pour regrouper les nouveaux livres par série"
 
-#: src/gui/kobold-settings.c:537
+#: src/gui/kobold-settings.c:542
 msgid "Kobold forgets this shelf; its files are not touched."
 msgstr "Kobold oublie cette étagère ; ses fichiers ne sont pas touchés."
 
-#: src/gui/kobold-settings.c:537 src/gui/kobold-settings.c:596
+#: src/gui/kobold-settings.c:542 src/gui/kobold-settings.c:601
 msgctxt "@action:button"
 msgid "Remove Shelf"
 msgstr "Retirer l'étagère"
 
-#: src/gui/kobold-settings.c:537
+#: src/gui/kobold-settings.c:542
 msgctxt "@title:dialog"
 msgid "Remove Shelf"
 msgstr "Retirer l'étagère"
 
-#: src/gui/kobold-settings.c:559
+#: src/gui/kobold-settings.c:564
 msgctxt "@title:dialog"
 msgid "Rename Shelf"
 msgstr "Renommer l'étagère"
 
-#: src/gui/kobold-settings.c:560 src/gui/kobold-settings.c:595
+#: src/gui/kobold-settings.c:565 src/gui/kobold-settings.c:600
 msgctxt "@action:button"
 msgid "Rename"
 msgstr "Renommer"
 
-#: src/gui/kobold-settings.c:585
+#: src/gui/kobold-settings.c:590
 msgid "%1, scanned %2"
 msgstr "%1, scanné le %2"
 
-#: src/gui/kobold-settings.c:585
+#: src/gui/kobold-settings.c:590
 msgid "Unavailable: is the share mounted?"
 msgstr "Indisponible : le partage est-il monté ?"
 
-#: src/gui/kobold-settings.c:594
+#: src/gui/kobold-settings.c:599
 msgctxt "@action:button"
 msgid "Rescan"
 msgstr "Rescanner"
 
-#: src/gui/kobold-settings.c:668
+#: src/gui/kobold-settings.c:673
 msgctxt "@title:window"
 msgid "Choose the Shelf's Folder"
 msgstr "Choisir le dossier de l'étagère"
 
-#: src/gui/kobold-settings.c:678
+#: src/gui/kobold-settings.c:683
 msgid "Kobold shelf edits (JSON)"
 msgstr "Modifications d'étagères Kobold (JSON)"
 
-#: src/gui/kobold-settings.c:687
+#: src/gui/kobold-settings.c:692
 msgid "Edits exported."
 msgstr "Modifications exportées."
 
-#: src/gui/kobold-settings.c:720
+#: src/gui/kobold-settings.c:725
 msgctxt "@title:window"
 msgid "Export the Shelf Edits"
 msgstr "Exporter les modifications des étagères"
 
-#: src/gui/kobold-settings.c:728
+#: src/gui/kobold-settings.c:733
 msgctxt "@title:window"
 msgid "Import Shelf Edits"
 msgstr "Importer des modifications d'étagères"
 
-#: src/gui/kobold-settings.c:766
+#: src/gui/kobold-settings.c:771
 msgctxt "@title"
 msgid "Shelves"
 msgstr "Étagères"
 
-#: src/gui/kobold-settings.c:767
+#: src/gui/kobold-settings.c:772
 msgid ""
 "A shelf is a folder of books outside Komga, on this computer or on a network "
 "share mounted by the system. Kobold reads it and never changes it."
@@ -4344,25 +4364,25 @@ msgstr ""
 "sur un partage réseau monté par le système. Kobold le lit et ne le modifie "
 "jamais."
 
-#: src/gui/kobold-settings.c:768
+#: src/gui/kobold-settings.c:773
 msgctxt "@action:button"
 msgid "Create"
 msgstr "Créer"
 
-#: src/gui/kobold-settings.c:768
+#: src/gui/kobold-settings.c:773
 msgid "Kobold Library"
 msgstr "Bibliothèque Kobold"
 
-#: src/gui/kobold-settings.c:770
+#: src/gui/kobold-settings.c:775
 msgid "Name (optional)"
 msgstr "Nom (facultatif)"
 
-#: src/gui/kobold-settings.c:771
+#: src/gui/kobold-settings.c:776
 msgctxt "@action:button"
 msgid "Add Shelf…"
 msgstr "Ajouter une étagère…"
 
-#: src/gui/kobold-settings.c:771
+#: src/gui/kobold-settings.c:776
 msgid ""
 "Choose the folder, then Kobold scans it. Without a name, the shelf takes the "
 "folder's name."
@@ -4370,21 +4390,21 @@ msgstr ""
 "Choisissez le dossier, puis Kobold le scanne. Sans nom, l'étagère prend le "
 "nom du dossier."
 
-#: src/gui/kobold-settings.c:771
+#: src/gui/kobold-settings.c:776
 msgid "Folder"
 msgstr "Dossier"
 
-#: src/gui/kobold-settings.c:778
+#: src/gui/kobold-settings.c:783
 msgctxt "@title:group"
 msgid "Shelves"
 msgstr "Étagères"
 
-#: src/gui/kobold-settings.c:781
+#: src/gui/kobold-settings.c:786
 msgctxt "@title:group"
 msgid "Edits and Online Lookup"
 msgstr "Modifications et recherche en ligne"
 
-#: src/gui/kobold-settings.c:782
+#: src/gui/kobold-settings.c:787
 msgid ""
 "Comics are looked up on ComicVine with your free key (comicvine.gamespot.com/"
 "api), kept in the keyring; without it, on the book sources."
@@ -4393,16 +4413,16 @@ msgstr ""
 "(comicvine.gamespot.com/api), gardée dans le trousseau ; sans elle, dans les "
 "sources de livres."
 
-#: src/gui/kobold-settings.c:783
+#: src/gui/kobold-settings.c:788
 msgid "Export"
 msgstr "Exporter"
 
-#: src/gui/kobold-settings.c:783
+#: src/gui/kobold-settings.c:788
 msgctxt "@action:button"
 msgid "Export Edits…"
 msgstr "Exporter les modifications…"
 
-#: src/gui/kobold-settings.c:783
+#: src/gui/kobold-settings.c:788
 msgid ""
 "Your edits and the values accepted online, with their covers, in one file "
 "for another computer."
@@ -4410,57 +4430,57 @@ msgstr ""
 "Tes modifications et les valeurs acceptées en ligne, avec leurs couvertures, "
 "dans un fichier pour un autre ordinateur."
 
-#: src/gui/kobold-settings.c:784
+#: src/gui/kobold-settings.c:789
 msgid "Import"
 msgstr "Importer"
 
-#: src/gui/kobold-settings.c:784
+#: src/gui/kobold-settings.c:789
 msgctxt "@action:button"
 msgid "Import Edits…"
 msgstr "Importer des modifications…"
 
-#: src/gui/kobold-settings.c:784
+#: src/gui/kobold-settings.c:789
 msgid ""
 "Shelves of the same name get the edits; books are found even when they moved."
 msgstr ""
 "Les étagères du même nom reçoivent les modifications ; les livres sont "
 "retrouvés même s'ils ont été déplacés."
 
-#: src/gui/kobold-settings.c:786
+#: src/gui/kobold-settings.c:791
 msgid "ComicVine API key"
 msgstr "Clé d'API ComicVine"
 
-#: src/gui/kobold-settings.c:790
+#: src/gui/kobold-settings.c:795
 msgid "A ComicVine key is in the keyring"
 msgstr "Une clé ComicVine est dans le trousseau"
 
-#: src/gui/kobold-settings.c:790
+#: src/gui/kobold-settings.c:795
 msgctxt "@action:button"
 msgid "Remove the Key"
 msgstr "Retirer la clé"
 
-#: src/gui/kobold-settings.c:805
+#: src/gui/kobold-settings.c:810
 msgid "Adult content is hidden"
 msgstr "Le contenu adulte est caché"
 
-#: src/gui/kobold-settings.c:805
+#: src/gui/kobold-settings.c:810
 msgid "Adult content is shown until Kobold is locked again"
 msgstr "Le contenu adulte est affiché jusqu'au prochain verrouillage de Kobold"
 
-#: src/gui/kobold-settings.c:805
+#: src/gui/kobold-settings.c:810
 msgid "Parental control is off"
 msgstr "Le contrôle parental est désactivé"
 
-#: src/gui/kobold-settings.c:824
+#: src/gui/kobold-settings.c:829
 msgid "Adult: hidden while locked"
 msgstr "Adulte : caché tant que c'est verrouillé"
 
-#: src/gui/kobold-settings.c:924
+#: src/gui/kobold-settings.c:929
 msgctxt "@title"
 msgid "Parental Control"
 msgstr "Contrôle parental"
 
-#: src/gui/kobold-settings.c:925
+#: src/gui/kobold-settings.c:930
 msgid ""
 "Adult series are hidden in Kobold until the PIN is entered. Nothing changes "
 "on the Kobos: hidden books stay in the selections and keep syncing. This is "
@@ -4473,109 +4493,109 @@ msgstr ""
 "pour vraiment restreindre le contenu, donnez à la personne un compte Komga "
 "avec une restriction d'âge."
 
-#: src/gui/kobold-settings.c:934
+#: src/gui/kobold-settings.c:939
 msgctxt "@action:button"
 msgid "Turn On…"
 msgstr "Activer…"
 
-#: src/gui/kobold-settings.c:935
+#: src/gui/kobold-settings.c:940
 msgctxt "@action:button"
 msgid "Unlock…"
 msgstr "Déverrouiller…"
 
-#: src/gui/kobold-settings.c:936
+#: src/gui/kobold-settings.c:941
 msgctxt "@action:button"
 msgid "Lock Now"
 msgstr "Verrouiller maintenant"
 
-#: src/gui/kobold-settings.c:937
+#: src/gui/kobold-settings.c:942
 msgctxt "@action:button"
 msgid "Turn Off…"
 msgstr "Désactiver…"
 
-#: src/gui/kobold-settings.c:949
+#: src/gui/kobold-settings.c:954
 msgctxt "@title:group"
 msgid "Adult Content"
 msgstr "Contenu adulte"
 
-#: src/gui/kobold-settings.c:950
+#: src/gui/kobold-settings.c:955
 msgid "Age rating from"
 msgstr "Classification à partir de"
 
-#: src/gui/kobold-settings.c:950
+#: src/gui/kobold-settings.c:955
 msgctxt "@item:inrange age rule off"
 msgid "Off"
 msgstr "Désactivée"
 
-#: src/gui/kobold-settings.c:953
+#: src/gui/kobold-settings.c:958
 msgid "Genres containing (separated by commas)"
 msgstr "Genres contenant (séparés par des virgules)"
 
-#: src/gui/kobold-settings.c:955
+#: src/gui/kobold-settings.c:960
 msgid "Lock again after (minutes)"
 msgstr "Verrouiller de nouveau après (minutes)"
 
-#: src/gui/kobold-settings.c:955
+#: src/gui/kobold-settings.c:960
 msgctxt "@item:inrange lock only on quit"
 msgid "Only when quitting"
 msgstr "Seulement en quittant"
 
-#: src/gui/kobold-settings.c:961
+#: src/gui/kobold-settings.c:966
 msgctxt "@title:group"
 msgid "Komga Genres"
 msgstr "Genres de Komga"
 
-#: src/gui/kobold-settings.c:991
+#: src/gui/kobold-settings.c:996
 msgctxt "@title"
 msgid "Application"
 msgstr "Application"
 
-#: src/gui/kobold-settings.c:992
+#: src/gui/kobold-settings.c:997
 msgctxt "@title:group"
 msgid "Application Icon"
 msgstr "Icône de l'application"
 
-#: src/gui/kobold-settings.c:992
+#: src/gui/kobold-settings.c:997
 msgid ""
 "The launcher and the dash may need a moment, or a new session, to show it."
 msgstr ""
 "Le lanceur et le dash peuvent demander un moment, ou une nouvelle session, "
 "pour l'afficher."
 
-#: src/gui/kobold-settings.c:993
+#: src/gui/kobold-settings.c:998
 msgctxt "@item:inlistbox application icon"
 msgid "Kobold"
 msgstr "Kobold"
 
-#: src/gui/kobold-settings.c:993
+#: src/gui/kobold-settings.c:998
 msgctxt "@item:inlistbox application icon"
 msgid "Peeking Kobold"
 msgstr "Kobold aux aguets"
 
-#: src/gui/kobold-settings.c:993
+#: src/gui/kobold-settings.c:998
 msgctxt "@item:inlistbox application icon"
 msgid "Sync"
 msgstr "Synchro"
 
-#: src/gui/kobold-settings.c:1015
+#: src/gui/kobold-settings.c:1020
 msgctxt "@title:group"
 msgid "Covers"
 msgstr "Couvertures"
 
-#: src/gui/kobold-settings.c:1015
+#: src/gui/kobold-settings.c:1020
 msgid "Covers are downloaded again from Komga when needed."
 msgstr "Les couvertures sont téléchargées à nouveau depuis Komga au besoin."
 
-#: src/gui/kobold-settings.c:1016
+#: src/gui/kobold-settings.c:1021
 msgctxt "@action:button"
 msgid "Clear Cover Cache"
 msgstr "Vider le cache des couvertures"
 
-#: src/gui/kobold-settings.c:1016
+#: src/gui/kobold-settings.c:1021
 msgid "Size on disk"
 msgstr "Taille sur le disque"
 
-#: src/gui/kobold-settings.c:1065 src/gui/kobold-window.c:267
+#: src/gui/kobold-settings.c:1070 src/gui/kobold-window.c:267
 msgid "Preferences"
 msgstr "Préférences"
 
@@ -4907,40 +4927,56 @@ msgid "Jonathan St-Michel"
 msgstr "Jonathan St-Michel"
 
 #: data/me.kodara.kobold.metainfo.xml:39
+msgid "A new application for GNOME, without Qt and KDE."
+msgstr "Une nouvelle application pour GNOME, sans Qt ni KDE."
+
+#: data/me.kodara.kobold.metainfo.xml:41
+msgid "New GTK 4 and libadwaita interface, usable from a 360 pixel wide window"
+msgstr "Nouvelle interface GTK 4 et libadwaita, utilisable dès une fenêtre de 360 pixels de large"
+
+#: data/me.kodara.kobold.metainfo.xml:42
+msgid "Sideload mode for each Kobo"
+msgstr "Mode sideload pour chaque Kobo"
+
+#: data/me.kodara.kobold.metainfo.xml:43
+msgid "Package for Fedora"
+msgstr "Paquet pour Fedora"
+
+#: data/me.kodara.kobold.metainfo.xml:49
 msgid "First release."
 msgstr "Première version."
 
-#: data/me.kodara.kobold.metainfo.xml:41
+#: data/me.kodara.kobold.metainfo.xml:51
 msgid "Sync Komga books, local files and shelves to Kobo e-readers over USB"
 msgstr ""
 "Synchroniser les livres Komga, les fichiers locaux et les étagères vers des "
 "liseuses Kobo en USB"
 
-#: data/me.kodara.kobold.metainfo.xml:42
+#: data/me.kodara.kobold.metainfo.xml:52
 msgid ""
 "EPUB to KEPUB with kepubify, comics to KEPUB with Kindle Comic Converter"
 msgstr ""
 "EPUB vers KEPUB avec kepubify, bandes dessinées vers KEPUB avec Kindle Comic "
 "Converter"
 
-#: data/me.kodara.kobold.metainfo.xml:43
+#: data/me.kodara.kobold.metainfo.xml:53
 msgid ""
 "Reading progress sent back to Komga; Komga's Kobo sync installed in one click"
 msgstr ""
 "Progression de lecture renvoyée à Komga ; synchronisation Kobo de Komga "
 "installée en un clic"
 
-#: data/me.kodara.kobold.metainfo.xml:44
+#: data/me.kodara.kobold.metainfo.xml:54
 msgid "Shelves with manual and online metadata, covers, export and import"
 msgstr ""
 "Étagères avec métadonnées manuelles et en ligne, couvertures, export et "
 "import"
 
-#: data/me.kodara.kobold.metainfo.xml:45
+#: data/me.kodara.kobold.metainfo.xml:55
 msgid "Manage the books on a Kobo, with backups, history and undo"
 msgstr ""
 "Gestion des livres d'une Kobo, avec sauvegardes, historique et annulation"
 
-#: data/me.kodara.kobold.metainfo.xml:46
+#: data/me.kodara.kobold.metainfo.xml:56
 msgid "Parental control, mount and eject, English and French"
 msgstr "Contrôle parental, montage et éjection, anglais et français"

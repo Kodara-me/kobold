@@ -122,6 +122,16 @@ add_test(NAME translations-cli-en COMMAND kobold --help)
 set_tests_properties(translations-cli-en PROPERTIES
     ENVIRONMENT "LANGUAGE=en;LANG=${KOBOLD_TEST_LOCALE};LC_ALL="
     PASS_REGULAR_EXPRESSION "Commands:")
+# The author and the license, without the email address of the author (SPEC-ABOUT.md §5).
+add_test(NAME cli-author COMMAND kobold --author)
+set_tests_properties(cli-author PROPERTIES
+    ENVIRONMENT "LANGUAGE=en"
+    PASS_REGULAR_EXPRESSION "written by:\n    Jonathan St-Michel\n.*Kodara-me/kobold/issues"
+    FAIL_REGULAR_EXPRESSION "@")
+add_test(NAME cli-license COMMAND kobold --license)
+set_tests_properties(cli-license PROPERTIES
+    ENVIRONMENT "LANGUAGE=en"
+    PASS_REGULAR_EXPRESSION "MIT License.*Permission is hereby granted")
 add_test(NAME translations-cli-fallback COMMAND kobold --help)
 set_tests_properties(translations-cli-fallback PROPERTIES
     ENVIRONMENT "LANGUAGE=de;LANG=de_DE.UTF-8"

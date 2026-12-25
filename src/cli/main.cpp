@@ -48,6 +48,25 @@ using namespace Kobold::Cli;
 
 namespace
 {
+constexpr const char *License =
+    "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
+    "of this software and associated documentation files (the \"Software\"), to deal\n"
+    "in the Software without restriction, including without limitation the rights\n"
+    "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n"
+    "copies of the Software, and to permit persons to whom the Software is\n"
+    "furnished to do so, subject to the following conditions:\n"
+    "\n"
+    "The above copyright notice and this permission notice shall be included in all\n"
+    "copies or substantial portions of the Software.\n"
+    "\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n"
+    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n"
+    "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n"
+    "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n"
+    "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n"
+    "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
+    "SOFTWARE.\n";
+
 // Prints what a runner reports.
 void attachConsole(Runner *runner)
 {
@@ -134,6 +153,8 @@ int main(int argc, char *argv[])
     CommandLine line;
     line.addShortOption('h', "help", i18n("Show this help."));
     line.addShortOption('v', "version", i18n("Show the version."));
+    line.addOption("author", i18n("Show who wrote Kobold."));
+    line.addOption("license", i18n("Show the license."));
     line.addOption("no-check", i18n("config set-api-key: store the key without checking it against Komga."));
     line.addOption("clear", i18n("config set-profile: remove the comic profile override of the Kobo."));
     line.addOption("device", i18n("Use the Kobo mounted at <path> instead of detecting it."), "path");
@@ -170,6 +191,17 @@ int main(int argc, char *argv[])
     if (!line.parse(StringList(argv + 1, argv + argc), &error)) {
         std::fprintf(stderr, "kobold: %s\n", error.c_str());
         return EXIT_FAILURE;
+    }
+    if (line.isSet("author")) {
+        printLine(i18n("Kobold was written by:"));
+        printLine("    Jonathan St-Michel");
+        printLine(i18n("Please report bugs to %1.", "https://github.com/Kodara-me/kobold/issues"));
+        return Success;
+    }
+    if (line.isSet("license")) {
+        printLine(i18n("This program is distributed under the terms of the MIT License.") + "\n");
+        printLine(License);
+        return Success;
     }
     if (line.isSet("version")) {
         printLine(formatted("kobold %1", KOBOLD_VERSION_STRING));

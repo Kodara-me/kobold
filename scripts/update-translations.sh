@@ -11,6 +11,8 @@ trap 'rm -rf "$work"' EXIT
 # The services in C++, then the interface in C.
 cpp="-k -ki18n:1 -ki18nc:1c,2 -ki18np:1,2 -ki18ncp:1c,2,3 -kI18N_NOOP:1 -kI18NC_NOOP:1c,2"
 c="-k -k_:1 -kN_:1 -kC_:1c,2 -kNC_:1c,2 -kNN_:1,2 -kngettext:1,2"
+# xgettext asks git for dates that the catalogs do not use, and complains about the answers.
+export GIT_DIR=/nonexistent
 common="--from-code=UTF-8 --add-comments=i18n --sort-by-file --package-name=kobold"
 
 cd "$root"

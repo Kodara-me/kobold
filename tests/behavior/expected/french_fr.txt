@@ -60,6 +60,8 @@ Commandes :
 Options :
   -h, --help                 Afficher cette aide.
   -v, --version              Afficher la version.
+  --author                   Afficher qui a écrit Kobold.
+  --license                  Afficher la licence.
   --no-check                 config set-api-key : enregistrer la clé sans la
                              vérifier auprès de Komga.
   --clear                    config set-profile : retirer le profil BD imposé
