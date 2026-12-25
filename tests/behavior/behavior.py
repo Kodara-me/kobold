@@ -315,13 +315,14 @@ def describe(path):
 
 def has_french():
     """The French scenarios need the French locale, which a small installation may not have."""
+    # Only the numbers: the rest would change how this program reads text.
     try:
-        locale.setlocale(locale.LC_ALL, "fr_CA.UTF-8")
+        locale.setlocale(locale.LC_NUMERIC, "fr_CA.UTF-8")
         return locale.localeconv()["decimal_point"] == ","
     except locale.Error:
         return False
     finally:
-        locale.setlocale(locale.LC_ALL, "C")
+        locale.setlocale(locale.LC_NUMERIC, "C")
 
 
 def main():
